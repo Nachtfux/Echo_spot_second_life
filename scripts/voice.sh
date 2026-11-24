@@ -85,6 +85,91 @@ _voice_a11y() {
   fi
 }
 
+# Echo cancellation: the Spot's audio HAL (Amazon/MediaTek) supports Android's software
+# pre-processing (AEC with the speaker output as echo reference), but LineageOS ships it switched
+# off. Enabling it in /vendor/etc/audio_effects.xml lets you talk over the assistant (full duplex).
+AUDIO_FX="/vendor/etc/audio_effects.xml"
+AUDIO_FX_ORIG="/vendor/etc/audio_effects.xml.orig-esl"
+
+# _voice_aec_active: the echo canceller is loaded by the audio service.
+_voice_aec_active() {
+  case "$(adb_shq "" dumpsys media.audio_flinger)" in *"Acoustic Echo Canceler"*) return 0 ;; esac
+  return 1
+}
+
+# _voice_aec_patch <in> <out>: add the pre-processing library, the AEC effect and a <preprocess>
+# section for voice_recognition, voice_communication and mic. Idempotent; checks the XML.
+_voice_aec_patch() {
+  python3 -I - "$1" "$2" <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+src, dst = sys.argv[1], sys.argv[2]
+s = open(src, encoding="utf-8").read()
+live = lambda: re.sub(r"<!--.*?-->", "", s, flags=re.S)   # the shipped file has these lines as comments
+if '<library name="pre_processing"' not in live():
+    s = s.replace("    </libraries>", '        <library name="pre_processing" path="libaudiopreprocessing.so"/>\n    </libraries>', 1)
+if 'name="aec" library="pre_processing"' not in live():
+    s = s.replace("    </effects>", '        <effect name="aec" library="pre_processing" uuid="bb392ec0-8d4d-11e0-a896-0002a5d5c51b"/>\n'
+                  '        <effect name="ns" library="pre_processing" uuid="c06c8400-8e06-11e0-9cb6-0002a5d5c51b"/>\n    </effects>', 1)
+if "<preprocess>" not in live():
+    block = "".join('        <stream type="%s">\n            <apply effect="aec"/>\n        </stream>\n' % t
+                    for t in ("voice_recognition", "voice_communication", "mic"))
+    s = s.replace("</audio_effects_conf>", "    <!-- Echo Spot Second Life: echo cancellation -->\n    <preprocess>\n"
+                  + block + "    </preprocess>\n</audio_effects_conf>", 1)
+ET.fromstring(s.encode("utf-8"))           # must still be valid XML
+open(dst, "w", encoding="utf-8").write(s)
+PY
+}
+
+# _voice_echo_cancel -> sets VOICE_AEC=1 when the echo canceller runs.
+_voice_echo_cancel() {
+  local local_orig local_new
+  VOICE_AEC=0
+  step "$(L "Echo cancellation (talk over the assistant)" "Echounterdrückung (dem Assistenten ins Wort fallen)")"
+  if is_dry; then _voice_aec_active; adbx pull "$AUDIO_FX" "$BACKUP_DIR/audio_effects.xml.orig"; return 0; fi
+  if _voice_aec_active; then ok "$(L "already on" "schon an")"; VOICE_AEC=1; return 0; fi
+  if [ "$(adb_shq "" id -u)" != 0 ]; then
+    warn "$(L "Needs \"Rooted debugging\" - skipped. Without it you cannot talk while the assistant speaks." \
+              "Braucht \"Debugging als Root\" - übersprungen. Ohne kannst du nicht sprechen, während der Assistent redet.")"
+    return 0
+  fi
+  msg "Without echo cancellation the assistant hears its own voice from the speaker, so Spot Voice has to mute it while it talks and you must wait until it has finished. The Spot's audio driver can cancel the echo; LineageOS just ships it switched off. This changes one system file ($AUDIO_FX); the original is kept on the Spot and in backups/." \
+      "Ohne Echounterdrückung hört der Assistent seine eigene Stimme aus dem Lautsprecher. Spot Voice muss ihn deshalb stummschalten, solange er redet, und du musst warten, bis er fertig ist. Der Audiotreiber des Spot kann das Echo herausrechnen, LineageOS liefert es nur abgeschaltet aus. Dafür wird eine Systemdatei geändert ($AUDIO_FX); das Original bleibt auf dem Spot und in backups/ erhalten."
+  if ! ask_yes_no "$(L "Switch on echo cancellation now?" "Echounterdrückung jetzt einschalten?")" N; then
+    hint "$(L "Skipped: Spot Voice works half duplex (\"Hey Claude\" interrupts the assistant)." \
+              "Übersprungen: Spot Voice arbeitet halbduplex (\"Hey Claude\" unterbricht den Assistenten).")"
+    return 0
+  fi
+  mkdir -p "$BACKUP_DIR"
+  local_orig="$BACKUP_DIR/audio_effects.xml.orig"
+  local_new="$BACKUP_DIR/audio_effects.xml.aec"
+  if [ ! -f "$local_orig" ]; then
+    adbx pull "$AUDIO_FX" "$local_orig" >/dev/null || { err "adb pull $AUDIO_FX"; return 1; }
+  fi
+  _voice_aec_patch "$local_orig" "$local_new" || { err "$(L "Could not patch audio_effects.xml" "audio_effects.xml ließ sich nicht anpassen")"; return 1; }
+  if ! adb_sh "mount -o rw,remount / 2>/dev/null || mount -o rw,remount /system" >/dev/null 2>&1; then
+    warn "$(L "The system partition cannot be made writable - skipped." "Die Systempartition lässt sich nicht beschreibbar machen - übersprungen.")"
+    return 0
+  fi
+  adb_sh "[ -f $AUDIO_FX_ORIG ] || cp $AUDIO_FX $AUDIO_FX_ORIG" >/dev/null
+  adbx push "$local_new" "$AUDIO_FX" >/dev/null || { err "adb push $AUDIO_FX"; adb_sh "mount -o ro,remount /" >/dev/null 2>&1; return 1; }
+  adb_sh "chmod 644 $AUDIO_FX; chcon u:object_r:vendor_configs_file:s0 $AUDIO_FX 2>/dev/null; sync; mount -o ro,remount / 2>/dev/null || true" >/dev/null 2>&1
+  info "$(L "Restarting the audio service ..." "Starte den Audiodienst neu ...")"
+  adb_sh killall audioserver >/dev/null 2>&1 || true
+  sleep 5
+  if _voice_aec_active; then
+    ok "$(L "Echo cancellation on" "Echounterdrückung an")"
+    VOICE_AEC=1
+  else
+    warn "$(L "The echo canceller did not load - restoring the original file." "Der Echofilter wurde nicht geladen - stelle die Originaldatei wieder her.")"
+    _voice_echo_restore
+  fi
+}
+
+# _voice_echo_restore: put the original audio_effects.xml back (used on failure and for docs).
+_voice_echo_restore() {
+  adb_sh "mount -o rw,remount / 2>/dev/null; [ -f $AUDIO_FX_ORIG ] && cp $AUDIO_FX_ORIG $AUDIO_FX; sync; mount -o ro,remount / 2>/dev/null; killall audioserver" >/dev/null 2>&1 || true
+}
+
 phase_voice() {
   local a="${CFG_ASSISTANT:-claude}" lang="${CFG_LANG:-$UI_LANG}" out
   ensure_device || return 1
@@ -101,6 +186,9 @@ phase_voice() {
   adb_sh appops set "$VOICE_PKG" SYSTEM_ALERT_WINDOW allow
   adb_sh dumpsys deviceidle whitelist "+$VOICE_PKG" >/dev/null
   ok "$(L "microphone, overlay, no battery optimisation" "Mikrofon, Überlagern, keine Akku-Optimierung")"
+
+  # Before the service starts: restarting the audio service would cut its microphone.
+  _voice_echo_cancel || true
 
   # Start the service first: it creates the app's files folder and registers the broadcast
   # receivers (SET_ASSISTANT/SET_LANG/SET_THRESHOLD) used below.
@@ -124,8 +212,14 @@ phase_voice() {
   adb_sh am broadcast -a ai.pocket.heyclaude.SET_LANG -p "$VOICE_PKG" --es lang "$lang" >/dev/null
   adb_sh am broadcast -a ai.pocket.heyclaude.SET_THRESHOLD -p "$VOICE_PKG" \
     --ef wake "$(assistant_wake_threshold "$a")" --ef stop "$(assistant_stop_threshold "$a")" \
-    --ei frames "$(sensitivity_frames "$CFG_SENSITIVITY")" >/dev/null
+    --ei frames "$(sensitivity_frames "$CFG_SENSITIVITY")" \
+    --ez duplex "$(if [ "${VOICE_AEC:-0}" = 1 ]; then printf true; else printf false; fi)" >/dev/null
   ok "$(L "assistant" "Assistent")=$a, $(L "language" "Sprache")=$lang, wake=$(assistant_wake_threshold "$a")/$(sensitivity_frames "$CFG_SENSITIVITY") $(L "frames" "Fenster") (${CFG_SENSITIVITY:-normal}), stop=$(assistant_stop_threshold "$a")"
+  if [ "${VOICE_AEC:-0}" = 1 ]; then
+    ok "$(L "full duplex: you can talk over the assistant" "Vollduplex: du kannst dem Assistenten ins Wort fallen")"
+  else
+    hint "$(L "half duplex: say \"Hey Claude\" to interrupt the assistant" "Halbduplex: \"Hey Claude\" unterbricht den Assistenten")"
+  fi
   adb_sh am start-foreground-service -n "$VOICE_SERVICE" >/dev/null
   ok "$(L "Spot Voice is listening." "Spot Voice hört zu.")"
 }

@@ -22,6 +22,13 @@ enum class Assistant(
     val voiceButtonExclude: Regex,
     /** "New chat" button, tried once when no voice button is visible; contains-match. */
     val newChatButton: Regex,
+    /**
+     * Link the app opens as a fresh, empty chat (ACTION_VIEW, package-restricted), used when
+     * "new chat each session" is on; null = reopen the last chat via the launch intent.
+     * A fresh chat keeps old context out: without it Claude continued an earlier chat and kept
+     * repeating things like "I'll check back in 9 minutes".
+     */
+    val newChatUri: String?,
     /** Mic toggle inside voice mode while the mic is open; full match. */
     val micMuteLabel: Regex,
     /** Mic toggle inside voice mode while the mic is muted; contains-match. */
@@ -56,6 +63,8 @@ enum class Assistant(
                 "|antwort|response|reply|vorlesen|read aloud|stimme stummschalten|mute claude",
         ),
         newChatButton = Regex("(?i)new chat|neuer chat|start new"),
+        // Handled by the app's exported DeepLinkActivity (path "/new" in its manifest).
+        newChatUri = "https://claude.ai/new",
         // German app: "Mikrofon stummschalten" (mic open) / "Mikrofon-Stummschaltung aufheben"
         // (mic muted). Must not match "Claudes Stimme stummschalten".
         micMuteLabel = Regex("(?i)^(mikrofon stummschalten|mute microphone|mute mic|mute)$"),
@@ -82,6 +91,8 @@ enum class Assistant(
         ),
         // calibrate on device via DUMP_NODES
         newChatButton = Regex("(?i)new chat|neuer chat|start new"),
+        // calibrate on device: a link that opens a fresh chat
+        newChatUri = null,
         // calibrate on device via DUMP_NODES: "Mikrofon stummschalten" / "Mute microphone" / "Mute".
         micMuteLabel = Regex("(?i)^(mikrofon stummschalten|stummschalten|mute microphone|mute mic|mute)$"),
         // calibrate on device via DUMP_NODES: "Stummschaltung aufheben" / "Unmute".
@@ -117,7 +128,18 @@ enum class Assistant(
 
     fun isEndNotificationAction(title: String): Boolean = endNotificationAction.containsMatchIn(title)
 
-    fun isStopPhrase(text: String): Boolean = stopPhrase.containsMatchIn(text)
+    /**
+     * True for a goodbye addressed to this assistant ("Danke Claude"), a bare stop command as a
+     * whole transcript line ("Stopp.", "Sei still!") or the assistant saying it will be quiet
+     * ("Okay, ich bin still."). Without the last two, "Stopp" made Claude pause itself (mic muted,
+     * "I'll check back in 9 minutes") instead of ending the voice session.
+     */
+    fun isStopPhrase(text: String): Boolean =
+        stopPhrase.containsMatchIn(text) || StopPhrases.isBareStop(text) || StopPhrases.isQuietAck(text) ||
+            StopPhrases.isAssistantBye(text)
+
+    /** The assistant reacted to talk that was not meant for it; see [StopPhrases.isNotAddressed]. */
+    fun isNotAddressed(text: String): Boolean = StopPhrases.isNotAddressed(text)
 
     companion object {
         val DEFAULT = CLAUDE
@@ -135,12 +157,57 @@ internal object StopPhrases {
     /** Words before the name: "danke Claude", "thank you ChatGPT", "bye Claude". */
     private const val BEFORE =
         "danke(schön)?|stopp?|tschüss?|ciao|ende|beenden|auf wiedersehen|bye" +
-            "|thank you( (very|so) much)?|thanks( a lot)?|goodbye|good bye|see you"
+            "|gute nacht|sei (jetzt |mal )?still|ruhe|hör (jetzt )?auf|das war['’]?s" +
+            "|thank you( (very|so) much)?|thanks( a lot)?|goodbye|good bye|see you|good night"
 
     /** Words after the name: "Claude stopp", "ChatGPT, bye". */
     private const val AFTER =
-        "stopp?|danke|tschüss?|ende|beenden|aus" +
-            "|bye|goodbye|that['’]s all|that is all"
+        "stopp?|danke|tschüss?|ende|beenden|aus|sei (jetzt )?still|ruhe|hör (jetzt )?auf|schluss" +
+            "|gute nacht|das war['’]?s|bye|goodbye|good night|that['’]s all|that is all"
+
+    /** A whole transcript line that only says "stop" ("Stopp.", "Sei jetzt still!", "Be quiet"). */
+    private val BARE_STOP = Regex(
+        "(?i)^((okay|ok|so|jetzt|bitte|na)[\\s,]+)?" +
+            "(stopp?|halt|ruhe|schluss|aufhören|hör (jetzt |bitte )?auf|beenden?|ende|tschüss" +
+            "|sei (jetzt |mal |bitte |doch )?(still|ruhig|leise)|das war['’]?s|das wär['’]?s" +
+            "|danke,? das war['’]?s|nein,? danke|gute nacht|good night" +
+            "|stop it|be quiet|quiet|shut up|that['’]?s it|that['’]?s all|enough|bye|goodbye)" +
+            "([\\s,]+(bitte|jetzt|please|now))?[\\s.!]*$",
+    )
+
+    /** The assistant announces it goes quiet ("Okay, ich bin still.", "I'll be quiet"). */
+    private val QUIET_ACK = Regex(
+        "(?i)\\b(ich bin (jetzt |ab jetzt |mal |ganz )?(still|ruhig|leise)" +
+            "|ich (sage|sag) (jetzt )?nichts mehr|ich halte (jetzt )?den mund" +
+            "|i['’]?ll (be|stay|keep) (quiet|silent)|i will (be|stay|keep) (quiet|silent))\\b",
+    )
+
+    /** The assistant says goodbye as a whole line ("Tschüss!", "Bis bald.", "Mach's gut!"). */
+    private val ASSISTANT_BYE = Regex(
+        "(?i)^(okay,? )?(tschüss|ciao|bis (bald|später|dann|zum nächsten mal)|mach['’]?s gut" +
+            "|bye|goodbye|see you( later| soon)?|take care)[\\s.!]*$",
+    )
+
+    /**
+     * The assistant noticed that it was not addressed ("Klingt, als würdest du gerade mit jemandem
+     * reden"). The session is parked (mic muted), not ended: "Hey Claude" continues it.
+     */
+    private val NOT_ADDRESSED = Regex(
+        "(?i)klingt,? als (ob )?(würdest|wuerdest) du (gerade )?mit" +
+            "|\\b(da|hier) (redet|spricht|unterhält sich) (gerade )?(jemand|wer|ihr)" +
+            "|nicht (an|für) mich (gerichtet|gemeint)|\\bich lass(e)? euch\\b" +
+            "|(sprichst|redest) du (gerade )?mit mir|ich bin (da|hier),? wenn du mich brauchst" +
+            "|sounds like you(['’]re| are) (talking|speaking) (to|with)|are you talking to me" +
+            "|i['’]?ll let you (two |guys )?(talk|chat)",
+    )
+
+    fun isBareStop(text: String): Boolean = BARE_STOP.matches(text.trim())
+
+    fun isAssistantBye(text: String): Boolean = ASSISTANT_BYE.matches(text.trim())
+
+    fun isNotAddressed(text: String): Boolean = NOT_ADDRESSED.containsMatchIn(text)
+
+    fun isQuietAck(text: String): Boolean = QUIET_ACK.containsMatchIn(text)
 
     fun build(names: String): Regex = Regex(
         "(?i)\\b($BEFORE)\\b[\\s,.!]{0,3}($names)\\b" +

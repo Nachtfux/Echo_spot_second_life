@@ -83,6 +83,72 @@ class AssistantTest {
     }
 
     @Test
+    fun bareStopsAndQuietAcks() {
+        assertAll(
+            "bare stop or quiet ack",
+            listOf(
+                "Stopp.", "Stopp!", "stop", "Sei still!", "Sei jetzt still.", "Okay, stopp.", "Hör auf!", "Halt.",
+                "Ruhe bitte", "Be quiet.", "That's all.", "Okay, ich bin still. In 9 Minuten melde ich mich.",
+                "Alles klar, ich bin jetzt still.", "Okay, I'll be quiet.",
+            ),
+            true,
+        ) { Assistant.CLAUDE.isStopPhrase(it) && Assistant.CHATGPT.isStopPhrase(it) }
+        assertAll(
+            "bare stop or quiet ack",
+            listOf(
+                "Stopp mal kurz, wie war das?", "Warum?", "Wie spät ist es?", "Ich halte mich kurz: es regnet.",
+                "Halt dich fest, es wird spannend.", "Die Ruhe vor dem Sturm", "Sei still und hör zu, was ich meine",
+                "Kannst du stoppen, wie lange das dauert?", "Das Ende des Films war gut", "Hier ist es ganz still.",
+            ),
+            false,
+        ) { Assistant.CLAUDE.isStopPhrase(it) }
+    }
+
+    @Test
+    fun extendedStopsAndByes() {
+        assertAll(
+            "stop",
+            listOf(
+                "Gute Nacht, Claude", "Sei still Claude", "Claude, hör auf", "Das war's, Claude", "Claude, sei still",
+                "Danke, das war's.", "Nein danke.", "Gute Nacht!", "Tschüss!", "Bis bald.", "Mach's gut!",
+                "Okay, tschüss!", "Bye!", "See you later.",
+            ),
+            true,
+        ) { Assistant.CLAUDE.isStopPhrase(it) }
+        assertAll(
+            "stop",
+            listOf("Danke.", "Okay", "Warte mal", "Moment", "Claude", "Danke für die Info", "Pause",
+                "Bis bald werde ich mehr wissen.", "Gute Nacht Geschichten sind toll"),
+            false,
+        ) { Assistant.CLAUDE.isStopPhrase(it) }
+    }
+
+    @Test
+    fun notAddressed() {
+        assertAll(
+            "not addressed",
+            listOf(
+                "Klingt, als würdest du gerade mit jemandem reden.", "Ha, ich glaube, da redet gerade jemand neben dir.",
+                "Sounds like you're talking to someone else.", "Sprichst du gerade mit mir?",
+                "Ich bin da, wenn du mich brauchst.",
+            ),
+            true,
+        ) { Assistant.CLAUDE.isNotAddressed(it) }
+        assertAll(
+            "not addressed",
+            listOf("Klingt gut!", "Der Mond ist 384.000 km entfernt.", "Ich bin mir nicht sicher."),
+            false,
+        ) { Assistant.CLAUDE.isNotAddressed(it) }
+    }
+
+    @Test
+    fun newChatLinks() {
+        assertEquals("https://claude.ai/new", Assistant.CLAUDE.newChatUri)
+        assertEquals(2, Assistant.CLAUDE.stopFrames)
+        assertEquals(3, Assistant.CHATGPT.stopFrames)
+    }
+
+    @Test
     fun chatGptLabels() {
         val g = Assistant.CHATGPT
         assertEquals("com.openai.chatgpt", g.packageName)

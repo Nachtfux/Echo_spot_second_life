@@ -53,10 +53,14 @@ oder Linux-Rechner.
 - **Wake-Word, dann freihändiger Sprachmodus.** Sag „Hey Claude“. Der Spot wacht auf, öffnet die Claude-App und
   tippt für dich auf den Button für den Sprachmodus. Dann sprichst du einfach. Mit ChatGPT klappt das genauso (neu,
   siehe [Stand](#stand-was-getestet-wurde)).
-- **Echo-Schutz.** Der Spot hat keine Echounterdrückung in der Hardware. Spot Voice schaltet deshalb das Mikrofon
-  des Assistenten stumm, solange er spricht, und gibt es danach wieder frei. So antwortet er nicht auf sich selbst.
-- **Leicht zu beenden.** Sag „Danke Claude“ oder „Thank you Claude“, sei etwa 10 Sekunden still, sag noch einmal
-  das Wake-Word oder drück die mittlere Taste oben. Der Spot kehrt zur Uhr zurück und hört wieder zu.
+- **Dazwischenreden.** Der Audiotreiber des Spot kann das Echo herausrechnen, LineageOS liefert das nur abgeschaltet
+  aus. Der Installer schaltet es ein, dann kannst du dem Assistenten jederzeit ins Wort fallen, wie am Handy. Ohne
+  Echounterdrückung schaltet Spot Voice das Mikrofon des Assistenten stumm, solange er spricht, und „Hey Claude“
+  unterbricht ihn.
+- **Jedes Mal ein neuer Chat, leicht zu beenden.** Jede Sitzung beginnt in einem neuen Chat. Redet 10 Sekunden niemand
+  mit dem Assistenten, geht das Gespräch in die Pause (tiefer Ton); „Hey Claude“ macht weiter. Sag „Danke Claude“
+  oder „Stopp Claude“, warte eine Minute in der Pause oder drück die mittlere Taste oben. Der Spot kehrt zur Uhr
+  zurück und hört wieder zu.
 - **Offline-Sprachbefehle auf Deutsch oder Englisch.** Sag das Wake-Word und dann einen kurzen Befehl: „Stell einen
   Timer auf fünf Minuten“, „Weck mich um halb sieben“, „Spiel Radio SWR3“, „Spiel Miles Davis auf Spotify“,
   „Lauter“, „Nächstes Lied“. Die Sprache wird auf dem Spot selbst erkannt (Vosk); nur die Radiosuche und Spotify
@@ -137,7 +141,7 @@ Nützliche Befehle für später:
 | [2 · Den Spot entsperren](docs/de/02-unlock.md) | Der amonet-Exploit, der Drei-Tasten-Trick für Fastboot, TWRP | `unlock` |
 | [3 · LineageOS: Sicherung und Installation](docs/de/03-lineageos.md) | Vollständige Sicherung aller Partitionen, dann LineageOS 18.1 | `backup`, `flash` |
 | [4 · Android einrichten](docs/de/04-setup.md) | Einrichtungsassistent, Entwickleroptionen, Sprache, Aurora Store, adb über WLAN | `setup` |
-| [5 · Sprachassistent: Claude oder ChatGPT](docs/de/05-voice-assistant.md) | Installieren und anmelden, Wake-Word, Echo-Schutz, Gespräch beenden, Feinabstimmung | `apps`, `voice` |
+| [5 · Sprachassistent: Claude oder ChatGPT](docs/de/05-voice-assistant.md) | Installieren und anmelden, Wake-Word, Echounterdrückung und Dazwischenreden, Pause und Gespräch beenden, Feinabstimmung | `apps`, `voice` |
 | [6 · Sprachbefehle](docs/de/06-voice-commands.md) | Alle Offline-Befehle auf Deutsch und Englisch | `voice` |
 | [7 · Die Uhr](docs/de/07-clock.md) | Zifferblätter, Wetter, laufender Titel, Timer und Wecker | `clock` |
 | [8 · Eigenes Wake-Word trainieren](docs/de/08-wakeword-training.md) | Ein Wake-Word oder Stoppwort auf dem eigenen Rechner trainieren | `train` |
@@ -150,8 +154,8 @@ Nützliche Befehle für später:
 |---|---|
 | Entsperren (amonet-rook v2.0.0), Sicherung, LineageOS 18.1 v0.3 | Einmal an einem echten Echo Spot durchgeführt, am 23.11.2026, von macOS auf Apple Silicon aus, ausgehend von Fire OS 5.5.6.9. Diese Schritte werden **nicht** für jedes Release wiederholt. |
 | Phasen `voice`, `clock`, `verify` | Am 24.11.2026 vollständig gegen einen echten Spot gelaufen: alle Prüfungen grün, und der Live-Test hat den Sprachmodus von Claude geöffnet. Die Schritte hinter `setup` und `apps` wurden am selben Spot durchgeführt und geprüft. |
-| Sprachmodus von Claude | Funktioniert freihändig: Wake-Word, automatischer Tipp auf den Sprachmodus-Button, Echo-Schutz, Beenden per Stoppwort oder Stille. |
-| Sprachmodus von ChatGPT | **Neu, weniger getestet als Claude.** Die ChatGPT-App lässt sich auf dem Spot installieren und läuft. Die Beschriftungen ihrer Sprachmodus-Buttons werden noch kalibriert. Trainierte Modelle für „Hey ChatGPT“ und „Danke ChatGPT“ liegen in `models/`. |
+| Sprachmodus von Claude | Funktioniert freihändig: Wake-Word, automatischer Tipp auf den Sprachmodus-Button, ein neuer Chat pro Sitzung, Pause, wenn niemand mit ihm redet, Beenden per Stoppwort. Echounterdrückung am 24.11.2026 an einem echten Spot getestet: Claude hat seine Antworten zu Ende gesprochen, ohne sich selbst zu unterbrechen, und ließ sich unterbrechen. |
+| Sprachmodus von ChatGPT | **Neu, weniger getestet als Claude.** Die ChatGPT-App lässt sich auf dem Spot installieren und läuft. Die Beschriftungen ihrer Sprachmodus-Buttons werden noch kalibriert; Pause und Unterbrechen im Halbduplex hängen an den Beschriftungen ihres Mikrofon-Buttons. Trainierte Modelle für „Hey ChatGPT“ und „Danke ChatGPT“ liegen in `models/`. |
 | Sprachbefehle | Deutsche Befehle am Spot getestet (Timer, Wecker, Radio). Die englischen Befehle sind per Unit-Test geprüft und wurden am echten Spot seltener benutzt. |
 | Wake-Word „Hey Claude“ | Bei der Standardempfindlichkeit hat es 55 % von 400 synthetischen Testaufnahmen erkannt und auf 10,7 Stunden echter Alltagsaufnahmen 0,28-mal pro Stunde fälschlich ausgelöst. Echte Räume sind schwieriger als die Testaufnahmen. Details und Feinabstimmung: [Kapitel 5](docs/de/05-voice-assistant.md). |
 | Computer | macOS getestet. Linux sollte funktionieren, ist aber ungetestet. Windows unterstützt `install.sh` nicht (amonet selbst bringt Windows-Skripte für das Entsperren mit). |
@@ -160,9 +164,11 @@ Nützliche Befehle für später:
 
 - **Die Kamera funktioniert nicht.** LineageOS 18.1 für den Spot hat keine Treiberschicht für die Kamera (HAL).
   Android sieht keine Kamera.
-- **Kein Dazwischenreden.** Ohne Echounterdrückung in der Hardware läuft das Gespräch im Wechsel (halbduplex):
-  Solange der Assistent spricht, hört er dich nicht.
-- **Der Sprachmodus antwortet jedem im Raum**, genau wie am Handy.
+- **Dazwischenreden braucht den Schritt Echounterdrückung.** Er braucht „Debugging als Root“ und ändert eine
+  Systemdatei (das Original bleibt erhalten). Ohne ihn läuft das Gespräch im Wechsel (halbduplex): Solange der
+  Assistent spricht, hört er dich nicht; „Hey Claude“ unterbricht ihn.
+- **Der Sprachmodus antwortet jedem im Raum**, genau wie am Handy. Spot Voice schickt das Gespräch in die Pause,
+  wenn 10 Sekunden niemand mit dem Assistenten redet.
 - **Das Wake-Word ist nicht perfekt.** Manchmal überhört es dich, und ein Fernseher oder Radio kann es versehentlich
   auslösen. Du kannst es feiner einstellen oder [auf deine eigene Stimme trainieren](docs/de/08-wakeword-training.md).
 - **Die Sprachbefehle nutzen kleine Offline-Modelle** für Deutsch oder Englisch. Sie kennen eine feste Auswahl an

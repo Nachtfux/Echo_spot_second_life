@@ -40,9 +40,10 @@ Paket `ai.pocket.heyclaude`, Name im Launcher „Spot Voice“, minSdk 26, targe
 | `wake/` | Portierung von openWakeWord: `SilenceGate`, `FeatureBuffer`, `OnnxFeatureModels`, `OpenWakeWordDetector` |
 | `command/` | `VoiceCommands` (Vosk), `GermanParser` / `EnglishParser` → `Action`, `RadioBrowser`, `RadioService` |
 | `launch/` | `AssistantLauncher` (öffnet die App), `VoiceModeA11yService` (tippt Buttons an, merkt das Verlassen), `LaunchState` |
-| `EchoGuard.kt`, `MicMeter.kt` | halbduplexer Echo-Schutz und die Logik für das Gesprächsende |
-| `Assistant.kt` | ein Profil pro Assistent: Paket, Beschriftungen, Namen, Modelldateien |
-| `Prefs.kt` | Einstellungen (Assistent, Befehlssprache, Schwellen, Überschreibungen) in `shared_prefs/hey_claude.xml` |
+| `EchoGuard.kt`, `MicMeter.kt` | Duplex (im Halbduplex wird der Assistent stummgeschaltet, solange er spricht), Pause, Unterbrechen und die Logik für das Gesprächsende |
+| `Earcons.kt` | die drei Töne: hoher Piepton „hört zu“, tiefer Ton „Pause“, fallender Doppelton „beendet“ (Sinustöne, keine Audiodateien) |
+| `Assistant.kt` | ein Profil pro Assistent: Paket, Beschriftungen, Namen, Modelldateien; `StopPhrases` (Abschiedsformeln, bloße Stopp-Zeilen, „nicht gemeint“) |
+| `Prefs.kt` | Einstellungen (Assistent, Befehlssprache, Schwellen, Duplex, Pause, Töne, Überschreibungen) in `shared_prefs/hey_claude.xml` |
 | `MainActivity.kt` | Statusbildschirm: Start/Stopp, Wahl von Assistent und Sprache, Schwellen-Regler, Mikrofon-Test, Start-Test |
 | `BootReceiver.kt`, `SettingsReceiver.kt` | Start nach dem Booten oder einem Update; speichern `SET_ASSISTANT` / `SET_LANG`, solange der Dienst nicht läuft |
 
@@ -60,8 +61,10 @@ Ein Vordergrunddienst (Typ `microphone`) mit einem Partial Wake Lock. Sein Arbei
    möglichen Sprachbefehl aufnehmen (`captureCommand`).
 6. Entscheiden: ein Befehl → ausführen; mehr als zwei Wörter ohne Befehl → Fehlalarm, ignorieren; sonst → Mikrofon
    freigeben und den Assistenten öffnen. Der Zustand wird `PAUSED`.
-7. Während `PAUSED` auf Stoppwort und Wake-Word hören (beide beenden das Gespräch) und EchoGuard laufen lassen.
-8. Auf den Broadcast `RESUME` warten (kommt, wenn das Gespräch vorbei ist), höchstens 600 s, dann zurück zu Schritt 1.
+7. Während `PAUSED` den [Stopp-Hörer](#stopp-hörer-listenforstop) auf dem eigenen Mikrofon laufen lassen (das Stoppwort
+   beendet das Gespräch, das Wake-Word heißt „hör mir zu“) und EchoGuard.
+8. Auf den Broadcast `RESUME` warten (kommt, wenn das Gespräch vorbei ist), höchstens 31 min (die Obergrenze von 30 min pro
+   Sitzung plus 60 s), dann zurück zu Schritt 1.
 
 Mikrofonfehler werden mit wachsender Wartezeit wiederholt, von 1 s bis 30 s. Ein Broadcast `SET_ASSISTANT` lässt den
 Thread die Modelle verwerfen und für den neuen Assistenten neu laden, auch mitten in einem Gespräch.
@@ -102,16 +105,35 @@ vergleicht die Werte der App Fenster für Fenster mit dem offiziellen openWakeWo
 
 ### Auslöseregel
 
-| | Wake-Word | Stoppwort (und Wake-Word während eines Gesprächs) |
-|---|---|---|
-| Wann | beim Warten auf das Wake-Word | nur während ein Gespräch läuft |
-| Regel | Wert > Schwelle in **N Fenstern hintereinander** | Wert / eigene Schwelle > 1 in **2 Fenstern hintereinander** (ChatGPT: 3; `stopFrames` in `Assistant.kt`) |
-| Standard vom Installer | Schwelle 0,6, N = 3 / 4 / 5 für `--sensitivity high / normal / low` | Stoppschwelle 0,5 |
-| Eingebauter Standard (ohne Broadcast) | Schwelle 0,5, N = 4 | 0,5 |
-| Nach einer Auslösung | Mikrofon für die Sitzung freigegeben | 4 s Pause |
+| | Wake-Word | Wake-Word während eines Gesprächs | Stoppwort |
+|---|---|---|---|
+| Wann | beim Warten auf das Wake-Word | nur während ein Gespräch läuft | nur während ein Gespräch läuft |
+| Regel | Wert > Schwelle in **N Fenstern hintereinander** | dieselbe Regel (gleiche Schwelle, gleiches N) | Wert > Stoppschwelle in **2 Fenstern hintereinander** (ChatGPT: 3; `stopFrames` in `Assistant.kt`) |
+| Standard vom Installer | Schwelle 0,6, N = 3 / 4 / 5 für `--sensitivity high / normal / low` | wie das Wake-Word | Stoppschwelle 0,5 |
+| Eingebauter Standard (ohne Broadcast) | Schwelle 0,5, N = 4 | wie das Wake-Word | 0,5 |
+| Nach einer Auslösung | Mikrofon für die Sitzung freigegeben | `EchoGuard.onWakeWord()` („hör mir zu“), oder Ende mit `wake_in_session=end`; 3 s Sperre | `EchoGuard.endFromStopWord()`; 4 s Sperre für Stoppwort und Wake-Word |
 
 Die Zahl der Fenster wirkt viel stärker als die Schwelle. Messwerte: [Kapitel 8](08-wakeword-training.md#empfindlichkeit-was-die-zahlen-auf-dem-spot-bedeuten).
 Im laufenden Betrieb ändern: `SET_THRESHOLD --ef wake 0.6 --ef stop 0.5 --ei frames 4`.
+
+<a id="stop-listener-listenforstop"></a>
+
+### Stopp-Hörer (`listenForStop`)
+
+Solange der Zustand `PAUSED` ist, öffnet `WakeWordService.listenForStop` ein eigenes `AudioRecord` auf dem Mikrofon des Spot,
+mit einem eigenen `SilenceGate`. Der Stummschalt-Button des Assistenten schaltet nur die Aufnahme der App stumm. Der Stopp-Hörer
+hört den Raum deshalb auch, während der Assistent spricht und während das Gespräch in der Pause ist.
+
+- Der Wake-Klassifikator und der Stopp-Klassifikator (`danke_<assistent>.onnx`) bewerten dieselben Embeddings. Jeder hat seinen
+  eigenen Zähler und seine eigene Sperre, deshalb kann „Hey Claude, stopp“ beides auslösen.
+- Stoppwort → `EchoGuard.endFromStopWord()`. Log: `Stop word during conversation (score=…) -> end it`.
+- Wake-Word → `EchoGuard.onWakeWord()`, mit `wake_in_session=end` stattdessen → `endFromStopWord("wake word")`.
+  Log: `Wake word during conversation (score=…) -> listen` (oder `-> end it`).
+- Ohne Stoppmodell schreibt er einmal `No stop word model (…); conversations end via the transcript, parking and the other end rules` ins Log.
+- Sicherheitsnetz: Die Frist ist `max(resume_timeout_s, 30 min + 60 s)`, also standardmäßig 31 min. Ist sie um, beendet
+  `EchoGuard.endFromTimeout()` den Sprachmodus wirklich (Grund `timeout`); 5 s später hört der Dienst auch ohne `RESUME`
+  wieder auf das Wake-Word.
+- Bei Mikrofonproblemen wartet er ersatzweise nur auf `RESUME`.
 
 <a id="after-the-wake-word-commands-with-vosk"></a>
 
@@ -120,7 +142,8 @@ Im laufenden Betrieb ändern: `SET_THRESHOLD --ef wake 0.6 --ef stop 0.5 --ei fr
 `captureCommand` läuft, solange das Mikrofon noch offen ist:
 
 1. Läuft Musik, wird sie pausiert, damit der Befehl verstanden wird.
-2. Der Uhr `active` melden (ihre Mitte pulsiert) und einen kurzen Piepton spielen.
+2. Der Uhr `active` melden (ihre Mitte pulsiert) und einen kurzen Piepton spielen. Ohne Sprachbefehle (kein Vosk-Modell)
+   spielt stattdessen der hohe Ton aus `Earcons`, das Wake-Word wird also in beiden Fällen bestätigt.
 3. Das Audio an Vosk geben (`vosk-model-small-de-0.15` oder `vosk-model-small-en-us-0.15`, entpackt nach
    `files/vosk-de/` oder `files/vosk-en/`). Spricht innerhalb von 2 s niemand, kommt `""` zurück; nach spätestens 7 s ist Schluss.
 4. Den Text mit `GermanParser` oder `EnglishParser` auswerten (dem `CommandParser` der Befehlssprache). Beide liefern dieselben
@@ -139,7 +162,7 @@ Ohne Vosk-Modell sind die Sprachbefehle aus, und der Assistent öffnet sich dire
 Einen offiziellen Direktlink in den Sprachmodus der Claude- oder ChatGPT-App gibt es nicht. Deshalb öffnet Spot Voice
 die App und tippt den Button an, wie ein Mensch es tun würde, mit einer Bedienungshilfe.
 
-1. `AssistantLauncher` weckt das Display (10 s Wake Lock), merkt sich ein ausstehendes Antippen und startet die App über ihren Launch-Intent.
+1. `AssistantLauncher` weckt das Display (10 s Wake Lock), merkt sich ein ausstehendes Antippen und startet die App: Ist „neuer Chat pro Sitzung“ an und hat das Profil eine `newChatUri` (Claude: `https://claude.ai/new`), als `ACTION_VIEW` nur für dieses Paket, sonst über ihren Launch-Intent.
 2. `VoiceModeA11yService` wartet auf das Fenster der App und versucht es dann alle 400 ms (bis zu 8 Versuche innerhalb von 15 s):
    - Ist der Sprachmodus schon offen (ein Button zum Stummschalten oder Aufheben ist zu sehen), übernimmt er die Sitzung und hebt die Stummschaltung bei Bedarf auf.
    - Sonst bewertet er alle Knoten gegen den Regex für den Sprachmodus-Button aus dem Profil: Eine passende
@@ -149,30 +172,107 @@ die App und tippt den Button an, wie ein Mensch es tun würde, mit einer Bedienu
    - Passt nichts, versucht er einmal den Button „neuer Chat“ und bekommt 4 weitere Versuche. Die Kandidaten landen im Log.
 3. Er merkt, wenn der Assistent den Vordergrund verlässt (1,5 s Entprellung) oder das Display ausgeht. Dann löst er die
    Beenden-Aktion in der laufenden Benachrichtigung des Assistenten aus, falls er eine gesehen hat, und sendet `RESUME`.
-4. Er bietet EchoGuard drei Helfer: das Mikrofon des Assistenten stummschalten und wieder freigeben, den Beenden-Button
-   drücken, die sichtbaren Texte lesen.
+4. Er bietet EchoGuard vier Helfer: das Mikrofon des Assistenten stummschalten und wieder freigeben, melden, ob dieses
+   Mikrofon stumm ist, den Beenden-Button drücken, die sichtbaren Texte lesen.
 
 Alle Beschriftungen stammen aus dem Profil `Assistant`. `DUMP_NODES` schreibt den ganzen Bedienungshilfe-Baum ins Log.
 
 ### EchoGuard
 
-Das ROM hat keine akustische Echo-Unterdrückung, die Assistenten-Apps nehmen mit `VOICE_RECOGNITION` auf, und die Audio-HAL
-des Spot ignoriert die Stummschaltung des Mikrofons durch das System. Im freihändigen Modus würde der Assistent sich selbst
-hören und sich unterbrechen. EchoGuard läuft, solange der Zustand `PAUSED` ist:
+LineageOS liefert den Echofilter abgeschaltet aus, die Assistenten-Apps nehmen mit `VOICE_RECOGNITION` auf, und die Audio-HAL
+des Spot ignoriert die Stummschaltung des Mikrofons durch das System. Ohne den Schritt [Echounterdrückung](#echounterdrückung-audio_effectsxml)
+würde der Assistent sich selbst hören und sich unterbrechen. EchoGuard läuft, solange der Zustand `PAUSED` ist. Die Logzeile
+`EchoGuard on (claude, visualizer=true, duplex=full, idle=10s, park=60s)` zeigt seine Einstellungen.
 
 | Aufgabe | Wie |
 |---|---|
-| Spricht der Assistent? | `Visualizer` auf dem Ausgabe-Mix (Session 0), Peak/RMS-Modus, alle 50 ms abgefragt. Lauter als −5500 mB = spricht. Ohne Visualizer ersatzweise `isMusicActive`. |
-| Halbduplex | Während er spricht, den Stummschalt-Button der App antippen („Mikrofon stummschalten“); 700 ms nachdem er aufhört, die Stummschaltung aufheben. Eine Stummschaltung, die du selbst gesetzt hast, wird nie zurückgenommen. |
-| Spricht der Nutzer? | `MicMeter` misst den Pegel im Raum in Fenstern von 20 ms (nur Pegel, nichts wird gespeichert). Liefert Android dabei nur Stille, wird stattdessen das Transkript benutzt. |
-| Abschiedsformel | Etwa alle 500 ms werden neue Bildschirmtexte des Assistenten mit den Abschiedsformeln des Profils verglichen („danke Claude“, „thank you ChatGPT“, „Claude stopp“ …). |
-| Stille | 10 s ohne Assistent, Nutzer oder neuen Transkripttext → Ende. 30 s, solange der Assistent noch auf deine letzte Frage antwortet. |
-| Ende | Stummschaltung aufheben, den Beenden-Button drücken (Regex `endButton`). Gibt es keinen, zum Startbildschirm gehen. |
+| Spricht der Assistent? | `Visualizer` auf dem Ausgabe-Mix (Session 0), Peak/RMS-Modus, alle 50 ms abgefragt. Lauter als −5500 mB = spricht, mit 700 ms Nachlauf für Pausen zwischen Sätzen. Ohne Visualizer ersatzweise `isMusicActive`. |
+| Duplex | `Prefs.fullDuplex` (`--ez duplex`, vom Installer nach dem Schritt Echounterdrückung gesetzt). Vollduplex: nie stummschalten, während der Assistent spricht. Halbduplex: Während er spricht, den Stummschalt-Button der App antippen („Mikrofon stummschalten“); 700 ms nachdem er aufhört, die Stummschaltung aufheben. Eine Stummschaltung, die du selbst gesetzt hast, wird nie zurückgenommen. |
+| Wake-Word während der Sitzung | `onWakeWord()` („hör mir zu“, hoher Ton). In der Pause → Stummschaltung aufheben (`wake word -> continue (unparked)`). Im Halbduplex und von EchoGuard stummgeschaltet → Stummschaltung aufheben und 2,5 s lang nicht wieder stummschalten, obwohl der Assistent noch spricht (`wake word -> barge-in, mic open`); der Assistent hört dich und hört auf. Sonst nur der Ton. 800 ms nach dem Wake-Word zählt unser eigener Ton nicht als Sprechen des Assistenten. |
+| Spricht der Nutzer? | `MicMeter` misst den Pegel im Raum in Fenstern von 20 ms (nur Pegel, nichts wird gespeichert). Mikrofon-Aktivität zählt nur, solange sie frisch ist (1,5 s), nicht innerhalb von 600 ms nach der Stimme des Assistenten (Echo) und nicht, solange das Mikrofon des Assistenten stumm ist. Sie setzt die Wartezeit nie selbst zurück. Liefert Android dabei nur Stille, wird stattdessen das Transkript benutzt. |
+| Keine Ansprache → Pause | Gezählt ab dem Spätesten von: Sitzungsbeginn, Stimme des Assistenten, neuer Transkripttext, Wake-Word. Grenze: `idle_sec` (10 s); 20 s, solange jemand spricht; 30 s, solange eine Antwort aussteht (neuer Transkripttext mehr als 1,5 s nachdem der Assistent zuletzt sprach). Über der Grenze: Hat der Assistent in dieser Sitzung nie gesprochen → Ende (`no answer in 10 s`, meist ein Fehlalarm); sonst Pause (`parked (idle)`). |
+| Nicht gemeint | Eine neue Transkriptzeile passt zu `StopPhrases.isNotAddressed` (siehe [unten](#abschiedsformeln-im-transkript)) → sofort Pause (`parked (not_addressed)`). |
+| Pause | Stummschalt-Button antippen, tiefer Ton, `EchoGuard: parked (idle\|not_addressed) -> mic muted`. Chat und Bildschirm bleiben. Weiter: Wake-Word; der Nutzer hebt die Stummschaltung von Hand auf (`mic unmuted by hand -> unparked`); oder, nach einer Pause wegen fehlender Ansprache, der Assistent spricht mehr als 1 s nach Beginn der Pause (`late answer -> unparked`, das Mikrofon geht auf, wenn er fertig ist). Nach `park_sec` (60 s) in der Pause → Ende (`parked 60 s`). Mit `park_sec 0` endet das Gespräch statt der Pause (`10 s idle` oder `not addressed`). |
+| Abschiedsformel | Etwa alle 500 ms werden neue Bildschirmtexte des Assistenten mit `Assistant.isStopPhrase` verglichen ([Listen unten](#abschiedsformeln-im-transkript)) → Ende (`stop phrase`). Es zählen nur Zeilen, die neu sind, seit der Sprachmodus-Bildschirm erschienen ist. |
+| Obergrenze | 30 min nachdem der Sprachmodus-Bildschirm erschienen ist → Ende (`30 min cap`). |
+| Ende | `EchoGuard: end conversation (<grund>) -> end button`: Stummschaltung aufheben, falls EchoGuard sie gesetzt hat, fallender Doppelton, den Beenden-Button drücken (Regex `endButton`). Gibt es keinen, zum Startbildschirm gehen. Gründe: `stop phrase`, `stop word`, `wake word`, `no answer in 10 s`, `parked 60 s`, `30 min cap`, `timeout`. |
 | Zurück zur Uhr | Ist der Sprachmodus-Bildschirm etwa 1,5 s weg → zum Startbildschirm. Die Bedienungshilfe sieht die App gehen und sendet `RESUME`. |
 
+Die Zeiten im Log folgen den Einstellungen: Mit `--ei idle_sec 15` heißt der Grund `no answer in 15 s`, und `no answer in 20 s`
+oder `30 s`, wenn eine der längeren Grenzen galt.
+
 <p align="center">
-  <img src="../images/voice-session.de.svg" alt="Zeitleiste eines Gesprächs: Hey Claude, der Sprachmodus startet nach etwa 3 Sekunden, Claude spricht bei stummgeschaltetem Mikrofon, du sprichst, und das Gespräch endet mit Danke Claude, 10 Sekunden Stille, dem Wake-Word oder der Ein-/Aus-Taste" width="900">
+  <img src="../images/voice-session.de.svg" alt="Zeitleiste eines Gesprächs: Hey Claude, der Sprachmodus startet nach etwa 3 Sekunden in einem neuen Chat, Claude spricht, du sprichst, und so weiter, ohne Wake-Word zwischen den Fragen. Redet 10 Sekunden niemand mit Claude, geht das Gespräch in die Pause; es endet mit Danke Claude, nach 60 Sekunden Pause oder mit der Ein-/Aus-Taste" width="900">
 </p>
+
+<a id="stop-phrases-in-the-transcript"></a>
+
+### Abschiedsformeln im Transkript
+
+`StopPhrases` in `Assistant.kt` enthält alle Formeln. Groß- und Kleinschreibung spielen keine Rolle.
+
+| Art | Passt auf | Wirkung |
+|---|---|---|
+| Verabschiedung mit Namen | der Name (`nameRegex`; Claude: claude, claud, klaud, clod, cloud, klod; ChatGPT: chat gpt, chatgbt, tschatt gpt …) mit höchstens 3 Leer- oder Satzzeichen neben einem dieser Wörter. **Vor** dem Namen: danke, dankeschön, stopp, stop, tschüss, tschüs, ciao, ende, beenden, auf wiedersehen, bye, gute nacht, sei (jetzt / mal) still, ruhe, hör (jetzt) auf, das war's, thank you (very / so much), thanks (a lot), goodbye, good bye, see you, good night. **Nach** dem Namen: stopp, stop, danke, tschüss, ende, beenden, aus, sei (jetzt) still, ruhe, hör (jetzt) auf, schluss, gute nacht, das war's, bye, goodbye, good night, that's all, that is all. | Ende |
+| Bloße Stopp-Zeile | eine ganze Zeile, wahlweise mit okay / ok / so / jetzt / bitte / na davor und bitte / jetzt / please / now danach: stopp, stop, halt, ruhe, schluss, aufhören, hör (jetzt / bitte) auf, beenden, beende, ende, tschüss, sei (jetzt / mal / bitte / doch) still / ruhig / leise, das war's, das wär's, danke das war's, nein danke, gute nacht, good night, stop it, be quiet, quiet, shut up, that's it, that's all, enough, bye, goodbye | Ende |
+| Der Assistent wird still | irgendwo in einer Zeile: ich bin (jetzt / ab jetzt / mal / ganz) still / ruhig / leise, ich sag(e) (jetzt) nichts mehr, ich halte (jetzt) den Mund, I'll / I will be / stay / keep quiet / silent | Ende |
+| Der Assistent verabschiedet sich | eine ganze Zeile: (okay) tschüss, ciao, bis bald / später / dann / zum nächsten Mal, mach's gut, bye, goodbye, see you (later / soon), take care | Ende |
+| Nicht gemeint | irgendwo in einer Zeile: klingt, als (ob) würdest du (gerade) mit …; da / hier redet / spricht / unterhält sich (gerade) jemand / wer / ihr; nicht an / für mich gerichtet / gemeint; ich lass(e) euch; sprichst / redest du (gerade) mit mir; ich bin da / hier, wenn du mich brauchst; sounds like you're / you are talking / speaking to / with; are you talking to me; I'll let you (two / guys) talk / chat | Pause |
+
+Keine Abschiedsformel: „Danke“ allein, „Okay“, „Warte“, „Moment“, „Pause“, der Name allein, „Hey Claude“. Ohne die bloßen
+Stopp-Zeilen und das „ich bin still“ hat Claude ein bloßes „Stopp“ als Pause verstanden: Es hat sich selbst stummgeschaltet
+und angekündigt, sich in ein paar Minuten wieder zu melden. Die Regexe sind durch JVM-Tests abgedeckt (`AssistantTest.kt`).
+
+<a id="echo-cancellation-audio_effectsxml"></a>
+
+### Echounterdrückung (`audio_effects.xml`)
+
+Die Audio-HAL des Spot (Amazon/MediaTek) unterstützt die Software-Vorverarbeitung von Android, `libaudiopreprocessing.so`,
+mit dem Lautsprecher-Ausgang als Echo-Bezug. LineageOS liefert `/vendor/etc/audio_effects.xml` mit auskommentierten Einträgen
+dafür aus. `_voice_echo_cancel` in `scripts/voice.sh` schaltet sie ein:
+
+1. Nennt `adb shell dumpsys media.audio_flinger` schon „Acoustic Echo Canceler“, meldet der Schritt „schon an“. Ohne Root
+   (`id -u` ≠ 0) warnt er und überspringt. Sonst fragt er `[j/N]` (`--yes` antwortet Nein).
+2. Er holt die Datei nach `backups/audio_effects.xml.orig` (einmalig) und passt eine Kopie mit `python3 -I` an
+   (`_voice_aec_patch`). Die Anpassung darf beliebig oft laufen und prüft, dass das Ergebnis gültiges XML bleibt.
+3. Er hängt `/` beschreibbar ein, bewahrt das Original auf dem Spot als `/vendor/etc/audio_effects.xml.orig-esl` auf (einmalig),
+   spielt die angepasste Datei auf, setzt `chmod 644` und das SELinux-Label `u:object_r:vendor_configs_file:s0` und hängt
+   wieder schreibgeschützt ein.
+4. `killall audioserver` startet den Audiodienst neu (kein Neustart des Geräts). Nach 5 s prüft er `dumpsys media.audio_flinger`
+   noch einmal. Fehlt der Echofilter dort, stellt er die Originaldatei wieder her.
+5. Der Schritt läuft, bevor der Zuhör-Dienst startet, weil ein Neustart des Audiodienstes dessen Mikrofon abschneiden würde.
+6. Das Ergebnis geht als `SET_THRESHOLD --ez duplex true|false` an Spot Voice. `./install.sh verify` zeigt die Zeile
+   `Echounterdrückung an` (✓) oder `aus` (`?`, nie ein Fehler).
+
+Die Anpassung fügt hinzu:
+
+```xml
+<libraries>
+    …
+    <library name="pre_processing" path="libaudiopreprocessing.so"/>
+</libraries>
+<effects>
+    …
+    <effect name="aec" library="pre_processing" uuid="bb392ec0-8d4d-11e0-a896-0002a5d5c51b"/>
+    <effect name="ns" library="pre_processing" uuid="c06c8400-8e06-11e0-9cb6-0002a5d5c51b"/>
+</effects>
+<!-- Echo Spot Second Life: echo cancellation -->
+<preprocess>
+    <stream type="voice_recognition">
+        <apply effect="aec"/>
+    </stream>
+    <stream type="voice_communication">
+        <apply effect="aec"/>
+    </stream>
+    <stream type="mic">
+        <apply effect="aec"/>
+    </stream>
+</preprocess>
+```
+
+Angewendet wird nur `aec`; `ns` (Rauschunterdrückung) ist angemeldet, wird aber nicht benutzt. Auf einem echten Spot getestet
+am 24.11.2026 im Vollduplex: Claude hat seine Antworten zu Ende gesprochen, ohne sich selbst zu unterbrechen, und ließ sich
+unterbrechen. Wie du die Änderung von Hand zurücknimmst, steht in [Kapitel 5](05-voice-assistant.md#die-echounterdrückung-dem-assistenten-ins-wort-fallen).
 
 ### RadioService
 
@@ -199,6 +299,7 @@ Von Spot Voice empfangen (`adb shell am broadcast -p ai.pocket.heyclaude -a ai.p
 | `SET_ASSISTANT` | `--es assistant claude\|chatgpt` | Assistent wechseln, Wake- und Stoppmodell neu laden |
 | `SET_LANG` | `--es lang de\|en` | Befehlssprache wechseln, `vosk-<lang>` laden |
 | `SET_THRESHOLD` | `--ef wake 0.6 --ef stop 0.5 --ei frames 4` | Erkennungsschwellen und Zahl der Fenster |
+| `SET_THRESHOLD` | `--ez duplex true\|false`, `--es wake_in_session interrupt\|end`, `--ei idle_sec 10` (3–120), `--ei park_sec 60` (0–600, 0 = beenden statt Pause), `--ez earcons true\|false`, `--ez new_chat true\|false` | Gesprächs-Einstellungen ([Kapitel 5](05-voice-assistant.md#das-gespräch-einstellen)); jedes Extra ist optional, der Dienst schreibt `Thresholds: wake=… stop=… frames=… newChat=… duplex=… wakeInSession=… idle=…s park=…s earcons=…` ins Log |
 | `COMMAND` | `--es text "…"` | einen Sprachbefehl auswerten und ausführen, als wäre er gesprochen |
 | `RESUME` | – | wieder auf das Wake-Word hören |
 | `QUERY_STATE` | – | `STATE` noch einmal an die Uhr schicken (die Uhr fragt das beim Start) |
@@ -276,8 +377,9 @@ Ausschnitt aus einem echten Probelauf (`./install.sh --dry-run --yes --lang de -
 ==> Assistent, Sprache und Schwellen einstellen
 + adb shell am broadcast -a ai.pocket.heyclaude.SET_ASSISTANT -p ai.pocket.heyclaude --es assistant claude
 + adb shell am broadcast -a ai.pocket.heyclaude.SET_LANG -p ai.pocket.heyclaude --es lang de
-+ adb shell am broadcast -a ai.pocket.heyclaude.SET_THRESHOLD -p ai.pocket.heyclaude --ef wake 0.6 --ef stop 0.5 --ei frames 5
++ adb shell am broadcast -a ai.pocket.heyclaude.SET_THRESHOLD -p ai.pocket.heyclaude --ef wake 0.6 --ef stop 0.5 --ei frames 5 --ez duplex false
 [ok] Assistent=claude, Sprache=de, wake=0.6/5 Fenster (low), stop=0.5
+     Halbduplex: "Hey Claude" unterbricht den Assistenten
 + adb shell am start-foreground-service -n ai.pocket.heyclaude/.WakeWordService
 [ok] Spot Voice hört zu.
 ```
@@ -342,7 +444,7 @@ Die Zeile `Signer #1 certificate SHA-256 digest` muss
 | Implizite Broadcasts (ab Android 8) | Empfänger aus dem Manifest bekommen keine Broadcasts ohne Paketangabe. | Jeder Broadcast nennt sein Paket (`-p` auf der Befehlszeile, `setPackage` im Code). |
 | Doze | Arbeit im Hintergrund wird gedrosselt. | Der Installer setzt Spot Voice auf die `deviceidle`-Ausnahmeliste; der Dienst hält einen Partial Wake Lock. |
 | Nur 32 Bit (`armeabi-v7a`) | Apps, die es nur in 64 Bit gibt, laufen nicht. | Spot Voice gibt es nur als `armeabi-v7a`; der Aurora-Notweg warnt, wenn eine App keinen `armeabi-v7a`-Split hat. |
-| Keine akustische Echo-Unterdrückung; System-Stummschaltung des Mikrofons wird ignoriert | Der Assistent hört sich selbst. | EchoGuard tippt den eigenen Stummschalt-Button der App an. |
+| Echofilter in LineageOS abgeschaltet; System-Stummschaltung des Mikrofons wird ignoriert | Der Assistent hört sich selbst. | Der Installer schaltet den Software-Echofilter in `audio_effects.xml` ein (Vollduplex). Ohne ihn tippt EchoGuard den eigenen Stummschalt-Button der App an (Halbduplex). |
 
 <a id="add-another-assistant"></a>
 
@@ -392,7 +494,7 @@ Welche Phase welchen Teil einrichtet:
 |---|---|
 | `setup` | Sprache und Zeitzone, Anzeigedichte 120, Display aus nach 60 s, Aurora Store, adb über WLAN |
 | `apps` | Claude oder ChatGPT (und Spotify) über Aurora, mit dem Split-APK-Notweg; Hilfe bei der Anmeldung |
-| `voice` | installiert Spot Voice; Mikrofon-Recht; `appops SYSTEM_ALERT_WINDOW`; `deviceidle`-Ausnahmeliste; startet `WakeWordService`; kopiert `hey_/danke_<assistent>.onnx` und das Vosk-Modell; Bedienungshilfe nach `[j/N]`; sendet `SET_ASSISTANT`, `SET_LANG`, `SET_THRESHOLD` |
+| `voice` | installiert Spot Voice; Mikrofon-Recht; `appops SYSTEM_ALERT_WINDOW`; `deviceidle`-Ausnahmeliste; Echounterdrückung in `/vendor/etc/audio_effects.xml` nach `[j/N]` (braucht Root); startet `WakeWordService`; kopiert `hey_/danke_<assistent>.onnx` und das Vosk-Modell; Bedienungshilfe nach `[j/N]`; sendet `SET_ASSISTANT`, `SET_LANG`, `SET_THRESHOLD` (mit `--ez duplex`) |
 | `clock` | installiert Spot Clock; Benachrichtigungszugriff nach `[j/N]`; Startbildschirm; Einstellungen für den Bildschirmschoner; sucht den Wetter-Ort und startet `ClockActivity` mit `lat`, `lon`, `place` |
 | `verify` | prüft alles oben Genannte und macht einen Live-Test |
 | `build` / `--from-source` | baut beide Apps aus diesem Repository |
@@ -427,6 +529,7 @@ Spot Voice seinen echten Zustand wieder schickt. Oder alles auf einmal: `./insta
 - Logs und was sie bedeuten: [Logs sammeln](09-troubleshooting.md#logs-sammeln).
 - Das automatische Antippen findet den Button nicht: [Sprachmodus-Button wird nicht gefunden](09-troubleshooting.md#sprachmodus-button-wird-nicht-gefunden).
 - Der Assistent hört sich selbst: [Der Assistent unterbricht sich selbst](09-troubleshooting.md#der-assistent-unterbricht-sich-selbst).
+- Ein Gespräch endet nicht: [Das Gespräch endet nicht](09-troubleshooting.md#das-gespräch-endet-nicht).
 - Das Bauen der Apps scheitert: Die Build-Skripte melden, was fehlt (JDK 17, Android-SDK-Plattformen 34 und 30,
   build-tools); `./install.sh build` erklärt, wie du sie installierst.
 - Alles andere: [9 · Fehlerbehebung und FAQ](09-troubleshooting.md).

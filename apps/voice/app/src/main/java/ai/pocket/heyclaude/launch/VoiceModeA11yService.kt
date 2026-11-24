@@ -84,6 +84,17 @@ class VoiceModeA11yService : AccessibilityService() {
             }
         }
 
+        /**
+         * True when the voice mode shows only the unmute button, i.e. the assistant cannot hear
+         * anyone (muted by the user or by the assistant itself); null if it is not in front.
+         */
+        fun assistantMicMuted(): Boolean? {
+            val svc = instance ?: return null
+            val root = svc.assistantRoot() ?: return null
+            val (mute, unmute) = svc.micButtons(root)
+            return mute == null && unmute != null
+        }
+
         /** Presses the end button ("Beenden") in the assistant's voice mode. Main thread. */
         fun endVoiceMode(): Boolean {
             val svc = instance ?: return false
@@ -374,7 +385,7 @@ class VoiceModeA11yService : AccessibilityService() {
         tapLoopRunning = true
         tries = 0
         maxTries = MAX_TRIES
-        newChatClicked = false
+        newChatClicked = LaunchState.newChatOpened
         lastAttemptAt = 0L
         Log.i(TAG, "A11y: auto-tap sequence started")
         handler.removeCallbacks(tapRunnable)

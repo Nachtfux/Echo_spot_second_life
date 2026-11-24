@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1400" height="500" viewBox="0 0 1400 500" role="img" aria-labelledby="voice-session-title voice-session-desc" xml:lang="de">
   <title id="voice-session-title">Ablauf eines Sprachgesprächs</title>
-  <desc id="voice-session-desc">Zeitleiste: Du sagst Hey Claude. Der Spot wacht auf, die App öffnet sich und der Sprachmodus startet in etwa 3 Sekunden. Claude spricht, während EchoGuard dein Mikrofon stumm hält, dann sprichst du und so weiter. Das Gespräch endet mit Danke Claude, 10 Sekunden Stille, dem erneuten Wakeword oder der Power-Taste. Danach zeigt der Spot wieder die Uhr und hört zu. Mit ChatGPT genauso.</desc>
+  <desc id="voice-session-desc">Zeitleiste: Du sagst Hey Claude und hörst einen hohen Ton. Der Spot wacht auf, ein neuer Chat öffnet sich und der Sprachmodus startet in etwa 3 Sekunden. Claude spricht, du sprichst, und dank Echounterdrückung kannst du Claude jederzeit ins Wort fallen. Redet 10 Sekunden niemand mit Claude, pausiert das Gespräch mit einem tiefen Ton, bis du wieder Hey Claude sagst. Es endet mit Danke Claude, Stopp, einer Minute Pause oder der Power-Taste. Danach zeigt der Spot wieder die Uhr und hört zu. Mit ChatGPT genauso.</desc>
   <style>
     .sans { font-family: -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
     .serif { font-family: Georgia, 'Times New Roman', serif; }
@@ -18,17 +18,17 @@
   <rect x="196" y="230" width="184" height="40" rx="20" fill="#E8E6DC"/>
   <text x="288" y="256" class="sans" font-size="17" fill="#5E5D59" font-weight="700" text-anchor="middle">~3 s</text>
   <text x="196" y="314" class="sans" font-size="18" fill="#141413" font-weight="700">Spot wacht auf</text>
-  <text x="196" y="340" class="sans" font-size="17" fill="#5E5D59"><tspan x="196">Display an, App öffnet,</tspan><tspan x="196" dy="24">Sprachmodus startet</tspan></text>
+  <text x="196" y="340" class="sans" font-size="17" fill="#5E5D59"><tspan x="196">Display an, neuer Chat,</tspan><tspan x="196" dy="24">Sprachmodus startet</tspan></text>
   <rect x="396" y="230" width="200" height="40" rx="20" fill="#D97757"/>
   <path transform="translate(452.19 240) scale(0.83)" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.5a8 8 0 0 1 0 11" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
   <text x="480.19" y="256" class="sans" font-size="17" fill="#FFFFFF" font-weight="700">Claude</text>
   <text x="396" y="314" class="sans" font-size="18" fill="#141413" font-weight="700">Claude spricht</text>
-  <text x="396" y="340" class="sans" font-size="17" fill="#5E5D59"><tspan x="396">dein Mikro ist stumm</tspan><tspan x="396" dy="24">(EchoGuard)</tspan></text>
+  <text x="396" y="340" class="sans" font-size="17" fill="#5E5D59"><tspan x="396">du kannst ihm</tspan><tspan x="396" dy="24">ins Wort fallen</tspan></text>
   <rect x="612" y="230" width="160" height="40" rx="20" fill="#141413"/>
   <path transform="translate(662.34 240) scale(0.83)" d="M12 3.2a3 3 0 0 1 3 3v5.6a3 3 0 0 1-6 0V6.2a3 3 0 0 1 3-3zM6 11.4a6 6 0 0 0 12 0M12 17.4v3.4M8.8 20.8h6.4" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
   <text x="690.34" y="256" class="sans" font-size="17" fill="#FFFFFF" font-weight="700">du</text>
   <text x="612" y="314" class="sans" font-size="18" fill="#141413" font-weight="700">Du sprichst</text>
-  <text x="612" y="340" class="sans" font-size="17" fill="#5E5D59">Mikro wieder offen</text>
+  <text x="612" y="340" class="sans" font-size="17" fill="#5E5D59">Claude hört zu</text>
   <rect x="788" y="230" width="80" height="40" rx="20" fill="#D97757"/>
   <path transform="translate(818 240) scale(0.83)" d="M4 9.5h3.5L12 5.5v13l-4.5-4H4zM15.5 9a4.2 4.2 0 0 1 0 6M18.2 6.5a8 8 0 0 1 0 11" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
   <rect x="880" y="230" width="60" height="40" rx="20" fill="#141413"/>
@@ -37,14 +37,14 @@
   <circle cx="968" cy="250" r="3" fill="#B0AEA5"/>
   <circle cx="980" cy="250" r="3" fill="#B0AEA5"/>
   <text x="788" y="314" class="sans" font-size="18" fill="#141413" font-weight="700">… und so weiter</text>
-  <text x="788" y="340" class="sans" font-size="17" fill="#5E5D59">abwechselnd</text>
+  <text x="788" y="340" class="sans" font-size="17" fill="#5E5D59"><tspan x="788">abwechselnd;</tspan><tspan x="788" dy="24">10 s niemand → Pause</tspan></text>
   <path d="M396 217 L396 212 Q396 208 400 208 L986 208 Q990 208 990 212 L990 217" fill="none" stroke="#B0AEA5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
   <rect x="621" y="194" width="144" height="28" rx="14" fill="#FAF9F5"/>
   <text x="693" y="214" class="sans" font-size="16" fill="#5E5D59" font-weight="600" text-anchor="middle">Sprachmodus</text>
   <circle cx="1036" cy="250" r="24" fill="#FFFFFF" stroke="#141413" stroke-width="2.5"/>
   <rect x="1028" y="242" width="16" height="16" rx="3" fill="#141413"/>
   <text x="1006" y="314" class="sans" font-size="18" fill="#141413" font-weight="700">Ende durch</text>
-  <text x="1006" y="340" class="sans" font-size="17" fill="#5E5D59"><tspan x="1006">„Danke Claude“</tspan><tspan x="1006" dy="24">oder 10 s Stille</tspan><tspan x="1006" dy="24">oder nochmal Wakeword</tspan><tspan x="1006" dy="24">oder Power-Taste</tspan></text>
+  <text x="1006" y="340" class="sans" font-size="17" fill="#5E5D59"><tspan x="1006">„Danke Claude“</tspan><tspan x="1006" dy="24">oder „Stopp“</tspan><tspan x="1006" dy="24">oder 1 min Pause</tspan><tspan x="1006" dy="24">oder Power-Taste</tspan></text>
   <path d="M1066 250 L1235 250" fill="none" stroke="#B0AEA5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="M1242 250 L1232 256.2 L1232 243.8 Z" fill="#B0AEA5" stroke="#B0AEA5" stroke-width="2" stroke-linejoin="round"/>
   <circle cx="1288" cy="250" r="39" fill="#0B0B0A" stroke="#3A3936" stroke-width="2"/>

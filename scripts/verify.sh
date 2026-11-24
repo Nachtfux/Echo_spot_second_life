@@ -126,6 +126,13 @@ phase_verify() {
   fi
   _verify_check "$(L "Vosk speech model on the Spot" "Vosk-Sprachmodell auf dem Spot") (vosk-$lang)" "./install.sh voice --force" \
     _v_file_on_spot "$VOICE_FILES/vosk-$lang/am/final.mdl"
+  if is_dry; then
+    _verify_row 3 "$(L "Echo cancellation (dry-run)" "Echounterdrückung (Probelauf)")"
+  elif _voice_aec_active 2>/dev/null; then
+    _verify_row 0 "$(L "Echo cancellation on (you can talk over the assistant)" "Echounterdrückung an (du kannst dem Assistenten ins Wort fallen)")"
+  else
+    _verify_row 2 "$(L "Echo cancellation off - say \"Hey Claude\" to interrupt the assistant" "Echounterdrückung aus - \"Hey Claude\" unterbricht den Assistenten")" "./install.sh voice"
+  fi
   _verify_check "$(L "WakeWordService running" "WakeWordService läuft")" \
     "$(L "./install.sh voice, or open Spot Voice and tap \"Start listening\"" "./install.sh voice, oder Spot Voice öffnen und \"Zuhören starten\" tippen")" _v_service
   _v_login "$pkg" "$name"

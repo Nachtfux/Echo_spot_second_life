@@ -189,7 +189,18 @@ class WakeWordService : Service() {
                     if (intent.hasExtra("stop")) Prefs.setStopThreshold(context, intent.getFloatExtra("stop", 0.5f))
                     if (intent.hasExtra("frames")) Prefs.setTriggerFrames(context, intent.getIntExtra("frames", Prefs.DEFAULT_TRIGGER_FRAMES))
                     if (intent.hasExtra("new_chat")) Prefs.setNewChatEachSession(context, intent.getBooleanExtra("new_chat", true))
-                    Log.i(Constants.TAG, "Thresholds: wake=${Prefs.threshold(context)} stop=${Prefs.stopThreshold(context)} frames=${Prefs.triggerFrames(context)} newChat=${Prefs.newChatEachSession(context)}")
+                    if (intent.hasExtra("duplex")) Prefs.setFullDuplex(context, intent.getBooleanExtra("duplex", false))
+                    intent.getStringExtra("wake_in_session")?.let { Prefs.setWakeInSession(context, it) }
+                    if (intent.hasExtra("idle_sec")) Prefs.setIdleSec(context, intent.getIntExtra("idle_sec", 10))
+                    if (intent.hasExtra("park_sec")) Prefs.setParkSec(context, intent.getIntExtra("park_sec", 60))
+                    if (intent.hasExtra("earcons")) Prefs.setEarcons(context, intent.getBooleanExtra("earcons", true))
+                    Log.i(
+                        Constants.TAG,
+                        "Thresholds: wake=${Prefs.threshold(context)} stop=${Prefs.stopThreshold(context)} " +
+                            "frames=${Prefs.triggerFrames(context)} newChat=${Prefs.newChatEachSession(context)} " +
+                            "duplex=${Prefs.fullDuplex(context)} wakeInSession=${Prefs.wakeInSession(context)} " +
+                            "idle=${Prefs.idleSec(context)}s park=${Prefs.parkSec(context)}s earcons=${Prefs.earcons(context)}",
+                    )
                 }
                 // Test hook: adb shell am broadcast -a ai.pocket.heyclaude.COMMAND --es text "spiel queen"
                 ACTION_COMMAND -> {
@@ -605,13 +616,16 @@ class WakeWordService : Service() {
     }
 
     /**
-     * While an assistant conversation runs (paused), keep listening for the wake word: saying it
-     * again (or the stop word) ends the conversation (EchoGuard presses the end button). We hear
-     * the room even while EchoGuard has muted the assistant's own mic, so this also works while
-     * the assistant is talking.
+     * While an assistant conversation runs (paused), keep listening on our own mic (we hear the room
+     * even while the assistant's mic is muted, so this also works while it talks):
+     * - the stop word ("Danke Claude", "Stopp Claude") ends the conversation,
+     * - the wake word means "listen to me" ([EchoGuard.onWakeWord]: continue a parked session,
+     *   interrupt the assistant), or ends it with `wake_in_session=end`.
+     * Both have their own counters and cooldowns, so "Hey Claude, stopp" can do both.
+     * Safety net: no RESUME for a long time -> end the assistant's voice mode, then listen again.
      */
     private fun listenForStop(detector: WakeWordDetector) {
-        val timeoutMs = Prefs.resumeTimeoutSec(this) * 1000L
+        val timeoutMs = max(Prefs.resumeTimeoutSec(this) * 1000L, EchoGuard.SESSION_MAX_MS + 60_000L)
         val deadline = SystemClock.elapsedRealtime() + timeoutMs
         val rec = openRecorder()
         if (rec == null) {
@@ -621,25 +635,38 @@ class WakeWordService : Service() {
         }
         val frame = ShortArray(detector.frameSamples)
         var frames = 0
-        var consecutive = 0
-        var cooldownUntil = 0L
+        var wakeRun = 0
+        var stopRun = 0
+        var wakeCooldownUntil = 0L
+        var stopCooldownUntil = 0L
+        var timedOut = false
         var readOk = true
         detector.reset()
         val owd = detector as? OpenWakeWordDetector
-        val stopModel = Prefs.assistant(this).stopModelFile
+        val assistant = Prefs.assistant(this)
+        val stopModel = assistant.stopModelFile
         // Stop word: consecutive frames above its threshold, per assistant (the wake word uses Prefs.triggerFrames).
-        val stopFrames = Prefs.assistant(this).stopFrames
+        val stopFrames = assistant.stopFrames
+        val wakeFrames = Prefs.triggerFrames(this)
+        val wakeEnds = Prefs.wakeInSession(this) == Prefs.WAKE_END
         val hasStop = owd?.attachExtra(this, stopModel) == true
         if (!hasStop && !stopModelMissingLogged) {
             stopModelMissingLogged = true
-            Log.i(Constants.TAG, "No stop word model ($stopModel); the wake word ends conversations")
+            Log.i(Constants.TAG, "No stop word model ($stopModel); conversations end via the transcript, parking and the other end rules")
         }
         val stopGate = SilenceGate(frame.size)
         try {
             while (!stopRequested && !resumeRequested && !reloadRequested) {
-                if (SystemClock.elapsedRealtime() > deadline) {
-                    Log.i(Constants.TAG, "No RESUME within ${timeoutMs / 1000} s — resuming anyway")
-                    break
+                val nowRt = SystemClock.elapsedRealtime()
+                if (nowRt > deadline) {
+                    if (!timedOut) {
+                        timedOut = true
+                        Log.i(Constants.TAG, "No RESUME within ${timeoutMs / 1000} s — ending the assistant's voice mode")
+                        mainHandler.post { EchoGuard.endFromTimeout() }
+                    } else if (nowRt > deadline + 5_000L) {
+                        Log.i(Constants.TAG, "Still no RESUME — resuming anyway")
+                        break
+                    }
                 }
                 if (!readFully(rec, frame)) {
                     readOk = false
@@ -651,32 +678,39 @@ class WakeWordService : Service() {
                 val rms = (sqrt(sumSq / frame.size) / 32768.0).toFloat()
                 val gated = stopGate.push(frame, rms, Prefs.silenceGate(this))
                 if (gated.wokeUp) detector.reset()
-                val score = try {
-                    // Wake word again or the stop word ("Danke Claude") end the conversation;
-                    // the stop model scores the wake pipeline's embeddings (no second mel/embedding run).
-                    // Normalised: >1 means "over its own threshold" (wake and stop word have separate ones).
-                    var s = 0f
-                    val wakeTh = Prefs.threshold(this)
-                    val stopTh = Prefs.stopThreshold(this)
+                val wakeTh = Prefs.threshold(this)
+                val stopTh = Prefs.stopThreshold(this)
+                try {
                     for (f in gated.frames) {
-                        s = detector.process(f) / wakeTh
-                        if (hasStop) s = max(s, owd!!.extraScore() / stopTh)
+                        val wake = detector.process(f)
+                        val stop = if (hasStop) owd!!.extraScore() else 0f
+                        val now = SystemClock.elapsedRealtime()
+                        val warm = frames > WARMUP_FRAMES
+                        stopRun = if (warm && hasStop && now > stopCooldownUntil && stop > stopTh) stopRun + 1 else 0
+                        wakeRun = if (warm && now > wakeCooldownUntil && wake > wakeTh) wakeRun + 1 else 0
+                        if (stopRun >= stopFrames) {
+                            Log.i(Constants.TAG, "Stop word during conversation (score=$stop) -> end it")
+                            stopRun = 0
+                            wakeRun = 0
+                            stopCooldownUntil = now + 4_000
+                            wakeCooldownUntil = now + 4_000
+                            mainHandler.post { EchoGuard.endFromStopWord() }
+                        } else if (wakeRun >= wakeFrames) {
+                            Log.i(Constants.TAG, "Wake word during conversation (score=$wake) -> ${if (wakeEnds) "end it" else "listen"}")
+                            wakeRun = 0
+                            wakeCooldownUntil = now + 3_000
+                            if (wakeEnds) {
+                                stopCooldownUntil = now + 4_000
+                                mainHandler.post { EchoGuard.endFromStopWord("wake word") }
+                            } else {
+                                mainHandler.post { EchoGuard.onWakeWord() }
+                            }
+                        }
                     }
-                    s
                 } catch (e: Throwable) {
                     Log.e(Constants.TAG, "Detector process failed (stop listener)", e)
                     readOk = false
                     break
-                }
-                val now = SystemClock.elapsedRealtime()
-                val hot = frames > WARMUP_FRAMES && now > cooldownUntil && score > 1f
-                consecutive = if (hot) consecutive + 1 else 0
-                if (consecutive >= stopFrames) {
-                    Log.i(Constants.TAG, "Wake/stop word during conversation (score=$score) -> end it")
-                    consecutive = 0
-                    cooldownUntil = now + 4_000
-                    detector.reset()
-                    mainHandler.post { EchoGuard.endFromWakeWord() }
                 }
             }
         } finally {
@@ -703,7 +737,10 @@ class WakeWordService : Service() {
      * Returns null when voice commands are off (no Vosk model), "" when nothing was said.
      */
     private fun captureCommand(rec: AudioRecord, frame: ShortArray): String? {
-        if (!VoiceCommands.ready) return null
+        if (!VoiceCommands.ready) {
+            Earcons.listenOn(this)                         // "heard you" also without voice commands
+            return null
+        }
         val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         musicWasPlaying = audio.isMusicActive
         // Pause our own music so the command is understood (resumed after volume/skip commands).

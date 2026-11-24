@@ -6,15 +6,19 @@
 
 Das ist das Herzstück des Projekts. Nach diesem Kapitel funktioniert dein Spot so:
 
-1. Du sagst das Wake-Word. Der Spot erkennt es selbst, ganz ohne Internet.
-2. Der Spot schaltet den Bildschirm ein, öffnet die Claude-App (oder ChatGPT) und tippt für dich auf den Sprachmodus-Button.
-3. Du sprichst mit dem Assistenten, und er antwortet mit seiner eigenen Stimme. Sprache rein, Sprache raus, genau wie am Handy.
-4. Sagst du „Danke Claude“, bist du 10 Sekunden still oder beendest du das Gespräch auf einem anderen Weg, geht der Spot zurück zur Uhr und wartet auf das nächste Wake-Word.
+1. Du sagst das Wake-Word. Der Spot erkennt es selbst, ganz ohne Internet, und antwortet mit einem hohen Piepton: „Ich höre dich.“
+2. Der Spot schaltet den Bildschirm ein, öffnet in der Claude-App (oder ChatGPT) einen neuen Chat und tippt für dich auf den Sprachmodus-Button.
+3. Du sprichst mit dem Assistenten, und er antwortet mit seiner eigenen Stimme. Sprache rein, Sprache raus, genau wie am Handy. Zwischen zwei Fragen brauchst du kein Wake-Word. Mit Echounterdrückung kannst du ihm jederzeit ins Wort fallen.
+4. Wenn 10 Sekunden lang niemand mit Claude redet, geht das Gespräch in die Pause (tiefer Ton). „Hey Claude“ macht weiter.
+5. Das Gespräch endet mit „Danke Claude“ (fallender Doppelton), nach 60 Sekunden Pause oder auf einem der anderen Wege. Der Spot geht zurück zur Uhr und wartet auf das nächste Wake-Word.
+
+> [!WARNING]
+> Der freihändige Sprachmodus antwortet **jedem**, der im Raum spricht, nicht nur dir. Solange Claudes Mikrofon offen ist, hört und transkribiert Claude alles, was in der Nähe des Spot gesagt wird, auch den Fernseher. Der Spot hilft so: Redet 10 Sekunden niemand mit Claude, schaltet er Claudes Mikrofon stumm ([Pause](#pause-wenn-niemand-mit-claude-redet)). Geräusche im Raum halten das Gespräch dabei nicht offen. Sagt Claude, dass es nicht gemeint war („Klingt, als würdest du gerade mit … reden“), geht das Gespräch sofort in die Pause. Ein [Tipp für Claudes Einstellungen](#tipp-claude-auf-den-lautsprecher-einstellen) hilft zusätzlich.
 
 Dafür sorgen zwei kleine Android-Apps aus diesem Projekt. **Spot Voice** hört auf das Wake-Word, startet den Sprachmodus und hält das Gespräch am Laufen. **Spot Clock** ist die runde Uhr (Kapitel 7). Das Gespräch selbst läuft in der offiziellen Claude- oder ChatGPT-App. Dieses Projekt ersetzt oder imitiert sie nicht.
 
 <p align="center">
-  <img src="../images/voice-session.de.svg" alt="Ablauf eines Sprachgesprächs: Du sagst Hey Claude, der Spot öffnet in etwa 3 Sekunden den Sprachmodus, Claude spricht, während dein Mikrofon stummgeschaltet ist, du sprichst, und das Gespräch endet mit Danke Claude, 10 Sekunden Stille, dem Wake-Word oder der Ein/Aus-Taste" width="880">
+  <img src="../images/voice-session.de.svg" alt="Ablauf eines Sprachgesprächs: Du sagst Hey Claude, der Spot öffnet in etwa 3 Sekunden den Sprachmodus in einem neuen Chat, Claude spricht, du sprichst, und so weiter, ohne Wake-Word zwischen den Fragen. Redet 10 Sekunden niemand mit Claude, geht das Gespräch in die Pause. Es endet mit Danke Claude, nach 60 Sekunden Pause oder mit der Ein/Aus-Taste, danach kehrt der Spot zur Uhr zurück" width="880">
 </p>
 
 ---
@@ -29,13 +33,13 @@ Beide werden unterstützt, und du kannst jederzeit wechseln (siehe [Zwischen Cla
 | Installiert über | Aurora Store (kein Google-Konto nötig) | Aurora Store (kein Google-Konto nötig) |
 | Anmeldung | Magic Link per E-Mail, auf dem Spot geöffnet mit `./install.sh open-link` | E-Mail-Adresse und Code aus der E-Mail, auf dem Spot eingetippt |
 | Wake-Word | „Hey Claude“ | „Hey ChatGPT“ |
-| Stoppwort (auf dem Spot erkannt) | „Danke Claude“, „Claude stopp“ | „Danke ChatGPT“, „ChatGPT stopp“, „thanks ChatGPT“ |
+| Stoppwort (auf dem Spot erkannt) | „Danke Claude“, „Claude stopp“, „Stopp Claude“, „Tschüss Claude“, „Sei still Claude“ | „Danke ChatGPT“, „ChatGPT stopp“, „thanks ChatGPT“ |
 | Stand | auf einem echten Spot getestet | neu, weniger getestet als Claude |
 
 Du brauchst ein eigenes Konto bei Anthropic oder OpenAI. Was der Sprachmodus der App in deinem Tarif kann, bekommst du auch auf dem Spot.
 
 > [!NOTE]
-> **Die ChatGPT-Unterstützung ist neu und weniger getestet als Claude.** Die ChatGPT-App lässt sich installieren und läuft auf dem Spot. Spot Voice findet die Buttons in einer Assistenten-App über ihre Beschriftung auf dem Bildschirm: den Sprachmodus-Button, den Stummschalt-Button und den Beenden-Button. Für Claude wurden diese Beschriftungen auf einem echten Spot abgeglichen. Für ChatGPT läuft der Abgleich auf dem Gerät noch. Wird der Sprachmodus-Button oder der Stummschalt-Button nicht gefunden, lies [ChatGPT-Beschriftungen kalibrieren](#chatgpt-beschriftungen-kalibrieren-dump_nodes) und melde bitte, was du siehst.
+> **Die ChatGPT-Unterstützung ist neu und weniger getestet als Claude.** Die ChatGPT-App lässt sich installieren und läuft auf dem Spot. Spot Voice findet die Buttons in einer Assistenten-App über ihre Beschriftung auf dem Bildschirm: den Sprachmodus-Button, den Stummschalt-Button und den Beenden-Button. Für Claude wurden diese Beschriftungen auf einem echten Spot abgeglichen. Für ChatGPT läuft der Abgleich auf dem Gerät noch. Die [Pause](#pause-wenn-niemand-mit-claude-redet) und das [Unterbrechen ohne Echounterdrückung](#dazwischenreden-und-unterbrechen) hängen an den Beschriftungen des Mikrofon-Buttons und sind mit ChatGPT deshalb noch nicht erprobt. Wird der Sprachmodus-Button oder der Stummschalt-Button nicht gefunden, lies [ChatGPT-Beschriftungen kalibrieren](#chatgpt-beschriftungen-kalibrieren-dump_nodes) und melde bitte, was du siehst.
 
 ---
 
@@ -105,7 +109,38 @@ Claude meldet dich mit einem Link an, den du per E-Mail bekommst. Dieser Link mu
 ./install.sh voice
 ```
 
-Diese Phase läuft von allein. Sie stellt dir eine Frage, nämlich die nach der Bedienungshilfe. Jeden ihrer Schritte findest du unter [Was der Installer für dich erledigt](#was-der-installer-für-dich-erledigt).
+Diese Phase läuft von allein. Sie stellt dir zwei Fragen: zuerst nach der Echounterdrückung, dann nach der Bedienungshilfe. Jeden ihrer Schritte findest du unter [Was der Installer für dich erledigt](#was-der-installer-für-dich-erledigt).
+
+### Die Echounterdrückung: dem Assistenten ins Wort fallen
+
+Ohne Echounterdrückung hört der Assistent seine eigene Stimme aus dem Lautsprecher und unterbricht sich selbst. Der originale Audiotreiber des Spot (von Amazon und MediaTek) kann das Echo herausrechnen: Er unterstützt den Software-Echofilter von Android (`libaudiopreprocessing.so`) und nimmt den Lautsprecher-Ausgang als Bezug. LineageOS liefert diesen Filter nur abgeschaltet aus. Der Installer kann ihn einschalten:
+
+```text
+==> Echounterdrückung (dem Assistenten ins Wort fallen)
+Ohne Echounterdrückung hört der Assistent seine eigene Stimme aus dem Lautsprecher. Spot Voice muss ihn deshalb stummschalten, solange er redet, und du musst warten, bis er fertig ist. Der Audiotreiber des Spot kann das Echo herausrechnen, LineageOS liefert es nur abgeschaltet aus. Dafür wird eine Systemdatei geändert (/vendor/etc/audio_effects.xml); das Original bleibt auf dem Spot und in backups/ erhalten.
+?? Echounterdrückung jetzt einschalten? [j/N]
+[..] Starte den Audiodienst neu ...
+[ok] Echounterdrückung an
+```
+
+- Antwortest du `j`, ändert der Installer die Datei `/vendor/etc/audio_effects.xml` auf dem Spot. Dafür braucht er „Debugging als Root“ (Kapitel 4). Ohne Root überspringt er den Schritt mit einer Warnung.
+- Das Original bleibt zweimal erhalten: auf dem Spot als `/vendor/etc/audio_effects.xml.orig-esl` und auf deinem Computer als `backups/audio_effects.xml.orig`.
+- Danach startet der Installer den Audiodienst des Spot neu. Ein Neustart des Spot ist nicht nötig. Lädt der Echofilter nicht, stellt der Installer die Originaldatei sofort wieder her.
+- Mit Echounterdrückung arbeitet Spot Voice im **Vollduplex**: Du kannst Claude jederzeit ins Wort fallen, und Claude hört auf, sobald es dich hört. Auf einem echten Spot getestet am 24.11.2026: Claude hat seine Antworten zu Ende gesprochen, ohne sich selbst zu unterbrechen, und ließ sich unterbrechen.
+- Antwortest du `N` (oder fehlt Root), arbeitet Spot Voice wie bisher im **Halbduplex**: Solange Claude spricht, ist sein Mikrofon stumm. „Hey Claude“ unterbricht es (siehe [Dazwischenreden und unterbrechen](#dazwischenreden-und-unterbrechen)).
+
+`./install.sh verify` zeigt dir, ob der Filter läuft (Zeile `Echounterdrückung an` oder `aus`; „aus“ ist nur ein Hinweis, kein Fehler).
+
+**Zurück zum Original.** Willst du die Änderung rückgängig machen, kopiere die Originaldatei zurück, starte den Audiodienst neu und stell Spot Voice auf Halbduplex:
+
+```bash
+adb root
+adb shell mount -o rw,remount /
+adb shell cp /vendor/etc/audio_effects.xml.orig-esl /vendor/etc/audio_effects.xml
+adb shell mount -o ro,remount /
+adb shell killall audioserver
+adb shell am broadcast -a ai.pocket.heyclaude.SET_THRESHOLD -p ai.pocket.heyclaude --ez duplex false
+```
 
 ### Die Bedienungshilfe: warum sie nötig ist
 
@@ -129,9 +164,9 @@ Spot Voice braucht seine Bedienungshilfe, um in der Claude-App für dich auf den
 
 **Was die Bedienungshilfe tut.** Sie handelt nur in der gewählten Assistenten-App:
 
-- Nach dem Wake-Word tippt sie auf „Neuer Chat“, damit jede Sitzung mit einem frischen Gespräch beginnt, und dann auf den Sprachmodus-Button. Ist kein „Neuer Chat“-Button zu sehen (zum Beispiel, weil schon ein leerer Chat offen ist), tippt sie gleich auf den Sprachmodus-Button.
-- Sie tippt auf den Stummschalt-Button der App, solange der Assistent spricht, und hebt die Stummschaltung wieder auf, wenn er fertig ist (siehe [EchoGuard](#echoguard-warum-du-nicht-dazwischenreden-kannst)).
-- Sie liest den Transkript-Text auf dem Bildschirm, um eine gesprochene Verabschiedung wie „Danke Claude“ zu bemerken.
+- Nach dem Wake-Word beginnt jede Sitzung in einem **neuen Chat**, damit alter Gesprächsinhalt nicht mitkommt. Bei Claude öffnet Spot Voice dafür den Link `https://claude.ai/new`, den die Claude-App selbst verarbeitet. Bei ChatGPT tippt die Bedienungshilfe auf einen „Neuer Chat“-Button, falls einer zu sehen ist. Danach tippt sie auf den Sprachmodus-Button.
+- Sie tippt auf den Stummschalt-Button der App, wenn das Gespräch in die [Pause](#pause-wenn-niemand-mit-claude-redet) geht, und ohne Echounterdrückung auch, solange der Assistent spricht. Danach hebt sie die Stummschaltung wieder auf (siehe [Dazwischenreden und unterbrechen](#dazwischenreden-und-unterbrechen)).
+- Sie liest den Transkript-Text auf dem Bildschirm. So bemerkt sie eine gesprochene Verabschiedung wie „Danke Claude“, und wenn Claude sagt, dass es nicht gemeint war.
 - Sie tippt auf „Beenden“, wenn das Gespräch vorbei ist.
 - Sie bemerkt, wenn du die App verlässt oder der Bildschirm ausgeht, und lässt Spot Voice dann wieder zuhören.
 
@@ -152,12 +187,12 @@ Das Beispiel nutzt Claude. Mit ChatGPT läuft es genauso.
 
 1. **Der Spot wartet.** Die Uhr zeigt einen orangen Mittelpunkt mit einem dünnen Lichtring. Das heißt: „Ich höre auf das Wake-Word.“
 2. **Sag „Hey Claude“** in Richtung Spot und mach dann eine Pause. Sag nur das Wake-Word.
-3. **Du hörst einen kurzen Piepton.** Etwa 2 Sekunden lang hört der Spot jetzt auf einen Offline-Sprachbefehl wie „Timer fünf Minuten“ (Kapitel 6). Sagst du nichts, geht es mit dem nächsten Schritt weiter.
-4. **Der Spot wacht auf.** Der Bildschirm geht an, die Claude-App öffnet sich, und Spot Voice tippt auf den Sprachmodus-Button. Das dauert etwa 3 Sekunden.
-5. **Sprich.** Stell deine Frage in ganz normalen Sätzen.
-6. **Claude antwortet laut.** Während Claude spricht, schaltet EchoGuard Claudes Mikrofon stumm. Du siehst in der App, wie sich der Stummschalt-Button ändert. Etwa 0,7 Sekunden nachdem Claude fertig ist, ist das Mikrofon wieder offen.
-7. **Du bist wieder dran.** Ihr könnt euch so lange abwechseln, wie du willst.
-8. **Ende.** Sag **„Danke Claude“** (oder nimm einen der anderen Wege aus dem nächsten Abschnitt). Der Sprachmodus von Claude schließt sich, der Spot kehrt zur Uhr zurück, und der orange Lichtring zeigt, dass er wieder zuhört.
+3. **Du hörst einen kurzen, hohen Piepton.** Er heißt: „Ich habe dich gehört.“ Etwa 2 Sekunden lang hört der Spot jetzt auf einen Offline-Sprachbefehl wie „Timer fünf Minuten“ (Kapitel 6). Sagst du nichts, geht es mit dem nächsten Schritt weiter.
+4. **Der Spot wacht auf.** Der Bildschirm geht an, die Claude-App öffnet einen neuen Chat, und Spot Voice tippt auf den Sprachmodus-Button. Das dauert etwa 3 Sekunden. Jede Sitzung ist ein neuer Chat.
+5. **Sprich, sobald der Sprachbildschirm von Claude offen ist.** Stell deine Frage in ganz normalen Sätzen.
+6. **Claude antwortet laut.** Mit Echounterdrückung bleibt Claudes Mikrofon dabei offen: Du kannst jederzeit dazwischenreden, und Claude hört dann auf. Ohne Echounterdrückung schaltet EchoGuard Claudes Mikrofon stumm, solange Claude spricht. Du siehst in der App, wie sich der Stummschalt-Button ändert. Etwa 0,7 Sekunden nachdem Claude fertig ist, ist das Mikrofon wieder offen.
+7. **Du bist wieder dran.** Ohne Wake-Word, so lange du willst. Redet 10 Sekunden niemand mit Claude, geht das Gespräch in die [Pause](#pause-wenn-niemand-mit-claude-redet): ein tiefer Ton, Claudes Mikrofon ist stumm, Chat und Bildschirm bleiben. Sag „Hey Claude“, um weiterzumachen. Nach 60 Sekunden Pause endet das Gespräch.
+8. **Ende.** Sag **„Danke Claude“** (oder nimm einen der anderen Wege aus [Gespräch beenden](#gespräch-beenden)). Du hörst einen fallenden Doppelton. Der Sprachmodus von Claude schließt sich, der Spot kehrt zur Uhr zurück, und der orange Lichtring zeigt, dass er wieder zuhört.
 
 > [!IMPORTANT]
 > **Sag das Wake-Word allein und warte auf den Sprachmodus.** Was du direkt nach dem Wake-Word sagst, wird auf einen Offline-Sprachbefehl geprüft. Es wird **nicht** an Claude weitergegeben. Sagst du mehr als zwei Wörter, die kein Befehl sind (zum Beispiel „Hey Claude, wie wird das Wetter morgen“), hält der Spot das für einen Fehlalarm aus einem Gespräch im Raum. Er spielt einen tiefen Fehlerton und öffnet Claude nicht. Ein oder zwei zusätzliche Wörter („Hey Claude, hallo“) öffnen Claude zwar, gehen aber verloren. Warte, bis der Sprachmodus da ist, und stell dann deine Frage.
@@ -166,42 +201,89 @@ Das Beispiel nutzt Claude. Mit ChatGPT läuft es genauso.
 
 ## Wake-Words und Stoppwörter
 
-| Assistent | Wake-Word (startet) | Stoppwort (beendet, auf dem Spot erkannt) | Verabschiedungen im Transkript |
-|---|---|---|---|
-| Claude | „Hey Claude“ | „Danke Claude“, „Claude stopp“ | „danke Claude“, „tschüss Claude“, „Claude stopp“, „Claude, ende“, „thank you Claude“, „bye Claude“, „Claude, that's all“, … |
-| ChatGPT | „Hey ChatGPT“ | „Danke ChatGPT“, „ChatGPT stopp“, „thanks ChatGPT“ | „danke ChatGPT“, „stopp ChatGPT“, „thanks ChatGPT“, … |
+| Assistent | Wake-Word (startet; im Gespräch: „hör mir zu“) | Stoppwort (beendet, auf dem Spot erkannt) |
+|---|---|---|
+| Claude | „Hey Claude“ | „Danke Claude“, „Claude stopp“, „Stopp Claude“, „Tschüss Claude“, „Sei still Claude“ |
+| ChatGPT | „Hey ChatGPT“ | „Danke ChatGPT“, „ChatGPT stopp“, „thanks ChatGPT“ |
 
-- **Wake-Word** und **Stoppwort** sind kleine neuronale Netze ([openWakeWord](https://github.com/dscripka/openWakeWord)), die auf dem Spot selbst laufen. Die trainierten Modelle für Claude und ChatGPT liegen diesem Projekt in `models/` bei. Sie wurden mit synthetischen deutschen und englischen Stimmen trainiert. Kapitel 8 zeigt, wie du eigene trainierst.
-- Die **Verabschiedungen** funktionieren anders. EchoGuard liest die neuen Zeilen des Transkripts im Fenster des Assistenten und sucht ein Abschiedswort direkt neben dem Namen des Assistenten. Wörter vor dem Namen: danke, dankeschön, stopp, tschüss, ciao, ende, beenden, auf wiedersehen, bye, thank you, thanks, goodbye, see you. Wörter nach dem Namen: stopp, danke, tschüss, ende, beenden, aus, bye, goodbye, that's all. Typische Verhörer des Namens wie „Cloud“ oder „Klaud“ zählen auch. Diese Prüfung klappt nur, wenn die Assistenten-App ein Transkript auf dem Bildschirm zeigt.
+Zwei Dinge hören zu, und sie arbeiten verschieden:
+
+- **Das Stoppwort-Modell** läuft auf dem Spot selbst, auf seinem eigenen Mikrofon. Es hört dich **immer**, auch während Claude spricht und auch in der Pause, wenn Claudes Mikrofon stumm ist. Wake-Word und Stoppwort sind kleine neuronale Netze ([openWakeWord](https://github.com/dscripka/openWakeWord)). Die trainierten Modelle für Claude und ChatGPT liegen diesem Projekt in `models/` bei. Sie wurden mit synthetischen deutschen und englischen Stimmen trainiert. Kapitel 8 zeigt, wie du eigene trainierst.
+- **Die Prüfung des Transkripts.** EchoGuard liest die neuen Zeilen, die die App auf den Bildschirm schreibt, und sucht dort eine Verabschiedung. Das klappt nur, **solange Claude dich hört**: mit Echounterdrückung immer, ohne sie nur, solange Claude gerade nicht spricht. In der Pause ist Claudes Mikrofon stumm, dann wirkt nur das Stoppwort-Modell. Die App muss außerdem ein Transkript zeigen.
+
+Diese Sätze beenden ein Gespräch zuverlässig:
+
+| Sag | Erkannt von | Auch während Claude spricht? |
+|---|---|---|
+| „Danke Claude“ | Stoppwort-Modell und Transkript | ja |
+| „Stopp Claude“ oder „Tschüss Claude“ | Stoppwort-Modell und Transkript | ja |
+| „Thank you Claude“ | Transkript | nur mit Echounterdrückung |
+| „Stopp.“ oder „Sei still.“ als ganzer Satz | Transkript | nur mit Echounterdrückung |
+
+Typische Verhörer des Namens wie „Cloud“ oder „Klaud“ zählen auch. Alle Wörter, die die Prüfung kennt, stehen in [Kapitel 10](10-architecture.md#abschiedsformeln-im-transkript).
 
 > [!NOTE]
-> **Notlösung „Alexa“.** Gibt es für den gewählten Assistenten kein trainiertes Wake-Word-Modell, nimmt Spot Voice das eingebaute **„Alexa“**-Modell von openWakeWord. Das passt ja zum Echo Spot. Der Installer warnt dich dann: `models/hey_chatgpt.onnx oder models/danke_chatgpt.onnx fehlt - Spot Voice nutzt für ChatGPT das eingebaute Wake-Word "Alexa", bis ein trainiertes Modell da ist.` Ohne Stoppwort-Modell beendest du das Gespräch, indem du noch einmal das Wake-Word sagst.
+> **Notlösung „Alexa“.** Gibt es für den gewählten Assistenten kein trainiertes Wake-Word-Modell, nimmt Spot Voice das eingebaute **„Alexa“**-Modell von openWakeWord. Das passt ja zum Echo Spot. Der Installer warnt dich dann: `models/hey_chatgpt.onnx oder models/danke_chatgpt.onnx fehlt - Spot Voice nutzt für ChatGPT das eingebaute Wake-Word "Alexa", bis ein trainiertes Modell da ist.` Ohne Stoppwort-Modell beendest du das Gespräch mit einer Verabschiedung im Transkript, mit der Ein/Aus-Taste oder über die Pause. Soll das Wake-Word das Gespräch stattdessen beenden, stell `--es wake_in_session end` ein ([Das Gespräch einstellen](#das-gespräch-einstellen)).
+
+---
+
+## Pause: wenn niemand mit Claude redet
+
+Der Sprachmodus hört alles im Raum. Damit Claude nicht auf den Fernseher oder auf Gespräche antwortet, die nicht ihm gelten, schaltet der Spot Claudes Mikrofon in einer Pause stumm.
+
+**Wann die Pause beginnt:**
+
+- 10 Sekunden lang redet niemand mit Claude: Claude spricht nicht, im Transkript erscheint kein neuer Text, und niemand sagt „Hey Claude“. Geräusche im Raum halten das Gespräch nicht offen.
+- Redet gerade jemand, beginnt die Pause spätestens nach 20 Sekunden. Nach einer Frage wartet der Spot bis zu 30 Sekunden auf Claudes Antwort.
+- Oder Claude sagt, dass es nicht gemeint war: „Klingt, als würdest du gerade mit … reden“, „Da redet gerade jemand“, „Sprichst du gerade mit mir?“, „Ich bin da, wenn du mich brauchst“ oder auf Englisch „Sounds like you're talking to …“.
+
+**Was dann passiert:** Du hörst einen tiefen Ton, und Claudes Mikrofon ist stumm. Chat und Bildschirm bleiben, wie sie sind.
+
+**Weiter geht es** mit „Hey Claude“ (hoher Ton) oder einem Tipp auf Claudes Mikrofon-Button. Antwortet Claude doch noch auf deine letzte Frage, geht es ebenfalls weiter.
+
+**Ende:** Nach 60 Sekunden Pause endet das Gespräch. Hat Claude in der ganzen Sitzung nie geantwortet (typisch für einen Fehlalarm), endet es schon nach 10 Sekunden, ohne Pause.
+
+Beide Zeiten kannst du ändern: [Das Gespräch einstellen](#das-gespräch-einstellen).
 
 ---
 
 ## Gespräch beenden
 
-Jeder dieser Wege funktioniert. Danach kehrt der Spot zur Uhr zurück und hört wieder auf das Wake-Word.
+Jeder dieser Wege funktioniert. Danach kehrt der Spot zur Uhr zurück und hört wieder auf das Wake-Word. Beendet Spot Voice das Gespräch selbst (Stoppwort, Transkript, Pause, Obergrenze), hörst du vorher einen fallenden Doppelton.
 
 | Du … | Was passiert |
 |---|---|
-| sagst **„Danke Claude“** oder **„Claude stopp“** | Das Stoppwort-Modell auf dem Spot hört es, und EchoGuard drückt den Beenden-Button der App. |
-| sagst eine Verabschiedung wie **„tschüss Claude“** | Die Prüfung des Transkripts findet sie, und EchoGuard drückt den Beenden-Button. |
-| sagst **noch einmal das Wake-Word** („Hey Claude“) | Spot Voice beendet das Gespräch. |
-| bist nach der letzten Antwort des Assistenten **10 Sekunden still** | EchoGuard drückt den Beenden-Button. Arbeitet der Assistent noch an einer Antwort auf deine Frage, wartet EchoGuard bis zu 30 Sekunden. |
+| sagst **„Danke Claude“**, **„Stopp Claude“** oder **„Tschüss Claude“** | Das Stoppwort-Modell auf dem Spot hört es, auch während Claude spricht und in der Pause. EchoGuard drückt den Beenden-Button der App. |
+| sagst eine Verabschiedung wie **„Thank you Claude“** oder einfach **„Stopp.“** / **„Sei still.“** | Die Prüfung des Transkripts findet sie, solange Claude dich hört. EchoGuard drückt den Beenden-Button. |
+| hörst Claude **„Okay, ich bin still.“** oder einen Abschied wie „Tschüss!“ sagen | EchoGuard beendet das Gespräch. |
+| sagst **„Hey Claude“** | Beendet **nicht** mehr. Im Gespräch heißt es „hör mir zu“: weiter nach der Pause, oder Claude unterbrechen. Das alte Verhalten bekommst du mit `--es wake_in_session end`. |
+| lässt das Gespräch **60 Sekunden in der Pause** | Das Gespräch endet. |
+| sagst nach dem Öffnen nichts, und Claude antwortet nie (meist ein Fehlalarm) | Nach 10 Sekunden endet das Gespräch, ohne Pause. |
 | tippst auf den **Beenden-Button** der App („Beenden“) | Der Sprachmodus schließt sich ganz normal. |
 | drückst die **Ein/Aus-Taste** (die mittlere Taste oben, unter LineageOS dient sie als Ein/Aus-Taste) | Der Bildschirm geht aus, die Sitzung endet, und die Uhr kommt nach vorn. |
 | gehst **zum Startbildschirm** (verlässt die App) | Beim Verlassen der App beendet Spot Voice die Sitzung über die Benachrichtigung der App selbst. So redet sie nicht im Hintergrund weiter. |
+| bist **30 Minuten** in einer Sitzung | Das ist die Obergrenze für eine Sitzung. Sag danach einfach wieder „Hey Claude“. |
 
-Spot Voice hört selbst weiter auf Wake-Word und Stoppwort, auch während der Assistent spricht. „Danke Claude“ ist also so gebaut, dass es auch mitten in einer Antwort funktioniert. Erfährt Spot Voice überhaupt nicht, dass die Sitzung vorbei ist, hört es nach 10 Minuten trotzdem wieder zu.
+**Was nicht beendet:** „Danke“ allein, „Okay“, „Warte“, „Moment“, „Pause“, „Claude“ allein und „Hey Claude“.
+
+**Sicherheitsnetz.** Erfährt Spot Voice 31 Minuten lang nicht, dass die Sitzung vorbei ist, beendet es den Sprachmodus selbst und hört wieder auf das Wake-Word. Der Sprachmodus wird dabei wirklich beendet und bleibt nicht im Hintergrund offen.
 
 ---
 
-## EchoGuard: warum du nicht dazwischenreden kannst
+<a id="echoguard-warum-du-nicht-dazwischenreden-kannst"></a>
 
-Am Handy filtert die Hardware die eigene Stimme des Assistenten aus dem Mikrofon heraus (akustische Echounterdrückung). **Das ROM des Spot hat keine Echounterdrückung.** Im freihändigen Sprachmodus würde der Assistent sich selbst über den Lautsprecher hören, das für deine Stimme halten und sich immer wieder selbst unterbrechen.
+## Dazwischenreden und unterbrechen
 
-EchoGuard, ein Teil von Spot Voice, löst das mit **Halbduplex**, wie beim Funkgerät:
+Am Handy filtert die Hardware die eigene Stimme des Assistenten aus dem Mikrofon heraus (akustische Echounterdrückung). Der Spot kann das auch, aber LineageOS liefert den Echofilter abgeschaltet aus. `./install.sh voice` kann ihn einschalten ([Die Echounterdrückung](#die-echounterdrückung-dem-assistenten-ins-wort-fallen)). Davon hängt ab, wie du Claude unterbrichst:
+
+| | Mit Echounterdrückung (Vollduplex) | Ohne Echounterdrückung (Halbduplex) |
+|---|---|---|
+| Wann | Standard, sobald der Installer-Schritt geklappt hat | Schritt übersprungen oder kein Root |
+| Während Claude spricht | Claudes Mikrofon bleibt offen. | EchoGuard schaltet Claudes Mikrofon stumm. |
+| Claude unterbrechen | Sprich einfach. Claude hört dich und hört auf. | Sag **„Hey Claude“**. Du hörst den hohen Ton, das Mikrofon ist für 2,5 Sekunden offen, Claude hört dich und hört auf. |
+| Beenden, während Claude spricht | Stoppwort-Modell und Transkript | nur das Stoppwort-Modell |
+
+**So arbeitet EchoGuard im Halbduplex,** wie beim Funkgerät:
 
 1. Er misst, was aus dem Lautsprecher kommt (Androids Visualizer am Audioausgang).
 2. Sobald der Assistent spricht, tippt er auf den **Stummschalt-Button im Sprachmodus des Assistenten**. Die systemweite Mikrofon-Stummschaltung ignoriert der Audiotreiber des Spot. Deshalb nutzt EchoGuard den Button der App.
@@ -209,12 +291,35 @@ EchoGuard, ein Teil von Spot Voice, löst das mit **Halbduplex**, wie beim Funkg
 
 Was das für dich heißt:
 
-- **Du kannst dem Assistenten nicht ins Wort fallen.** Warte, bis er fertig ist, und sprich dann. Sind dir die Antworten zu lang, bitte um kurze Antworten („bitte antworte kurz“).
+- Sind dir die Antworten zu lang, bitte um kurze Antworten („bitte antworte kurz“) oder nutze den [Tipp unten](#tipp-claude-auf-den-lautsprecher-einstellen).
 - Schaltest **du** das Mikrofon von Hand stumm, lässt EchoGuard es stumm.
-- Beenden klappt trotzdem, während der Assistent spricht: Wake-Word und „Danke Claude“ gehen an Spot Voice, nicht an den Assistenten.
+- Beenden klappt immer, auch während der Assistent spricht: Das Stoppwort geht an Spot Voice, nicht an den Assistenten.
 
-> [!WARNING]
-> Der freihändige Sprachmodus antwortet **jedem**, der im Raum spricht, nicht nur dir. Solange ein Gespräch läuft, hört und transkribiert der Assistent alles, was in der Nähe des Spot gesagt wird.
+---
+
+## Die Töne
+
+Kurze Töne sagen dir, was der Spot gerade tut, ohne dass du hinschauen musst:
+
+| Ton | Bedeutung |
+|---|---|
+| hoher Piepton | „Ich höre dich“: nach dem Wake-Word, beim Weitermachen nach der Pause, beim Unterbrechen |
+| tiefer Ton | Pause: Claudes Mikrofon ist stumm, „Hey Claude“ macht weiter |
+| fallender Doppelton | Spot Voice hat das Gespräch beendet. |
+
+Abschalten kannst du sie mit `--ez earcons false` ([Das Gespräch einstellen](#das-gespräch-einstellen)). Der Piepton direkt nach dem Wake-Word bleibt, solange die Sprachbefehle an sind, weil er zu ihnen gehört. Die Töne der Sprachbefehle (Bestätigung, tiefer Fehlerton) erklärt [Kapitel 6](06-voice-commands.md).
+
+---
+
+## Tipp: Claude auf den Lautsprecher einstellen
+
+Dieser Schritt ist freiwillig. In Claudes Einstellungen kannst du persönliche Präferenzen eintragen, die für jedes Gespräch gelten. Dieser Text hilft auf dem Spot:
+
+> Ich spreche oft über einen Lautsprecher in einem Raum mit anderen Leuten mit dir. Antworte im Sprachmodus kurz. Ist etwas offensichtlich nicht an dich gerichtet, sag nur: ‚Klingt, als würdest du mit jemandem reden.‘ Auf ‚Stopp‘ oder ‚Sei still‘ sag nur: ‚Okay, ich bin still.‘ Kündige nie an, dich später zu melden.
+
+Damit antwortet Claude kürzer. Sagt es „Klingt, als würdest du mit jemandem reden“, geht das Gespräch sofort in die Pause. „Okay, ich bin still.“ beendet das Gespräch.
+
+Die Präferenzen gelten für dein ganzes Claude-Konto, also auch am Handy. Ideal ist ein eigenes Konto für den Spot.
 
 ---
 
@@ -225,7 +330,7 @@ Der Mittelpunkt der Uhr (Kapitel 7) zeigt den Zustand von Spot Voice:
 | Mittelpunkt | Bedeutung |
 |---|---|
 | Orange mit dünnem Lichtring | Hört auf das Wake-Word. |
-| Orange mit pulsierenden Ringen | Aktiv: hört direkt nach dem Wake-Word auf einen Sprachbefehl, oder ein Gespräch läuft. |
+| Orange mit pulsierenden Ringen | Aktiv: hört direkt nach dem Wake-Word auf einen Sprachbefehl, oder ein Gespräch läuft (auch in der Pause). |
 | Grau | Aus: Spot Voice ist gestoppt oder hat einen Fehler. Öffne Spot Voice, um zu sehen, warum. |
 
 In der gedimmten Nachtansicht ist der Punkt gedämpft orange, solange Spot Voice zuhört, und grau, wenn es aus ist.
@@ -272,9 +377,8 @@ adb shell am broadcast -a ai.pocket.heyclaude.SET_THRESHOLD -p ai.pocket.heyclau
 | `--ef wake` | Schwelle des Wake-Words | 0.05–0.99 |
 | `--ef stop` | Schwelle des Stoppworts | 0.05–0.99 |
 | `--ei frames` | wie viele 80-ms-Fenster hintereinander der Wake-Wert über der Schwelle bleiben muss | 1–10 |
-| `--ez new_chat` | `true` (Standard): Jede Wake-Word-Sitzung beginnt einen neuen Chat. `false`: Der letzte Chat wird fortgesetzt. | true / false |
 
-Jedes Extra ist optional, du kannst also auch nur eins ändern. Das Ergebnis prüfst du mit `adb logcat -d -s HeyClaude | grep Thresholds`. Dort steht dann eine Zeile wie `Thresholds: wake=0.6 stop=0.5 frames=4 newChat=true`.
+Jedes Extra ist optional, du kannst also auch nur eins ändern. Derselbe Broadcast stellt auch das Gespräch ein (Duplex, Pause, Töne, neuer Chat), siehe [Das Gespräch einstellen](#das-gespräch-einstellen). Das Ergebnis prüfst du mit `adb logcat -d -s HeyClaude | grep Thresholds`. Dort steht dann eine Zeile wie `Thresholds: wake=0.6 stop=0.5 frames=4 newChat=true duplex=true wakeInSession=interrupt idle=10s park=60s earcons=true`.
 
 **Auf dem Spot** in der App Spot Voice: Der Regler **„Schwelle“** (0,20–0,90) ändert die Schwelle des Wake-Words. Der **„Mikrofon-Test“** zeigt live den Mikrofonpegel und den Wake-Score. Er läuft nur, solange das Zuhören gestoppt ist. Tippe also vorher auf „Zuhören stoppen“. Sag „Hey Claude“ von deinem üblichen Platz aus und schau, wie hoch der Wert steigt.
 
@@ -282,6 +386,28 @@ Jedes Extra ist optional, du kannst also auch nur eins ändern. Das Ergebnis pr�
 > - Sprich in Richtung Spot und mach nach „Hey Claude“ eine kurze Pause.
 > - Die meisten Fehlauslösungen kommen von einem Fernseher oder Radio in der Nähe. Stell den Spot weiter weg oder nimm `--sensitivity low`.
 > - Am besten hilft gegen beides ein Wake-Word, das mit deiner eigenen Stimme trainiert ist: [Kapitel 8](08-wakeword-training.md).
+
+---
+
+## Das Gespräch einstellen
+
+Wie sich ein Gespräch verhält, stellst du mit demselben Broadcast ein wie die Empfindlichkeit. Der Zuhör-Dienst muss laufen, und die Werte werden auf dem Spot gespeichert. Sie gelten ab dem nächsten Gespräch.
+
+```bash
+adb shell am broadcast -a ai.pocket.heyclaude.SET_THRESHOLD -p ai.pocket.heyclaude \
+  --ei idle_sec 15 --ei park_sec 120
+```
+
+| Extra | Bedeutung | Standard | Erlaubter Bereich |
+|---|---|---|---|
+| `--ez duplex` | `true`: Claudes Mikrofon bleibt offen, während Claude spricht, du kannst dazwischenreden (Vollduplex). Nur mit Echounterdrückung sinnvoll, sonst hört Claude sich selbst. `false`: Halbduplex. | `true` nach dem Installer-Schritt [Echounterdrückung](#die-echounterdrückung-dem-assistenten-ins-wort-fallen), sonst `false` | true / false |
+| `--es wake_in_session` | Was „Hey Claude“ während eines Gesprächs tut. `interrupt`: „hör mir zu“ (weiter nach der Pause, Claude unterbrechen). `end`: Gespräch beenden (das alte Verhalten). | `interrupt` | interrupt / end |
+| `--ei idle_sec` | Sekunden, die niemand mit Claude redet, bis die [Pause](#pause-wenn-niemand-mit-claude-redet) beginnt | `10` | 3–120 |
+| `--ei park_sec` | Sekunden in der Pause, bis das Gespräch endet. `0` = ohne Pause gleich beenden. | `60` | 0–600 |
+| `--ez earcons` | die [Töne](#die-töne) für „Ich höre dich“, Pause und Ende | `true` | true / false |
+| `--ez new_chat` | `true`: Jede Wake-Word-Sitzung beginnt einen neuen Chat (Claude: über `https://claude.ai/new`). `false`: Der letzte Chat wird fortgesetzt. | `true` | true / false |
+
+Jedes Extra ist optional. Ein späteres `./install.sh voice` setzt `duplex` wieder passend zur Echounterdrückung. Die anderen Werte bleiben. Prüfen kannst du sie mit `adb logcat -d -s HeyClaude | grep Thresholds`.
 
 ---
 
@@ -320,6 +446,7 @@ Weg 2 und 3 schalten nur um. Sie installieren nichts. Die andere App muss schon 
 | Wake-Word und Stoppwort | auf dem Spot (openWakeWord) | nichts |
 | Sprachbefehle (Kapitel 6) | auf dem Spot (Vosk) | nichts, außer dem Sendernamen bei einer Radiosuche (radio-browser.info) und dem Suchtext, den du an Spotify gibst |
 | Gespräch | in der App von Claude oder ChatGPT | deine Stimme und das Gespräch, genau wie im Sprachmodus am Handy |
+| Echounterdrückung | auf dem Spot (Audiotreiber) | nichts |
 | Bedienungshilfe | auf dem Spot | nichts |
 | Wetter auf der Uhr | Spot Clock | nur die Koordinaten deines Wetter-Orts (Open-Meteo) |
 
@@ -361,11 +488,12 @@ Spot Voice startet nach einem Neustart von selbst.
 
 1. Lädt `spot-voice.apk` aus dem neuesten GitHub-Release, prüft die SHA-256-Prüfsumme gegen `SHA256SUMS` und installiert die App. Mit `--from-source` baut er sie stattdessen selbst.
 2. Gibt das Mikrofon-Recht, erlaubt „Über anderen Apps einblenden“ (damit Spot Voice den Assistenten nach vorn holen darf) und nimmt Spot Voice aus der Akku-Optimierung.
-3. Startet den Zuhör-Dienst.
-4. Kopiert das Wake-Word- und das Stoppwort-Modell deines Assistenten aus `models/` auf den Spot. Fehlen sie, warnt er, dass „Alexa“ benutzt wird.
-5. Lädt das kleine Offline-Sprachmodell von Vosk für deine Sprache (etwa 50 MB), prüft seine SHA-256-Prüfsumme und kopiert es auf den Spot. Liegt das Modell schon dort, überspringt er das (`--force` kopiert es neu).
-6. Schaltet die Bedienungshilfe ein, nach deinem `[j/N]`.
-7. Stellt Assistent, Sprache der Sprachbefehle und Empfindlichkeit per Broadcast ein und startet das Zuhören.
+3. Schaltet die Echounterdrückung ein, nach deinem `[j/N]` und nur mit „Debugging als Root“: Er sichert `/vendor/etc/audio_effects.xml` (auf dem Spot als `audio_effects.xml.orig-esl`, auf deinem Computer als `backups/audio_effects.xml.orig`), trägt den Echofilter ein, startet den Audiodienst neu und prüft, ob der Filter läuft. Klappt das nicht, stellt er das Original wieder her. Ist der Filter schon an, meldet er `schon an`.
+4. Startet den Zuhör-Dienst.
+5. Kopiert das Wake-Word- und das Stoppwort-Modell deines Assistenten aus `models/` auf den Spot. Fehlen sie, warnt er, dass „Alexa“ benutzt wird.
+6. Lädt das kleine Offline-Sprachmodell von Vosk für deine Sprache (etwa 50 MB), prüft seine SHA-256-Prüfsumme und kopiert es auf den Spot. Liegt das Modell schon dort, überspringt er das (`--force` kopiert es neu).
+7. Schaltet die Bedienungshilfe ein, nach deinem `[j/N]`.
+8. Stellt Assistent, Sprache der Sprachbefehle, Empfindlichkeit und Duplex per Broadcast ein (`--ez duplex true`, wenn die Echounterdrückung läuft, sonst `false`) und startet das Zuhören.
 
 `./install.sh --dry-run voice` zeigt jeden Befehl an, statt ihn auszuführen. Die letzten Schritte sehen so aus:
 
@@ -373,11 +501,14 @@ Spot Voice startet nach einem Neustart von selbst.
 ==> Assistent, Sprache und Schwellen einstellen
 + adb shell am broadcast -a ai.pocket.heyclaude.SET_ASSISTANT -p ai.pocket.heyclaude --es assistant claude
 + adb shell am broadcast -a ai.pocket.heyclaude.SET_LANG -p ai.pocket.heyclaude --es lang de
-+ adb shell am broadcast -a ai.pocket.heyclaude.SET_THRESHOLD -p ai.pocket.heyclaude --ef wake 0.6 --ef stop 0.5 --ei frames 4
++ adb shell am broadcast -a ai.pocket.heyclaude.SET_THRESHOLD -p ai.pocket.heyclaude --ef wake 0.6 --ef stop 0.5 --ei frames 4 --ez duplex false
 [ok] Assistent=claude, Sprache=de, wake=0.6/4 Fenster (normal), stop=0.5
+     Halbduplex: "Hey Claude" unterbricht den Assistenten
 + adb shell am start-foreground-service -n ai.pocket.heyclaude/.WakeWordService
 [ok] Spot Voice hört zu.
 ```
+
+Ein Probelauf schaltet nichts ein und zeigt deshalb `--ez duplex false`. Läuft die Echounterdrückung, steht dort `--ez duplex true` und `[ok] Vollduplex: du kannst dem Assistenten ins Wort fallen`.
 
 ---
 
@@ -389,7 +520,7 @@ Spot Voice startet nach einem Neustart von selbst.
 ./install.sh verify
 ```
 
-Der Selbsttest prüft alles, was für die Sprachsteuerung zählt. Jede Zeile sollte ein grünes ✓ zeigen. Ein ✗ kommt mit einem Lösungshinweis nach `->`. Die Prüfungen rund um die Sprache sind: `Spot Voice installiert`, `Claude installiert` (bzw. dein Assistent), `Bedienungshilfe aktiviert`, `Wake-Word-Modelle auf dem Spot`, `Vosk-Sprachmodell auf dem Spot`, `WakeWordService läuft` und `Claude vermutlich angemeldet`. Danach bietet er einen **Live-Test** an: Er öffnet den Sprachmodus, als hättest du das Wake-Word gesagt, und wartet bis zu 25 Sekunden auf das Antippen des Buttons. Klappt es, siehst du:
+Der Selbsttest prüft alles, was für die Sprachsteuerung zählt. Jede Zeile sollte ein grünes ✓ zeigen. Ein ✗ kommt mit einem Lösungshinweis nach `->`. Die Prüfungen rund um die Sprache sind: `Spot Voice installiert`, `Claude installiert` (bzw. dein Assistent), `Bedienungshilfe aktiviert`, `Wake-Word-Modelle auf dem Spot`, `Vosk-Sprachmodell auf dem Spot`, `Echounterdrückung an` (oder `aus`, das ist nur ein Hinweis mit `?`, kein Fehler), `WakeWordService läuft` und `Claude vermutlich angemeldet`. Danach bietet er einen **Live-Test** an: Er öffnet den Sprachmodus, als hättest du das Wake-Word gesagt, und wartet bis zu 25 Sekunden auf das Antippen des Buttons. Klappt es, siehst du:
 
 ```text
 ==> Live-Test
@@ -402,9 +533,10 @@ Spot Voice öffnet jetzt den Claude-Sprachmodus, als hättest du das Wake-Word g
 ### Per Stimme
 
 1. Schau, ob die Uhr den orangen Mittelpunkt mit Lichtring zeigt.
-2. Sag „Hey Claude“, warte auf den Sprachmodus und frag etwas Kurzes.
-3. Achte, während Claude antwortet, auf den Stummschalt-Button: Er sollte auf stumm wechseln und danach zurück.
-4. Sag „Danke Claude“. Der Spot sollte zur Uhr zurückkehren.
+2. Sag „Hey Claude“. Du hörst den hohen Piepton. Warte auf den Sprachmodus und frag etwas, worauf Claude länger antwortet.
+3. Während Claude antwortet: Mit Echounterdrückung sag einfach etwas, Claude sollte aufhören und dir zuhören. Ohne Echounterdrückung achte auf den Stummschalt-Button: Er sollte auf stumm wechseln und danach zurück. Sag dann „Hey Claude“, Claude sollte aufhören.
+4. Sag 10 Sekunden lang nichts. Du hörst den tiefen Ton der Pause. Sag „Hey Claude“, und es geht weiter.
+5. Sag „Danke Claude“. Du hörst den fallenden Doppelton, und der Spot sollte zur Uhr zurückkehren.
 
 ### Im Log
 
@@ -417,13 +549,36 @@ Diese Zeilen solltest du während eines Gesprächs sehen:
 ```text
 Wake word detected (score=…, threshold=0.6, frames=4)
 A11y: voice-mode button tapped
-EchoGuard: Claude speaks -> mic muted
-EchoGuard: Claude done -> mic open
-Wake/stop word during conversation (score=…) -> end it
-EchoGuard: end conversation (wake word) -> end button
+EchoGuard on (claude, visualizer=true, duplex=full, idle=10s, park=60s)
+EchoGuard: parked (idle) -> mic muted
+Wake word during conversation (score=…) -> listen
+EchoGuard: wake word -> continue (unparked)
+Stop word during conversation (score=…) -> end it
+EchoGuard: end conversation (stop word) -> end button
 ```
 
-Der Grund in Klammern zeigt, was das Gespräch beendet hat: `wake word` (das Wake-Word oder das Stoppwort-Modell, zum Beispiel „Danke Claude“), `stop phrase` (eine Verabschiedung im Transkript), `10 s silence` oder `30 s silence` (Stille).
+`duplex=full` heißt: Die Echounterdrückung ist an, du kannst dazwischenreden. Bei `duplex=half` kommen diese Zeilen dazu:
+
+```text
+EchoGuard: Claude speaks -> mic muted
+EchoGuard: Claude done -> mic open
+EchoGuard: wake word -> barge-in, mic open
+```
+
+`parked (not_addressed)` heißt: Claude hat gesagt, dass es nicht gemeint war. Weiter ging es nach der Pause durch `wake word -> continue (unparked)`, `late answer -> unparked` (Claude hat doch noch geantwortet) oder `mic unmuted by hand -> unparked` (du hast auf Claudes Mikrofon-Button getippt).
+
+Der Grund in Klammern bei `end conversation (…)` zeigt, was das Gespräch beendet hat:
+
+| Grund | Bedeutung |
+|---|---|
+| `stop word` | das Stoppwort-Modell auf dem Spot, zum Beispiel „Danke Claude“ |
+| `stop phrase` | eine Verabschiedung im Transkript, auch Claudes „Okay, ich bin still.“ |
+| `wake word` | „Hey Claude“, nur mit `wake_in_session end` |
+| `no answer in 10 s` | Claude hat in der Sitzung nie geantwortet, meist ein Fehlalarm |
+| `parked 60 s` | 60 Sekunden in der Pause |
+| `30 min cap` | die Obergrenze für eine Sitzung |
+| `timeout` | das Sicherheitsnetz nach 31 Minuten |
+| `10 s idle`, `not addressed` | nur mit `park_sec 0`: Ende statt Pause |
 
 ---
 
@@ -442,6 +597,8 @@ Für Tests und Feinabstimmung von deinem Computer aus. Prüf zuerst, ob `adb` de
 | Bildschirm-Beschriftungen ausgeben | `adb shell am broadcast -a ai.pocket.heyclaude.DUMP_NODES -p ai.pocket.heyclaude` | Schreibt den Bedienungshilfe-Baum aller Fenster ins Log. Braucht die Bedienungshilfe. |
 | Pegel protokollieren | `adb shell am broadcast -a ai.pocket.heyclaude.LEVEL_LOG -p ai.pocket.heyclaude --ez on true` | Schreibt den Mikrofonpegel ins Log und während eines Gesprächs auch den Lautsprecherpegel, den EchoGuard misst. `--ez on false` schaltet das wieder ab. |
 | Stummschalt-Button des Assistenten drücken | `adb shell am broadcast -a ai.pocket.heyclaude.MIC_MUTE -p ai.pocket.heyclaude --ez on true` | Testet das Stummschalten durch EchoGuard (`false` = Stummschaltung aufheben). |
+| Echounterdrückung prüfen | `adb shell dumpsys media.audio_flinger \| grep "Acoustic Echo Canceler"` | Eine Zeile = der Echofilter läuft. Keine Ausgabe = aus. |
+| Gespräch einstellen | `adb shell am broadcast -a ai.pocket.heyclaude.SET_THRESHOLD -p ai.pocket.heyclaude --ei idle_sec 15` | Siehe [Das Gespräch einstellen](#das-gespräch-einstellen). |
 
 Die Ergebnisse liest du mit `adb logcat -d -s HeyClaude`.
 
@@ -481,6 +638,9 @@ Scheitert das automatische Antippen, steht im Log außerdem `A11y: try 1/8: no n
 | Der Spot wacht von selbst auf | [Der Spot wacht von selbst auf](09-troubleshooting.md#the-spot-wakes-up-by-itself) |
 | Die App öffnet sich, aber der Sprachmodus startet nicht | [Sprachmodus-Button wird nicht gefunden](09-troubleshooting.md#voice-mode-does-not-start) |
 | Der Assistent unterbricht sich oder hört sich selbst | [Assistent unterbricht sich selbst](09-troubleshooting.md#the-assistant-hears-itself) |
+| Claude antwortet, obwohl niemand mit ihm redet | [Claude antwortet, obwohl niemand mit ihm redet](09-troubleshooting.md#claude-answers-although-nobody-talks-to-it) |
+| „Stopp Claude“ wird ignoriert | [„Stopp Claude“ wird ignoriert](09-troubleshooting.md#stop-claude-is-ignored) |
+| Das Gespräch endet nicht | [Das Gespräch endet nicht](09-troubleshooting.md#conversation-does-not-end) |
 | ChatGPT-Buttons werden nicht angetippt | [ChatGPT-Buttons werden nicht gefunden](09-troubleshooting.md#chatgpt-buttons-are-not-found) |
 
 ---

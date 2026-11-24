@@ -24,10 +24,16 @@ internal object LaunchState {
     @Volatile
     var assistantSeen: Boolean = false
 
+    /** The launch opened a fresh chat by link, so the a11y service need not look for a "new chat" button. */
+    @Volatile
+    var newChatOpened: Boolean = false
+        private set
+
     @Synchronized
-    fun onLaunch(wantTap: Boolean) {
+    fun onLaunch(wantTap: Boolean, newChat: Boolean = false) {
         sessionActive = true
         assistantSeen = false
+        newChatOpened = newChat
         pendingTapAt = if (wantTap) SystemClock.elapsedRealtime() else 0L
     }
 

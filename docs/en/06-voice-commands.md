@@ -30,7 +30,7 @@ Music after a command: after a volume, "next" or "previous" command the music co
 > Wait for the beep, then say the command in one go. Use the phrases from the tables below. The parser understands many variants, but it does not understand free sentences.
 
 > [!NOTE]
-> Without a Vosk model on the Spot, voice commands are off. The wake word then opens the assistant right away, without a beep.
+> Without a Vosk model on the Spot, voice commands are off. The wake word then opens the assistant right away, after a short high beep.
 
 ---
 

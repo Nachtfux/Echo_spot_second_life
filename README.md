@@ -51,10 +51,12 @@ cable and a Mac or Linux computer.
 
 - **Wake word, then hands-free voice mode.** Say "Hey Claude". The Spot wakes up, opens the Claude app and taps
   its voice-mode button for you. Then you just talk. ChatGPT works the same way (new, see [Status](#status-what-was-tested)).
-- **Echo guard.** The Spot has no hardware echo cancellation. Spot Voice therefore mutes the assistant's microphone
-  while the assistant speaks and opens it again when it is done, so it does not answer itself.
-- **Easy to end.** Say "Danke Claude" or "Thank you Claude", stay silent for about 10 seconds, say the wake word
-  again, or press the middle button on top. The Spot goes back to the clock and listens again.
+- **Talk over the assistant.** The Spot's audio driver can cancel the echo; LineageOS just ships it switched off.
+  The installer switches it on, and then you can interrupt the assistant at any time, as on a phone. Without it,
+  Spot Voice mutes the assistant's microphone while it speaks, and "Hey Claude" interrupts it.
+- **A new chat every time, and easy to end.** Every session starts in a new chat. When nobody talks to the
+  assistant for 10 seconds, it is parked (low tone); "Hey Claude" continues. Say "Danke Claude" or "Stopp Claude",
+  wait a minute while parked, or press the middle button on top. The Spot goes back to the clock and listens again.
 - **Offline voice commands in German or English.** Say the wake word, then a short command: "set a timer for
   5 minutes", "wake me up at half past six", "play radio SWR3", "play Miles Davis on Spotify", "louder", "next".
   The speech is recognised on the Spot itself (Vosk); only the radio search and Spotify use the internet.
@@ -131,7 +133,7 @@ Useful commands later on:
 | [2 · Unlocking the Spot](docs/en/02-unlock.md) | The amonet exploit, the three-button fastboot trick, TWRP | `unlock` |
 | [3 · LineageOS: backup and install](docs/en/03-lineageos.md) | Full partition backup, then LineageOS 18.1 | `backup`, `flash` |
 | [4 · Android setup](docs/en/04-setup.md) | Setup wizard, developer options, language, Aurora Store, adb over Wi-Fi | `setup` |
-| [5 · Voice assistant: Claude or ChatGPT](docs/en/05-voice-assistant.md) | Install and log in, wake word, echo guard, ending a conversation, tuning | `apps`, `voice` |
+| [5 · Voice assistant: Claude or ChatGPT](docs/en/05-voice-assistant.md) | Install and log in, wake word, echo cancellation and interrupting, parking and ending a conversation, tuning | `apps`, `voice` |
 | [6 · Voice commands](docs/en/06-voice-commands.md) | All offline commands in German and English | `voice` |
 | [7 · The clock](docs/en/07-clock.md) | Faces, weather, now playing, timers and alarms | `clock` |
 | [8 · Train your own wake word](docs/en/08-wakeword-training.md) | Train a wake word or stop word on your own computer | `train` |
@@ -144,8 +146,8 @@ Useful commands later on:
 |---|---|
 | Unlock (amonet-rook v2.0.0), backup, LineageOS 18.1 v0.3 | Done once on a real Echo Spot on 2026-11-23, from macOS on Apple Silicon, starting from Fire OS 5.5.6.9. These steps are **not** repeated for every release. |
 | Phases `voice`, `clock`, `verify` | Run end to end against a real Spot on 2026-11-24: all checks green, and the live test opened Claude voice mode. The steps behind `setup` and `apps` were done and checked on the same Spot. |
-| Claude voice mode | Works hands-free: wake word, automatic tap on the voice button, echo guard, ending by stop word or silence. |
-| ChatGPT voice mode | **New, tested less than Claude.** The ChatGPT app installs and runs on the Spot. The labels of its voice-mode buttons are still being calibrated. Trained "Hey ChatGPT" and "Danke ChatGPT" models ship in `models/`. |
+| Claude voice mode | Works hands-free: wake word, automatic tap on the voice button, a new chat per session, parking when nobody talks to it, ending by stop word. Echo cancellation tested on a real Spot on 2026-11-24: Claude finished its answers without interrupting itself, and it could be interrupted. |
+| ChatGPT voice mode | **New, tested less than Claude.** The ChatGPT app installs and runs on the Spot. The labels of its voice-mode buttons are still being calibrated; parking and interrupting in half duplex depend on its mic-button labels. Trained "Hey ChatGPT" and "Danke ChatGPT" models ship in `models/`. |
 | Voice commands | German commands tested on the Spot (timer, alarm, radio). The English commands are unit-tested and have been used less on a real Spot. |
 | Wake word "Hey Claude" | At the default sensitivity it recognised 55 % of 400 synthetic test clips and woke up falsely 0.28 times per hour on 10.7 hours of real-world audio. Real rooms are harder than the test clips. Details and tuning: [chapter 5](docs/en/05-voice-assistant.md). |
 | Computers | macOS tested. Linux should work but is untested. Windows is not supported by `install.sh` (amonet itself ships Windows scripts for the unlock). |
@@ -153,9 +155,11 @@ Useful commands later on:
 ## Limitations
 
 - **The camera does not work.** LineageOS 18.1 for the Spot has no camera driver layer (HAL). Android sees no camera.
-- **No interrupting.** Without hardware echo cancellation the conversation is half duplex: while the assistant
-  speaks, it cannot hear you.
-- **Voice mode answers anyone in the room**, just like on a phone.
+- **Talking over the assistant needs the echo-cancellation step.** It needs "Rooted debugging" and changes one
+  system file (the original is kept). Without it the conversation is half duplex: while the assistant speaks, it
+  cannot hear you; say "Hey Claude" to interrupt it.
+- **Voice mode answers anyone in the room**, just like on a phone. Spot Voice parks the conversation when nobody
+  talks to the assistant for 10 seconds.
 - **The wake word is not perfect.** It sometimes misses you, and a TV or radio can wake it up by mistake.
   You can tune it or [train it on your own voice](docs/en/08-wakeword-training.md).
 - **Voice commands use small offline models** for German or English. They know a fixed set of commands.

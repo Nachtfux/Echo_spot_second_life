@@ -98,6 +98,48 @@ object Prefs {
         sp(ctx).edit().putBoolean("new_chat_each_session", value).apply()
     }
 
+    /**
+     * Full duplex: EchoGuard does not mute the assistant's mic while it speaks, so you can talk
+     * over it. Only useful with working echo cancellation (otherwise the assistant hears itself).
+     */
+    fun fullDuplex(ctx: Context): Boolean = sp(ctx).getBoolean("full_duplex", false)
+
+    fun setFullDuplex(ctx: Context, value: Boolean) {
+        sp(ctx).edit().putBoolean("full_duplex", value).apply()
+    }
+
+    /** What the wake word does during a conversation: "interrupt" (listen to me / continue) or "end". */
+    fun wakeInSession(ctx: Context): String =
+        sp(ctx).getString("wake_in_session", WAKE_INTERRUPT)?.takeIf { it == WAKE_END } ?: WAKE_INTERRUPT
+
+    fun setWakeInSession(ctx: Context, value: String) {
+        sp(ctx).edit().putString("wake_in_session", if (value == WAKE_END) WAKE_END else WAKE_INTERRUPT).apply()
+    }
+
+    /** Seconds nobody talks to the assistant before EchoGuard parks the session (mutes its mic). */
+    fun idleSec(ctx: Context): Int = sp(ctx).getInt("idle_sec", 10).coerceIn(3, 120)
+
+    fun setIdleSec(ctx: Context, value: Int) {
+        sp(ctx).edit().putInt("idle_sec", value.coerceIn(3, 120)).apply()
+    }
+
+    /** Seconds a parked session stays open for "Hey Claude"; 0 = end instead of parking. */
+    fun parkSec(ctx: Context): Int = sp(ctx).getInt("park_sec", 60).coerceIn(0, 600)
+
+    fun setParkSec(ctx: Context, value: Int) {
+        sp(ctx).edit().putInt("park_sec", value.coerceIn(0, 600)).apply()
+    }
+
+    /** Short tones for "listening", "parked" and "ended". */
+    fun earcons(ctx: Context): Boolean = sp(ctx).getBoolean("earcons", true)
+
+    fun setEarcons(ctx: Context, value: Boolean) {
+        sp(ctx).edit().putBoolean("earcons", value).apply()
+    }
+
+    const val WAKE_INTERRUPT = "interrupt"
+    const val WAKE_END = "end"
+
     /** Skip the neural networks while the room is quiet (see SilenceGate). */
     fun silenceGate(ctx: Context): Boolean = sp(ctx).getBoolean("silence_gate", true)
 

@@ -4,21 +4,22 @@ from common import *  # noqa: F401,F403
 STRINGS = {
     "en": {
         "title": "Timeline of one voice conversation",
-        "desc": "Timeline: you say Hey Claude. The Spot wakes up, the app opens and voice mode starts within "
-                "about 3 seconds. Claude speaks while EchoGuard keeps your microphone muted, then you speak, "
-                "and so on. The conversation ends with Danke Claude, 10 seconds of silence, saying the wake "
-                "word again or the power button. Then the Spot returns to the clock and listens again. "
-                "ChatGPT works the same way.",
+        "desc": "Timeline: you say Hey Claude and hear a high beep. The Spot wakes up, a new chat opens and "
+                "voice mode starts within about 3 seconds. Claude speaks, you speak, and thanks to echo "
+                "cancellation you can talk over Claude at any time. If nobody talks to Claude for 10 seconds, "
+                "the conversation pauses with a low beep until you say Hey Claude again. It ends with Danke "
+                "Claude, Stopp, one minute in pause or the power button. Then the Spot returns to the clock "
+                "and listens again. ChatGPT works the same way.",
         "h": "One conversation",
         "sub": "Example with Claude – ChatGPT works the same way.",
         "bubble": "“Hey Claude”",
         "span": "voice mode",
         "a": ["you say", "the wake word"],
-        "b": "Spot wakes up", "b2": ["screen on, app opens,", "voice mode starts"], "b_bar": "~3 s",
-        "c": "Claude speaks", "c2": ["your mic is muted", "by EchoGuard"], "c_bar": "Claude",
-        "d": "You speak", "d2": ["mic open again"], "d_bar": "you",
-        "e": "… and so on", "e2": ["taking turns"],
-        "g": "Ends with", "g2": ["“Danke Claude”", "or 10 s silence", "or the wake word again",
+        "b": "Spot wakes up", "b2": ["screen on, new chat,", "voice mode starts"], "b_bar": "~3 s",
+        "c": "Claude speaks", "c2": ["you can talk", "over it any time"], "c_bar": "Claude",
+        "d": "You speak", "d2": ["Claude listens"], "d_bar": "you",
+        "e": "… and so on", "e2": ["taking turns;", "10 s nobody → pause"],
+        "g": "Ends with", "g2": ["“Danke Claude”", "or “Stopp”", "or 1 min paused",
                                 "or the power button"],
         "h_": "Back to the clock", "h2": ["listening again"],
         "foot": "The centre of the clock shows the state: orange with a halo = listening, pulsing = in a "
@@ -26,21 +27,22 @@ STRINGS = {
     },
     "de": {
         "title": "Ablauf eines Sprachgesprächs",
-        "desc": "Zeitleiste: Du sagst Hey Claude. Der Spot wacht auf, die App öffnet sich und der "
-                "Sprachmodus startet in etwa 3 Sekunden. Claude spricht, während EchoGuard dein Mikrofon "
-                "stumm hält, dann sprichst du und so weiter. Das Gespräch endet mit Danke Claude, "
-                "10 Sekunden Stille, dem erneuten Wakeword oder der Power-Taste. Danach zeigt der Spot wieder "
-                "die Uhr und hört zu. Mit ChatGPT genauso.",
+        "desc": "Zeitleiste: Du sagst Hey Claude und hörst einen hohen Ton. Der Spot wacht auf, ein neuer "
+                "Chat öffnet sich und der Sprachmodus startet in etwa 3 Sekunden. Claude spricht, du sprichst, "
+                "und dank Echounterdrückung kannst du Claude jederzeit ins Wort fallen. Redet 10 Sekunden "
+                "niemand mit Claude, pausiert das Gespräch mit einem tiefen Ton, bis du wieder Hey Claude "
+                "sagst. Es endet mit Danke Claude, Stopp, einer Minute Pause oder der Power-Taste. Danach "
+                "zeigt der Spot wieder die Uhr und hört zu. Mit ChatGPT genauso.",
         "h": "Ein Gespräch",
         "sub": "Beispiel mit Claude – mit ChatGPT läuft es genauso.",
         "bubble": "„Hey Claude“",
         "span": "Sprachmodus",
         "a": ["du sagst", "das Wakeword"],
-        "b": "Spot wacht auf", "b2": ["Display an, App öffnet,", "Sprachmodus startet"], "b_bar": "~3 s",
-        "c": "Claude spricht", "c2": ["dein Mikro ist stumm", "(EchoGuard)"], "c_bar": "Claude",
-        "d": "Du sprichst", "d2": ["Mikro wieder offen"], "d_bar": "du",
-        "e": "… und so weiter", "e2": ["abwechselnd"],
-        "g": "Ende durch", "g2": ["„Danke Claude“", "oder 10 s Stille", "oder nochmal Wakeword",
+        "b": "Spot wacht auf", "b2": ["Display an, neuer Chat,", "Sprachmodus startet"], "b_bar": "~3 s",
+        "c": "Claude spricht", "c2": ["du kannst ihm", "ins Wort fallen"], "c_bar": "Claude",
+        "d": "Du sprichst", "d2": ["Claude hört zu"], "d_bar": "du",
+        "e": "… und so weiter", "e2": ["abwechselnd;", "10 s niemand → Pause"],
+        "g": "Ende durch", "g2": ["„Danke Claude“", "oder „Stopp“", "oder 1 min Pause",
                                  "oder Power-Taste"],
         "h_": "Zurück zur Uhr", "h2": ["hört wieder zu"],
         "foot": "Die Mitte der Uhr zeigt den Zustand: orange mit Ring = hört zu, pulsierend = im "

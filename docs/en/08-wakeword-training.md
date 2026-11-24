@@ -266,7 +266,8 @@ with the Claude profile, either call the models `hey_claude` and `danke_claude` 
 rename the files when you [deploy](#deploy-the-model-to-the-spot) them.
 
 > [!NOTE]
-> The stop word model is optional. Without it, saying the wake word again during a conversation ends it.
+> The stop word model is optional. Without it, a conversation ends through a goodbye in the transcript, parking or
+> the power button. To make the wake word end it, set `--es wake_in_session end` ([chapter 5](05-voice-assistant.md#conversation-settings)).
 > Spoken goodbyes such as "Danke Claude" or "Thank you Claude" are also recognised in the assistant's
 > on-screen transcript, independent of the model (see [chapter 5](05-voice-assistant.md)).
 

@@ -36,7 +36,7 @@ Priorities: (1) voice control and S2S with Claude or ChatGPT, (2) reproducibilit
 | Vosk EN | `https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip` sha256 `30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498` |
 | Weather | Open-Meteo forecast + geocoding (`https://geocoding-api.open-meteo.com/v1/search?name=<place>&count=1&language=<de|en>&format=json`), no key |
 | No camera | GC0312 sensor + kernel drivers exist, but no camera HAL in LineageOS 18.1 → "0 cameras". Not fixable here. |
-| No hardware AEC | the ROM has no acoustic echo cancellation → our EchoGuard (half duplex) |
+| Echo cancellation | the Amazon/MediaTek audio HAL supports Android's software AEC (`libaudiopreprocessing.so`, speaker output as echo reference), but LineageOS ships it switched off in `/vendor/etc/audio_effects.xml`. Phase `voice` enables it after `[y/N]` (needs root; original kept as `audio_effects.xml.orig-esl` on the Spot and `backups/audio_effects.xml.orig`; restored if the AEC does not load) → `SET_THRESHOLD --ez duplex true` (full duplex). Without it: EchoGuard half duplex, "Hey Claude" interrupts. |
 
 ## 3. Repo layout
 
@@ -120,6 +120,14 @@ options: --assistant claude|chatgpt   --lang de|en   --place "<city>"   --device
   "stop ChatGPT", "bye …").
 * Existing debug broadcasts stay: `RESUME`, `QUERY_STATE`, `MIC_MUTE`, `LEVEL_LOG`, `COMMAND --es text "…"`,
   `SET_THRESHOLD --ef wake 0.7 --ef stop 0.5`, `DUMP_NODES`, service action `TRIGGER_NOW`.
+  `SET_THRESHOLD` also takes the session settings `--ez new_chat`, `--ez duplex`, `--es wake_in_session interrupt|end`,
+  `--ei idle_sec` (3–120, default 10), `--ei park_sec` (0–600, default 60, 0 = end instead of parking), `--ez earcons`.
+* Session behaviour (EchoGuard): every session is a new chat; hands-free until it ends. The wake word during a session
+  means "listen to me" (continue a parked session, barge-in in half duplex), not "end". Nobody talks to the assistant
+  for `idle_sec` (or it says it was not addressed) → parked: its mic muted, low tone; wake word or tapping its mic
+  continues; `park_sec` parked → end. Never answered → end after `idle_sec`. Ends: stop-word model (always), transcript
+  stop phrases (while the assistant hears the user), power button, end button, leaving the app, 30 min cap, safety net
+  (no `RESUME` for 31 min → end voice mode). Tones: high = listening, low = parked, falling double = ended.
 * `STATE` broadcast to the clock additionally carries `--es assistant <display name>`.
 * Unit tests (JVM, `app/src/test`): German and English parser tables, duration/clock parsing, profile regexes
   (Claude labels: "Mikrofon stummschalten", "Mikrofon-Stummschaltung aufheben", "Beenden", dictation "Spracheingabe
@@ -147,7 +155,7 @@ Illustrations (SVG, palette below, `*.en.svg` + `*.de.svg` when they contain wor
 while plugging power), `wiring` (computer ↔ USB ↔ Spot + power), `install-flow` (the 9 phases, which need hands),
 `architecture` (mic → SilenceGate → openWakeWord (mel → embedding → classifiers) → Accessibility → Claude/ChatGPT
 voice mode; EchoGuard; Vosk → Spotify/Radio/Timer/Alarm; Clock via STATE broadcast), `voice-session`
-(timeline: wake word → voice mode → Claude talks/mic muted → user talks → stop word / 10 s silence → home).
+(timeline: wake word + beep → new chat, voice mode → Claude talks, user may talk over it (echo cancellation) → user talks → 10 s nobody talks: pause → stop word / "Stopp" / 1 min paused → home).
 Palette: ivory `#FAF9F5`, dark `#141413`, accent `#D97757`, gray `#B0AEA5`; rounded, calm, lots of whitespace;
 system-ui sans + a serif for headings. Must stay legible on GitHub light and dark backgrounds (use a filled
 background card).

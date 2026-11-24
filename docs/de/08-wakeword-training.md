@@ -287,7 +287,8 @@ mit dem Claude-Profil nutzen, nenn die Modelle in deiner Wortdatei `hey_claude` 
 Dateien um, wenn du [sie auf den Spot bringst](#das-modell-auf-den-spot-bringen).
 
 > [!NOTE]
-> Das Stoppwort-Modell ist optional. Ohne es beendest du ein Gespräch, indem du das Wake-Word noch einmal sagst.
+> Das Stoppwort-Modell ist optional. Ohne es endet ein Gespräch über eine Verabschiedung im Transkript, die Pause oder die
+> Ein/Aus-Taste. Soll das Wake-Word es beenden, stell `--es wake_in_session end` ein ([Kapitel 5](05-voice-assistant.md#das-gespräch-einstellen)).
 > Verabschiedungen wie „Danke Claude“ oder „Thank you Claude“ erkennt Spot Voice außerdem im Transkript, das der
 > Assistent auf dem Bildschirm zeigt, ganz unabhängig vom Modell (siehe [Kapitel 5](05-voice-assistant.md)).
 

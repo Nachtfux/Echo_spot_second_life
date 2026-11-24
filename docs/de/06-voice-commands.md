@@ -30,7 +30,7 @@ Musik nach einem Befehl: Nach einem Lautstärke-Befehl, „nächstes Lied“ ode
 > Warte auf den Piepton und sag den Befehl dann in einem Zug. Nimm die Formulierungen aus den Tabellen unten. Der Parser versteht viele Varianten, aber keine freien Sätze.
 
 > [!NOTE]
-> Ohne Vosk-Modell auf dem Spot sind die Sprachbefehle aus. Das Wake-Word öffnet den Assistenten dann sofort, ohne Piepton.
+> Ohne Vosk-Modell auf dem Spot sind die Sprachbefehle aus. Das Wake-Word öffnet den Assistenten dann sofort, nach einem kurzen, hohen Piepton.
 
 ---
 
