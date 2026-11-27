@@ -10,19 +10,23 @@ Nicht jede Bitte braucht Claude oder ChatGPT. „Stell einen Timer auf zehn Minu
 
 ## So funktioniert ein Befehl
 
-1. Sag das Wake-Word, zum Beispiel „Hey Claude“.
+1. Sag das Wake-Word. Welches, hängt vom [Wake-Modus](05-voice-assistant.md#alexa-für-befehle-claude-per-taste) ab: „Alexa“ im Modus `alexa`, „Hey Jarvis“ im Modus `hey_jarvis`, „Hey Claude“ (oder „Hey ChatGPT“) im Modus `assistant`.
 2. Du hörst einen kurzen **Piepton**. Läuft auf dem Spot gerade Musik, hält er sie an, und die Mitte der Uhr beginnt zu pulsieren.
 3. Sag deinen Befehl innerhalb von etwa **2 Sekunden**, zum Beispiel „stell einen Timer auf fünf Minuten“. Der Spot hört zu, bis du aufhörst zu sprechen, insgesamt aber höchstens etwa 7 Sekunden.
 4. Vosk macht aus dem Gesagten Text, und zwar **auf dem Spot**. Der Befehls-Parser gleicht ihn mit den Tabellen unten ab.
 
-Was danach passiert, hängt davon ab, was der Spot gehört hat:
+Zum Beispiel: „Alexa … stell einen Timer auf fünf Minuten“, „Alexa … Radio SWR drei“, „Alexa … lauter“, „Alexa … weck mich um halb sieben“. Mach nach „Alexa“ eine kurze Pause und warte auf den Piepton.
 
-| Der Spot hat gehört | Ergebnis |
-|---|---|
-| einen Befehl | Er wird ausgeführt, und ein kurzer Bestätigungston erklingt. Bei „spiel …“ und „Radio …“ ist die startende Musik die Bestätigung (klappt das nicht, kommt ein tiefer Fehlerton). Der Assistent öffnet sich **nicht**. |
-| nichts innerhalb von 2 Sekunden | Der Assistent öffnet sich im Sprachmodus (Kapitel 5). |
-| ein oder zwei Wörter, die kein Befehl sind | Der Assistent öffnet sich. Die Wörter selbst werden nicht weitergegeben. |
-| mehr als zwei Wörter, die kein Befehl sind | Das gilt als **Fehlalarm**: Nach einem echten Wake-Word kommt eine Pause. Wird einfach weitergeredet, hat das Wake-Word auf ein Gespräch im Raum reagiert. Ein tiefer Fehlerton erklingt, nichts öffnet sich, und Musik, die lief, spielt weiter. |
+Was danach passiert, hängt davon ab, was der Spot gehört hat, und vom Wake-Modus:
+
+| Der Spot hat gehört | „Alexa“ oder „Hey Jarvis“ (Modi `alexa`, `hey_jarvis`) | „Hey Claude“ (Modus `assistant`) |
+|---|---|---|
+| einen Befehl | Er wird ausgeführt, und ein kurzer Bestätigungston erklingt. Bei „spiel …“ und „Radio …“ ist die startende Musik die Bestätigung (klappt das nicht, kommt ein tiefer Fehlerton). Der Assistent öffnet sich **nicht**. | genauso |
+| nichts innerhalb von 2 Sekunden | **Nichts zu tun:** kein Ton, nichts öffnet sich, und angehaltene Musik spielt weiter. | Der Assistent öffnet sich im Sprachmodus (Kapitel 5). |
+| ein oder zwei Wörter, die kein Befehl sind | **Fehlalarm:** Ein tiefer Fehlerton erklingt, nichts öffnet sich, und Musik, die lief, spielt weiter. | Der Assistent öffnet sich. Die Wörter selbst werden nicht weitergegeben. |
+| mehr als zwei Wörter, die kein Befehl sind | **Fehlalarm**, wie oben. | **Fehlalarm**: Nach einem echten Wake-Word kommt eine Pause. Wird einfach weitergeredet, hat das Wake-Word auf ein Gespräch im Raum reagiert. Ein tiefer Fehlerton erklingt, nichts öffnet sich, und Musik, die lief, spielt weiter. |
+
+Die beiden Ergebnisse ohne Befehl unterscheiden sich mit Absicht. **Nichts zu tun** heißt: Das Wort hat ausgelöst, aber danach hat niemand etwas gesagt, zum Beispiel bei einer Fehlauslösung durch den Fernseher oder einem versehentlichen „Alexa“. Es gibt nichts zu melden, also kommt kein Ton; im Log steht `<word> without a command -> nothing to do`. **Fehlalarm** heißt: Jemand hat weitergeredet, ohne einen Befehl zu sagen. Der tiefe Fehlerton sagt dir, dass der Spot etwas gehört, aber keinen Befehl gefunden hat. Im Log steht `No command in '…' -> probably a false alarm, not opening the assistant`. Die Regel „mehr als zwei Wörter“ gilt nur im Modus `assistant`, denn dort soll eine kurze Antwort nach „Hey Claude“ den Assistenten trotzdem öffnen. „Alexa“ und „Hey Jarvis“ öffnen ihn nie, deshalb sind dort alle Wörter ohne Befehl ein Fehlalarm.
 
 Musik nach einem Befehl: Nach einem Lautstärke-Befehl, „nächstes Lied“ oder „vorheriges Lied“ läuft die Musik von selbst weiter. Nach anderen Befehlen (zum Beispiel einem Timer) bleibt sie pausiert. Sag dann das Wake-Word und „weiter“, um sie fortzusetzen.
 
@@ -30,7 +34,7 @@ Musik nach einem Befehl: Nach einem Lautstärke-Befehl, „nächstes Lied“ ode
 > Warte auf den Piepton und sag den Befehl dann in einem Zug. Nimm die Formulierungen aus den Tabellen unten. Der Parser versteht viele Varianten, aber keine freien Sätze.
 
 > [!NOTE]
-> Ohne Vosk-Modell auf dem Spot sind die Sprachbefehle aus. Das Wake-Word öffnet den Assistenten dann sofort, nach einem kurzen, hohen Piepton.
+> Ohne Vosk-Modell auf dem Spot sind die Sprachbefehle aus. Im Modus `assistant` öffnet das Wake-Word den Assistenten dann sofort, nach einem kurzen, hohen Piepton. In den Modi `alexa` und `hey_jarvis` tut das Wort dann gar nichts, nicht einmal ein Piepton kommt (das Log zeigt `<word> without a command -> nothing to do`). Diese Modi brauchen also das Vosk-Modell.
 
 ---
 
@@ -227,7 +231,7 @@ Timer und Wecker wohnen in Spot Clock. Sobald einer gestellt ist, zeigt ihn die 
 **Einen klingelnden Timer oder Wecker stoppen:**
 
 - **Tippe auf den Bildschirm**, oder
-- sag das Wake-Word und **„stopp“** (deutsch) bzw. **„stop“** (englisch), zum Beispiel „Hey Claude … stopp“.
+- sag das Wake-Word und **„stopp“** (deutsch) bzw. **„stop“** (englisch), zum Beispiel „Alexa … stopp“ (im Modus `assistant`: „Hey Claude … stopp“).
 
 „Timer aus“ bzw. „timer off“ bricht einen Timer ab, der noch herunterzählt. Einen, der schon klingelt, bringst du mit „stopp“ oder einem Tippen auf den Bildschirm zum Schweigen.
 
@@ -298,7 +302,7 @@ Spotify installiert die Phase `apps`, wenn du Ja gesagt hast (oder mit `--spotif
 
    Die Zeile `Vosk-Sprachmodell auf dem Spot (vosk-de)` (oder `vosk-en`) muss ein ✓ zeigen.
 2. In der App Spot Voice steht in der Statuszeile `Sprachbefehle (vosk-de): ja`.
-3. Sag „Hey Claude“, warte auf den Piepton und sag „Timer eine Minute“. Du hörst einen Bestätigungston, und am Rand der Uhr erscheint ein oranger Bogen. Nach einer Minute klingelt es. Tippe auf den Bildschirm, um es zu stoppen.
+3. Sag „Alexa“ (im Modus `assistant`: „Hey Claude“), warte auf den Piepton und sag „Timer eine Minute“. Du hörst einen Bestätigungston, und am Rand der Uhr erscheint ein oranger Bogen. Nach einer Minute klingelt es. Tippe auf den Bildschirm, um es zu stoppen.
 4. Ohne Sprechen: Nimm den Broadcast `COMMAND` aus den Tipps oben und lies das Log.
 
 ---
@@ -311,6 +315,7 @@ Spotify installiert die Phase `apps`, wenn du Ja gesagt hast (oder mit `--spotif
 | Ein Sender wird nicht gefunden, oder der falsche spielt | [Radiosender nicht gefunden](09-troubleshooting.md#radio-station-not-found) |
 | „spiel …“ tut nichts, oder Spotify startet nicht | [Spotify spielt nicht](09-troubleshooting.md#spotify-does-not-play) |
 | Das Wake-Word selbst reagiert nicht | [Wake-Word wird nicht erkannt](09-troubleshooting.md#the-wake-word-does-not-react) |
+| Ein anderer Echo im Raum antwortet auch auf „Alexa“ | [Andere Echo-Geräte antworten auch auf „Alexa“](09-troubleshooting.md#other-echo-devices-answer-alexa-too) |
 
 ---
 [← 5 · Sprachassistent: Claude oder ChatGPT](05-voice-assistant.md) · [Übersicht](../../README.de.md) · [7 · Die Uhr →](07-clock.md)

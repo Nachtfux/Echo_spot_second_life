@@ -51,15 +51,19 @@ cable and a Mac or Linux computer.
 
 - **Wake word, then hands-free voice mode.** Say "Hey Claude". The Spot wakes up, opens the Claude app and taps
   its voice-mode button for you. Then you just talk. ChatGPT works the same way (new, see [Status](#status-what-was-tested)).
+- **"Alexa" for commands, the middle button for Claude.** Optional: `./install.sh button` turns the middle button
+  on top into a talk button (a short press starts or ends a conversation, holding it turns the screen off). The
+  pre-trained word "Alexa" then only runs voice commands, so a false wake never makes Claude start talking unasked.
+  "Hey Jarvis" is there for homes with other Echo devices. See [chapter 5](docs/en/05-voice-assistant.md#alexa-for-commands-claude-via-the-button).
 - **Talk over the assistant.** The Spot's audio driver can cancel the echo; LineageOS just ships it switched off.
   The installer switches it on, and then you can interrupt the assistant at any time, as on a phone. Without it,
   Spot Voice mutes the assistant's microphone while it speaks, and "Hey Claude" interrupts it.
 - **A new chat every time, and easy to end.** Every session starts in a new chat. When nobody talks to the
   assistant for 10 seconds, it is parked (low tone); "Hey Claude" continues. Say "Danke Claude" or "Stopp Claude",
   wait a minute while parked, or press the middle button on top. The Spot goes back to the clock and listens again.
-- **Offline voice commands in German or English.** Say the wake word, then a short command: "set a timer for
-  5 minutes", "wake me up at half past six", "play radio SWR3", "play Miles Davis on Spotify", "louder", "next".
-  The speech is recognised on the Spot itself (Vosk); only the radio search and Spotify use the internet.
+- **Offline voice commands in German or English.** Say "Alexa" (or the wake word), then a short command: "set a
+  timer for 5 minutes", "wake me up at half past six", "play radio SWR3", "play Miles Davis on Spotify", "louder",
+  "next". The speech is recognised on the Spot itself (Vosk); only the radio search and Spotify use the internet.
 - **A clock made for the round screen.** Weather and rain chance (Open-Meteo, no account needed), sunrise and
   sunset, date and moon phase, now playing with cover art, timer and alarm rings. A dim night face and the screen
   brightness follow the room light (light sensor). The clock is the home screen and the screensaver.
@@ -99,11 +103,14 @@ cd Echo_spot_second_life
 
 On the first run the installer asks three questions: the language (`de` or `en`), the assistant (`claude` or
 `chatgpt`) and a place for the weather. Type a town name such as `Berlin` (names only, no postal codes;
-`<town>, <region>` narrows it down), or press Enter for no weather. Then it runs nine phases in order. Before
+`<town>, <region>` narrows it down), or press Enter for no weather. Then it runs ten phases in order. Before
 each one it asks `Run phase "unlock" now? [Y/n/skip]`: Enter runs the phase, `n` stops here so you can continue later,
 `skip` skips it. You can stop with Ctrl+C at any time, except during the unlock. When you run `./install.sh` again, it
 skips finished phases and continues. Three phases need your hands: **unlock** (download a file, press buttons),
-**setup** (taps on the Spot) and **apps** (install and log in).
+**setup** (taps on the Spot) and **apps** (install and log in). The **voice** phase asks which word the Spot listens
+for (`--wake alexa`, `hey_jarvis`, `assistant` or `off`). The **button** phase is optional: it makes the middle button
+the talk button and restarts the Spot, so it asks first (default No). If you say No, it is not marked done, and the
+next `./install.sh` offers it again.
 
 > [!TIP]
 > Want to see everything first? `./install.sh --dry-run --yes` prints every command instead of running it.
@@ -124,6 +131,8 @@ Useful commands later on:
 | `./install.sh apps voice --assistant chatgpt` | Switches the wake word to ChatGPT (`claude` switches back) |
 | `./install.sh clock --place "Hamburg"` | Changes the weather place |
 | `./install.sh voice --sensitivity low` | Fewer false wakes (`high` = hears you better) |
+| `./install.sh button` | Makes the middle button the talk button (restarts the Spot; `button-off` undoes it) |
+| `./install.sh voice --wake alexa` | "Alexa" for voice commands, Claude via the middle button (`hey_jarvis`, `assistant`, `off`) |
 
 ## The guide
 
@@ -150,6 +159,7 @@ Useful commands later on:
 | ChatGPT voice mode | **New, tested less than Claude.** The ChatGPT app installs and runs on the Spot. The labels of its voice-mode buttons are still being calibrated; parking and interrupting in half duplex depend on its mic-button labels. Trained "Hey ChatGPT" and "Danke ChatGPT" models ship in `models/`. |
 | Voice commands | German commands tested on the Spot (timer, alarm, radio). The English commands are unit-tested and have been used less on a real Spot. |
 | Wake word "Hey Claude" | At the default sensitivity it recognised 55 % of 400 synthetic test clips and woke up falsely 0.28 times per hour on 10.7 hours of real-world audio. Real rooms are harder than the test clips. Details and tuning: [chapter 5](docs/en/05-voice-assistant.md). |
+| "Alexa" for commands, middle button for Claude | **New, still being tested on a real Spot**, in particular how well "Alexa" hears you there. On openWakeWord's validation audio "Alexa" fired falsely 0.56 times per hour at the default rule (0.5 / 3 frames); that set was probably used to tune the model, so real rooms can be worse. Details: [chapter 5](docs/en/05-voice-assistant.md#false-alarms). |
 | Computers | macOS tested. Linux should work but is untested. Windows is not supported by `install.sh` (amonet itself ships Windows scripts for the unlock). |
 
 ## Limitations
@@ -161,10 +171,14 @@ Useful commands later on:
 - **Voice mode answers anyone in the room**, just like on a phone. Spot Voice parks the conversation when nobody
   talks to the assistant for 10 seconds.
 - **The wake word is not perfect.** It sometimes misses you, and a TV or radio can wake it up by mistake.
-  You can tune it or [train it on your own voice](docs/en/08-wakeword-training.md).
+  You can tune it or [train it on your own voice](docs/en/08-wakeword-training.md), or leave the assistant to the
+  middle button and let "Alexa" run only the voice commands.
+- **The middle button needs the `button` phase.** It needs "Rooted debugging", adds a key layout file and restarts
+  the Spot. Until then, and after a factory reset, the middle button is the power button.
 - **Voice commands use small offline models** for German or English. They know a fixed set of commands.
 - **No Google services.** Apps come from Google Play through Aurora Store. "Sign in with Google" does not work.
-- **adb over Wi-Fi switches off when the Spot restarts.** The installer notices and asks for the cable once.
+- **adb over Wi-Fi switches off when the Spot restarts**, also after `./install.sh button`. The installer notices
+  and asks for the cable once, or you switch "ADB over network" on again in the developer options.
 
 More: [9 · Troubleshooting and FAQ](docs/en/09-troubleshooting.md).
 

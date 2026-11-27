@@ -140,6 +140,57 @@ object Prefs {
     const val WAKE_INTERRUPT = "interrupt"
     const val WAKE_END = "end"
 
+    // Wake modes: what listens outside conversations (pref "wake_mode", see [wakeMode]).
+    /** Pre-trained "Alexa" (alexa_v0.1.onnx): offline voice commands only, never the assistant. */
+    const val WAKE_ALEXA = "alexa"
+    /** Pre-trained "Hey Jarvis" (hey_jarvis_v0.1.onnx): like [WAKE_ALEXA], for homes with other Echo devices. */
+    const val WAKE_JARVIS = "hey_jarvis"
+    /** The assistant's own wake word ("Hey Claude"): voice commands and the assistant (old behaviour). */
+    const val WAKE_ASSISTANT = "assistant"
+    /** No wake word: the mic stays closed until the middle button or TRIGGER_NOW. */
+    const val WAKE_OFF = "off"
+    val WAKE_MODES = listOf(WAKE_ALEXA, WAKE_JARVIS, WAKE_ASSISTANT, WAKE_OFF)
+
+    /**
+     * Wake mode outside conversations, one of [WAKE_MODES]. With "alexa" / "hey_jarvis" / "off" the
+     * assistant starts and ends only via the middle button ([CenterButton]); during a conversation
+     * every mode behaves the same (stop word, "Hey Claude" to continue / interrupt).
+     * Default "assistant": without the installer's key layout there is no middle button, so the
+     * wake word must still reach the assistant. Unknown values (and the old "wake_word" boolean)
+     * are ignored.
+     */
+    fun wakeMode(ctx: Context): String =
+        sp(ctx).getString("wake_mode", null)?.takeIf { it in WAKE_MODES } ?: WAKE_ASSISTANT
+
+    fun setWakeMode(ctx: Context, mode: String) {
+        require(mode in WAKE_MODES) { "unknown wake mode '$mode'" }
+        sp(ctx).edit().putString("wake_mode", mode).apply()
+    }
+
+    /** True for the modes whose word only starts voice commands ("alexa", "hey_jarvis"). */
+    fun isCommandWord(mode: String?): Boolean = mode == WAKE_ALEXA || mode == WAKE_JARVIS
+
+    /** Model of a command-word mode (e.g. alexa_v0.1.onnx, attached as an extra model), else null. */
+    fun commandWordModel(mode: String?): String? = if (isCommandWord(mode)) "${mode}_v0.1.onnx" else null
+
+    /**
+     * Threshold / consecutive frames of the command word; [threshold] and [triggerFrames] stay the
+     * assistant wake word's (also used during conversations). Measured on 10.7 h of real-world
+     * audio, 0.5/3 frames: Alexa 0.56, Hey Jarvis 0.19 false alarms per hour.
+     */
+    fun commandWordThreshold(ctx: Context): Float =
+        sp(ctx).getFloat("command_word_threshold", 0.5f).coerceIn(0.05f, 0.99f)
+
+    fun setCommandWordThreshold(ctx: Context, value: Float) {
+        sp(ctx).edit().putFloat("command_word_threshold", value.coerceIn(0.05f, 0.99f)).apply()
+    }
+
+    fun commandWordFrames(ctx: Context): Int = sp(ctx).getInt("command_word_frames", 3).coerceIn(1, 10)
+
+    fun setCommandWordFrames(ctx: Context, value: Int) {
+        sp(ctx).edit().putInt("command_word_frames", value.coerceIn(1, 10)).apply()
+    }
+
     /** Skip the neural networks while the room is quiet (see SilenceGate). */
     fun silenceGate(ctx: Context): Boolean = sp(ctx).getBoolean("silence_gate", true)
 

@@ -2,13 +2,15 @@
 <!--
   VoiceModeA11yService: taps the voice-mode button in the Claude app after a
   wake-word launch and notices when Claude leaves the foreground.
+  Key events: only the middle button (F12 via the installer's key layout, see CenterButton).
   packageNames is intentionally NOT set: we need events from other packages
   (launcher etc.) to detect that the Claude app has been left.
 -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeNotificationStateChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
-    android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows"
+    android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows|flagRequestFilterKeyEvents"
+    android:canRequestFilterKeyEvents="true"
     android:canRetrieveWindowContent="true"
     android:canPerformGestures="true"
     android:notificationTimeout="100"

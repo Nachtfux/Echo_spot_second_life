@@ -34,12 +34,14 @@ FORCE=0            # 1 = re-run phases already done / re-push data
 FROM_SOURCE=0      # 1 = build the APKs instead of downloading the release
 UI_LANG=en         # de|en
 DEVICE_FROM_CLI=0  # 1 = --device given on this run (then USB phases honour it too)
+WAKE_FROM_CLI=0    # 1 = --wake given on this run (then the button phase does not ask again)
 CURRENT_PHASE=""
 ADB_TARGET=""      # serial or ip:port passed to adb -s (empty = the only USB device)
+PHASE_SKIPPED=10   # a phase returns this when you declined its main step: skipped, not marked done
 
 # Persistent settings (.state/config.env). Prefixed with CFG_ so that LANG/TZ never clobber
 # the environment variables of the same name.
-CFG_KEYS="ASSISTANT LANG PLACE LAT LON DEVICE SPOTIFY TZ SENSITIVITY"
+CFG_KEYS="ASSISTANT LANG PLACE LAT LON DEVICE SPOTIFY TZ SENSITIVITY WAKE"
 CFG_ASSISTANT=""   # claude|chatgpt
 CFG_LANG=""        # de|en
 CFG_PLACE=""       # weather place as resolved by Open-Meteo, "-" = no weather
@@ -49,6 +51,7 @@ CFG_DEVICE=""      # serial or ip:5555 (set by the setup phase)
 CFG_SPOTIFY=""     # 1|0
 CFG_TZ=""          # e.g. Europe/Berlin
 CFG_SENSITIVITY="" # high|normal|low (wake word), empty = normal
+CFG_WAKE=""        # alexa|hey_jarvis|assistant|off (Spot Voice wake mode), empty = asked
 
 STATE_DIR="${ESL_STATE_DIR:-$ESL_ROOT/.state}"
 CONFIG_FILE="$STATE_DIR/config.env"
@@ -422,12 +425,18 @@ adb_state() {
   printf '%s' "${s:-none}"
 }
 
-# wait_adb_state <device|recovery> <timeout secs>: polls; Enter re-checks at once.
+# wait_adb_state <device|recovery> <timeout secs> [ip:port]: polls; Enter re-checks at once.
+# With ip:port it also retries `adb connect` each round ("ADB over network" switched on again on
+# the Spot); when that answers, ADB_TARGET becomes ip:port.
 wait_adb_state() {
-  local want="$1" limit="$2" start st last=0 told_unauth=0 told_multi=0
+  local want="$1" limit="$2" net="${3:-}" start st last=0 told_unauth=0 told_multi=0
   if is_dry; then trace adb ${ADB_TARGET:+-s "$ADB_TARGET"} wait-for-"$want"; return 0; fi
   start=$SECONDS
   while :; do
+    if [ -n "$net" ]; then
+      run_with_timeout 5 adb connect "$net" >/dev/null 2>&1
+      if [ "$(ADB_TARGET="$net" adb_state)" = "$want" ]; then ADB_TARGET="$net"; return 0; fi
+    fi
     st="$(adb_state)"
     [ "$st" = "$want" ] && return 0
     case "$st" in
@@ -489,8 +498,12 @@ use_usb() {
   if is_network_target "$ADB_TARGET" && [ "$DEVICE_FROM_CLI" = 0 ]; then ADB_TARGET=""; fi
 }
 
-# ensure_device: the Spot booted into Android and reachable (Wi-Fi address from setup, else USB).
+# ensure_device [no-wifi-prompt]: the Spot booted into Android and reachable (Wi-Fi address from
+# setup, else USB). After falling back to USB it offers to switch adb over Wi-Fi on again, unless
+# "no-wifi-prompt" is given (reboot_and_wait: Wi-Fi is not up yet that early in the boot).
 ensure_device() {
+  local net wifi_prompt=1
+  if [ "${1:-}" = no-wifi-prompt ]; then wifi_prompt=0; fi
   ADB_TARGET="$CFG_DEVICE"
   if is_dry; then
     if is_network_target "$ADB_TARGET"; then trace adb connect "$ADB_TARGET"; fi
@@ -498,6 +511,7 @@ ensure_device() {
   fi
   need_adb || return 1
   if is_network_target "$ADB_TARGET"; then
+    net="$ADB_TARGET"
     [ "$(adb_state)" = device ] && return 0
     info "$(L "Connecting to the Spot over Wi-Fi ($ADB_TARGET) ..." "Verbinde mit dem Spot über WLAN ($ADB_TARGET) ...")"
     run_with_timeout 15 adb connect "$ADB_TARGET" >/dev/null 2>&1
@@ -509,18 +523,29 @@ ensure_device() {
     howto "$(L "Connect the micro-USB cable (hidden port on the back) to this computer." \
                "Das Micro-USB-Kabel (versteckter Anschluss hinten) mit diesem Computer verbinden.")" \
           "$(L "Wait until the Spot shows its clock or home screen." "Warten, bis der Spot Uhr oder Startbildschirm zeigt.")"
+    hint "$(L "(Or on the Spot: Settings > System > Advanced > Developer options > switch on \"ADB over network\" - the installer keeps trying $net.)" \
+              "(Oder auf dem Spot: Einstellungen > System > Erweitert > Entwickleroptionen > \"ADB über Netzwerk\" einschalten - das Skript probiert $net weiter.)")"
+    # A dropped Wi-Fi connection can stay listed as "offline"; next to the cable adb would then
+    # see two devices.
+    run_with_timeout 10 adb disconnect "$net" >/dev/null 2>&1
     ADB_TARGET=""
-    wait_adb_state device 600 || { err "$(L "No Spot found on USB either." "Auch per USB kein Spot gefunden.")"; return 1; }
-    if ask_yes_no "$(L "Switch adb over Wi-Fi on again (cable can be removed afterwards)?" \
-                       "adb über WLAN wieder einschalten (danach kann das Kabel ab)?")" Y; then
-      enable_wifi_adb || true
-    fi
+    wait_adb_state device 600 "$net" || { err "$(L "No Spot found on USB either." "Auch per USB kein Spot gefunden.")"; return 1; }
+    if [ "$ADB_TARGET" = "$net" ]; then ok "$(L "Connected" "Verbunden"): $net"; return 0; fi
+    if [ "$wifi_prompt" = 1 ]; then _ask_wifi_again; fi
     return 0
   fi
   [ "$(adb_state)" = device ] && return 0
   info "$(L "Waiting for the Spot (Android running, USB debugging on, cable connected) ..." \
             "Warte auf den Spot (Android läuft, USB-Debugging an, Kabel verbunden) ...")"
   wait_adb_state device 600 || { err "$(L "No Spot found." "Kein Spot gefunden.")"; return 1; }
+}
+
+# _ask_wifi_again: on USB although a Wi-Fi address is set: offer to switch adb over Wi-Fi on again.
+_ask_wifi_again() {
+  if ask_yes_no "$(L "Switch adb over Wi-Fi on again (cable can be removed afterwards)?" \
+                     "adb über WLAN wieder einschalten (danach kann das Kabel ab)?")" Y; then
+    enable_wifi_adb || true
+  fi
 }
 
 # ensure_root: adbd as root (needs "Rooted debugging" in Developer options).
@@ -568,6 +593,49 @@ enable_wifi_adb() {
           "adb über WLAN: $ADB_TARGET (gespeichert). Das USB-Kabel kann jetzt ab - das Netzteil bleibt dran.")"
   hint "$(L "After a reboot of the Spot this is off again; plug in the cable and run any ./install.sh command." \
             "Nach einem Neustart des Spot ist das wieder aus; Kabel anstecken und einen beliebigen ./install.sh-Befehl starten.")"
+}
+
+# reboot_and_wait: reboot the Spot and wait until Android has booted again (sys.boot_completed=1).
+# adb over Wi-Fi is off after the reboot: ensure_device then waits for the USB cable (or for
+# "ADB over network" switched on again). adbd answers on USB long before Wi-Fi is up, so the
+# question to switch adb over Wi-Fi on again comes only once Android has finished booting.
+# adb root does not survive the reboot: callers that need it run ensure_root again.
+reboot_and_wait() {
+  local start last=0
+  info "$(L "Rebooting the Spot ..." "Starte den Spot neu ...")"
+  quiet adbx reboot || true
+  if is_dry; then
+    ensure_device no-wifi-prompt
+    trace adb ${ADB_TARGET:+-s "$ADB_TARGET"} shell getprop sys.boot_completed
+    return 0
+  fi
+  # First wait until the old connection is gone, so the checks below do not reach the Spot while
+  # it shuts down.
+  start=$SECONDS
+  while [ "$(adb_state)" = device ] && [ $((SECONDS - start)) -lt 60 ]; do sleep 2; done
+  ensure_device no-wifi-prompt || return 1
+  start=$SECONDS
+  while [ "$(adb_shq "" getprop sys.boot_completed)" != 1 ]; do
+    if [ $((SECONDS - start)) -ge 300 ]; then
+      err "$(L "The Spot did not finish booting within 5 minutes." "Der Spot ist nicht innerhalb von 5 Minuten fertig hochgefahren.")"
+      return 1
+    fi
+    if [ $((SECONDS - last)) -ge 30 ]; then
+      info "$(L "Waiting for Android to finish booting - $((SECONDS - start)) s" "Warte, bis Android fertig hochgefahren ist - $((SECONDS - start)) s")"
+      last=$SECONDS
+    fi
+    sleep 3
+  done
+  ok "$(L "The Spot is back" "Der Spot ist wieder da")"
+  # Back on USB although setup chose Wi-Fi: give Wi-Fi up to 30 s to get its address, then ask once.
+  if is_network_target "$CFG_DEVICE" && ! is_network_target "$ADB_TARGET"; then
+    start=$SECONDS
+    while [ $((SECONDS - start)) -lt 30 ]; do
+      case "$(adb_shq "" ip -f inet addr show wlan0)" in *"inet "*) break ;; esac
+      sleep 2
+    done
+    _ask_wifi_again
+  fi
 }
 
 # pkg_installed <pkg> [dry-run answer: 1 = not installed (default), 0 = installed]
@@ -805,6 +873,36 @@ assistant_stop_threshold() { printf '0.5'; }
 sensitivity_frames() {
   case "${1:-normal}" in high) printf '3' ;; low) printf '5' ;; *) printf '4' ;; esac
 }
+# Command words (wake modes alexa/hey_jarvis: pre-trained openWakeWord models that only start the
+# offline voice commands, never the assistant), sent as cmd_wake/cmd_frames. False wakes/h on the
+# 10.7 h openWakeWord validation features (likely used to tune "Alexa", real rooms can be worse):
+#   sensitivity  threshold/frames  Alexa  Hey Jarvis
+#   high             0.5/2          1.31     0.19
+#   normal           0.5/3          0.56     0.19
+#   low              0.5/4          0.09     0.00
+command_word_threshold() { printf '0.5'; }
+command_word_frames() {
+  case "${1:-normal}" in high) printf '2' ;; low) printf '4' ;; *) printf '3' ;; esac
+}
+
+# Wake modes of Spot Voice (pref "wake_mode"): what listens while no conversation runs.
+#   alexa, hey_jarvis  that word + a voice command; the assistant only via the middle button
+#   assistant          "Hey Claude" / "Hey ChatGPT" opens the assistant (or runs a voice command)
+#   off                no wake word, the microphone stays closed; the assistant via the middle button
+WAKE_MODES="alexa hey_jarvis assistant off"
+is_wake_mode() { case " $WAKE_MODES " in *" $1 "*) return 0 ;; esac; return 1; }
+# wake_mode_label <mode> <assistant> -> e.g. "Alexa → commands · Claude: middle button"
+wake_mode_label() {
+  local name
+  name="$(assistant_label "$2")"
+  case "$1" in
+    alexa)      L "Alexa → commands · $name: middle button" "Alexa → Sprachbefehle · $name: mittlere Taste" ;;
+    hey_jarvis) L "Hey Jarvis → commands · $name: middle button" "Hey Jarvis → Sprachbefehle · $name: mittlere Taste" ;;
+    assistant)  L "Hey $name → $name + commands" "Hey $name → $name + Sprachbefehle" ;;
+    off)        L "off · $name: middle button" "aus · $name: mittlere Taste" ;;
+    *)          printf '%s' "-" ;;
+  esac
+}
 
 # ------------------------------------------------------------------ state ----
 cfg_get() { local n="CFG_$1"; printf '%s' "${!n:-}"; }
@@ -862,4 +960,10 @@ mark_done() {
   if is_dry; then printf '%s\n' "${C_DIM}+ (mark phase \"$1\" done in $(rel "$STATE_DIR")/done/)${C_RST}" >&2; return 0; fi
   mkdir -p "$STATE_DIR/done"
   date '+%Y-%m-%d %H:%M' > "$STATE_DIR/done/$1"
+}
+
+unmark_done() {
+  RUN_DONE="${RUN_DONE// $1 / }"
+  if is_dry; then printf '%s\n' "${C_DIM}+ (mark phase \"$1\" not done in $(rel "$STATE_DIR")/done/)${C_RST}" >&2; return 0; fi
+  rm -f "$STATE_DIR/done/$1"
 }

@@ -1,5 +1,6 @@
 package ai.pocket.heyclaude.launch
 
+import ai.pocket.heyclaude.CenterButton
 import ai.pocket.heyclaude.Constants
 import ai.pocket.heyclaude.Prefs
 import android.accessibilityservice.AccessibilityService
@@ -14,6 +15,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.inputmethod.InputMethodManager
@@ -186,6 +188,10 @@ class VoiceModeA11yService : AccessibilityService() {
     // ------------------------------------------------------------------
     // Lifecycle
     // ------------------------------------------------------------------
+
+    /** Only the middle button is consumed (see [CenterButton]); every other key passes. */
+    override fun onKeyEvent(event: KeyEvent): Boolean =
+        CenterButton.onKey(this, event) || super.onKeyEvent(event)
 
     override fun onServiceConnected() {
         super.onServiceConnected()

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # voice.sh - phase "voice": installs Spot Voice (ai.pocket.heyclaude), pushes the wake/stop
 # models and the Vosk speech model, grants permissions, (after asking) enables the
-# accessibility service and selects assistant, language and thresholds by broadcast.
+# accessibility service and selects assistant, language, wake mode and thresholds by broadcast.
+# Also phase "button" (middle button as talk button, key layout + reboot) and ./install.sh button-off.
 # Sourced by install.sh; running it directly runs "./install.sh voice".
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then exec bash "$(dirname "$0")/../install.sh" voice "$@"; fi
 # shellcheck source-path=SCRIPTDIR source=lib.sh
@@ -207,14 +208,19 @@ phase_voice() {
   _voice_vosk "$lang" || return 1
   _voice_a11y
 
+  choose_wake_mode
+
   step "$(L "Select assistant, language and thresholds" "Assistent, Sprache und Schwellen einstellen")"
   adb_sh am broadcast -a ai.pocket.heyclaude.SET_ASSISTANT -p "$VOICE_PKG" --es assistant "$a" >/dev/null
   adb_sh am broadcast -a ai.pocket.heyclaude.SET_LANG -p "$VOICE_PKG" --es lang "$lang" >/dev/null
   adb_sh am broadcast -a ai.pocket.heyclaude.SET_THRESHOLD -p "$VOICE_PKG" \
     --ef wake "$(assistant_wake_threshold "$a")" --ef stop "$(assistant_stop_threshold "$a")" \
     --ei frames "$(sensitivity_frames "$CFG_SENSITIVITY")" \
-    --ez duplex "$(if [ "${VOICE_AEC:-0}" = 1 ]; then printf true; else printf false; fi)" >/dev/null
+    --ez duplex "$(if [ "${VOICE_AEC:-0}" = 1 ]; then printf true; else printf false; fi)" \
+    --es wake_mode "${CFG_WAKE:-assistant}" --ef cmd_wake "$(command_word_threshold)" \
+    --ei cmd_frames "$(command_word_frames "$CFG_SENSITIVITY")" >/dev/null
   ok "$(L "assistant" "Assistent")=$a, $(L "language" "Sprache")=$lang, wake=$(assistant_wake_threshold "$a")/$(sensitivity_frames "$CFG_SENSITIVITY") $(L "frames" "Fenster") (${CFG_SENSITIVITY:-normal}), stop=$(assistant_stop_threshold "$a")"
+  _voice_wake_ok
   if [ "${VOICE_AEC:-0}" = 1 ]; then
     ok "$(L "full duplex: you can talk over the assistant" "Vollduplex: du kannst dem Assistenten ins Wort fallen")"
   else
@@ -222,4 +228,276 @@ phase_voice() {
   fi
   adb_sh am start-foreground-service -n "$VOICE_SERVICE" >/dev/null
   ok "$(L "Spot Voice is listening." "Spot Voice hört zu.")"
+}
+
+# ------------------------------------------------------------ wake mode ----
+# _voice_wake_ok: one line with the wake mode and its thresholds.
+_voice_wake_ok() {
+  local w="${CFG_WAKE:-assistant}" thr
+  thr=" ($(L "threshold/frames" "Schwelle/Fenster") $(assistant_wake_threshold "${CFG_ASSISTANT:-claude}")/$(sensitivity_frames "$CFG_SENSITIVITY"))"
+  case "$w" in
+    alexa|hey_jarvis) thr=" ($(L "threshold/frames" "Schwelle/Fenster") $(command_word_threshold)/$(command_word_frames "$CFG_SENSITIVITY"))" ;;
+    off) thr="" ;;
+  esac
+  ok "$(L "Wake mode" "Wake-Modus") $w: $(wake_mode_label "$w" "${CFG_ASSISTANT:-claude}")$thr"
+}
+
+# _voice_service_up <secs>: WakeWordService runs (dumpsys activity services), polled up to <secs>.
+_voice_service_up() {
+  local start=$SECONDS
+  if is_dry; then adb_sh dumpsys activity services "$VOICE_PKG" >/dev/null; return 0; fi
+  while :; do
+    case "$(adb_shq "" dumpsys activity services "$VOICE_PKG")" in *WakeWordService*) return 0 ;; esac
+    if [ $((SECONDS - start)) -ge "$1" ]; then return 1; fi
+    sleep 2
+  done
+}
+
+# _voice_wake_logged <mode> <since: device time in s, may be empty>: the service logged
+# "Thresholds: ... wakeMode=<mode>" (its answer to SET_THRESHOLD) since then; waits up to 4 s.
+_voice_wake_logged() {
+  local i out last
+  if is_dry; then adb_q "" logcat -d -s HeyClaude >/dev/null; return 0; fi
+  for i in 1 2 3 4; do
+    out="$(adb_q "" logcat -d ${2:+-T "$2.000"} -s HeyClaude)"
+    last="$(printf '%s\n' "$out" | sed -n 's/.*wakeMode=\([a-z_]*\).*/\1/p' | tail -n 1)"
+    if [ "$last" = "$1" ]; then return 0; fi
+    [ "$i" = 4 ] || sleep 1
+  done
+  return 1
+}
+
+# _voice_send_wake_mode: CFG_WAKE and the command-word thresholds to Spot Voice. Its SET_THRESHOLD
+# receiver only lives while the service runs. Starting the service from adb needs root (it is not
+# exported), and right after a boot BootReceiver may still be starting it, so this waits up to
+# 30 s for the service, then sends (up to 3 times) until its log line confirms the mode.
+# Returns 1 (after a warning) when the mode is not confirmed.
+_voice_send_wake_mode() {
+  local mode="${CFG_WAKE:-assistant}" out t0 try
+  if ! pkg_installed "$VOICE_PKG" 0; then
+    warn "$(L "Spot Voice is not installed yet - ./install.sh voice sets the wake mode." \
+              "Spot Voice ist noch nicht installiert - ./install.sh voice stellt den Wake-Modus ein.")"
+    return 0
+  fi
+  out="$(adb_shq "Starting service: Intent { cmp=$VOICE_SERVICE }" am start-foreground-service -n "$VOICE_SERVICE")"
+  if ! _voice_service_up 30; then
+    case "$out" in *Error*|*Exception*) warn "$out" ;; esac
+    warn "$(L "The Spot Voice service is not running, so the wake mode \"$mode\" was not sent. Open Spot Voice on the Spot, tap \"Start listening\", then run ./install.sh voice." \
+              "Der Spot-Voice-Dienst läuft nicht, deshalb wurde der Wake-Modus \"$mode\" nicht gesendet. Spot Voice auf dem Spot öffnen, \"Zuhören starten\" tippen, dann ./install.sh voice ausführen.")"
+    return 1
+  fi
+  is_dry || sleep 2   # the service registers its receivers while it starts
+  t0="$(adb_shq "" date +%s)"
+  case "$t0" in *[!0-9]*) t0="" ;; esac
+  for try in 1 2 3; do
+    adb_sh am broadcast -a ai.pocket.heyclaude.SET_THRESHOLD -p "$VOICE_PKG" \
+      --es wake_mode "$mode" --ef cmd_wake "$(command_word_threshold)" \
+      --ei cmd_frames "$(command_word_frames "$CFG_SENSITIVITY")" >/dev/null
+    if _voice_wake_logged "$mode" "$t0"; then _voice_wake_ok; return 0; fi
+    info "$(L "No answer from Spot Voice yet (try $try/3) ..." "Noch keine Antwort von Spot Voice (Versuch $try/3) ...")"
+  done
+  warn "$(L "Spot Voice did not confirm the wake mode \"$mode\" (no \"wakeMode=$mode\" in its log). Set it in the Spot Voice app (\"Wake word\") or run ./install.sh voice; ./install.sh verify shows the current mode." \
+            "Spot Voice hat den Wake-Modus \"$mode\" nicht bestätigt (kein \"wakeMode=$mode\" im Log). In der Spot-Voice-App einstellen (\"Wake-Word\") oder ./install.sh voice ausführen; ./install.sh verify zeigt den aktuellen Modus.")"
+  return 1
+}
+
+# wake_mode_on_spot -> WAKE_ON_SPOT: Spot Voice's current wake mode, from its settings file (root,
+# or run-as on a debug build), else from its last "Thresholds: ... wakeMode=" log line. Empty = unknown.
+WAKE_ON_SPOT=""
+wake_mode_on_spot() {
+  local prefs="shared_prefs/hey_claude.xml" out
+  WAKE_ON_SPOT=""
+  out="$(adb_shq "" "cat /data/data/$VOICE_PKG/$prefs 2>/dev/null || run-as $VOICE_PKG cat $prefs 2>/dev/null")"
+  case "$out" in
+    *'name="wake_mode"'*) WAKE_ON_SPOT="$(printf '%s\n' "$out" | sed -n 's/.*<string name="wake_mode">\([a-z_]*\)<.*/\1/p' | head -n 1)" ;;
+    *'<map'*) WAKE_ON_SPOT=assistant ;;   # never set: the app's default
+  esac
+  if [ -z "$WAKE_ON_SPOT" ]; then
+    out="$(adb_q "" logcat -d -s HeyClaude)"
+    WAKE_ON_SPOT="$(printf '%s\n' "$out" | sed -n 's/.*wakeMode=\([a-z_]*\).*/\1/p' | tail -n 1)"
+  fi
+  is_wake_mode "$WAKE_ON_SPOT" || WAKE_ON_SPOT=""
+}
+
+# choose_wake_mode [button]: CFG_WAKE from --wake or the settings, else asked. Recommended is
+# "alexa" when the middle-button key layout is active ("button" = it was just accepted), else
+# "assistant": without the button, the assistant could only be started from the Spot Voice app.
+choose_wake_mode() {
+  local a="${CFG_ASSISTANT:-claude}" name def=assistant has_button=0
+  name="$(assistant_label "$a")"
+  if [ "${1:-}" = button ] || button_layout_active; then has_button=1; def=alexa; fi
+  if [ -z "$CFG_WAKE" ]; then
+    step "$(L "Wake word and middle button" "Wake-Word und mittlere Taste")"
+    msg "What should listen while no conversation is running?" "Was soll zuhören, solange kein Gespräch läuft?"
+    hint "alexa      = $(L "\"Alexa\" + a voice command (music, radio, timer, alarm, volume); $name only via the middle button" \
+                           "\"Alexa\" + Sprachbefehl (Musik, Radio, Timer, Wecker, Lautstärke); $name nur über die mittlere Taste")"
+    hint "hey_jarvis = $(L "the same with \"Hey Jarvis\" - for homes with other Echo devices that react to \"Alexa\"" \
+                           "dasselbe mit \"Hey Jarvis\" - für Wohnungen mit weiteren Echo-Geräten, die auf \"Alexa\" hören")"
+    hint "assistant  = $(L "\"Hey $name\" opens $name (or runs a voice command) - works without the middle button" \
+                           "\"Hey $name\" öffnet $name (oder führt einen Sprachbefehl aus) - geht ohne mittlere Taste")"
+    hint "off        = $(L "no wake word, the microphone stays closed; $name only via the middle button" \
+                           "kein Wake-Word, das Mikrofon bleibt zu; $name nur über die mittlere Taste")"
+    if [ "$has_button" = 0 ]; then
+      hint "$(L "The middle button is not set up as talk button (./install.sh button), so \"assistant\" is the default." \
+                "Die mittlere Taste ist noch keine Sprechtaste (./install.sh button), deshalb ist \"assistant\" der Standard.")"
+    fi
+    while :; do
+      ask_value "$(L "Wake mode (alexa/hey_jarvis/assistant/off)" "Wake-Modus (alexa/hey_jarvis/assistant/off)")" "$def"
+      if is_wake_mode "$(lower "$REPLY_VALUE")"; then CFG_WAKE="$(lower "$REPLY_VALUE")"; break; fi
+      warn "alexa / hey_jarvis / assistant / off"
+    done
+    config_save
+  fi
+  if [ "$has_button" = 0 ] && [ "$CFG_WAKE" != assistant ]; then
+    warn "$(L "Wake mode \"$CFG_WAKE\" without the middle-button key layout: $name can only be started from the Spot Voice app (./install.sh button sets up the button)." \
+              "Wake-Modus \"$CFG_WAKE\" ohne Tastenbelegung der mittleren Taste: $name lässt sich nur aus der Spot-Voice-App starten (./install.sh button richtet die Taste ein).")"
+  fi
+}
+
+# ------------------------------------------------------------- button ----
+# Middle button as talk button: a key layout for the top buttons (input device "mtk-kpd") maps
+# the middle button (kernel: KEY_POWER) to F12, which Spot Voice handles
+# (apps/voice/.../CenterButton.kt). /data/system/devices/keylayout/ is Android's user folder for
+# key layouts: no system partition change, read when the input device opens, i.e. at boot.
+KEYLAYOUT_SRC="$ESL_ROOT/scripts/files/mtk-kpd.kl"
+KEYLAYOUT_DIR="/data/system/devices/keylayout"
+KEYLAYOUT_FILE="$KEYLAYOUT_DIR/mtk-kpd.kl"
+KEYLAYOUT_TMP="/data/local/tmp/mtk-kpd.kl"
+
+# button_layout_active [dry-run answer: 1 = no (default), 0 = yes]: the input system uses our key
+# layout for mtk-kpd (dumpsys input, no root needed).
+button_layout_active() {
+  if is_dry; then adb_sh dumpsys input >/dev/null; return "${1:-1}"; fi
+  case "$(adb_shq "" dumpsys input)" in *"KeyLayoutFile: $KEYLAYOUT_FILE"*) return 0 ;; esac
+  return 1
+}
+
+# _button_wifi_warning: adb over Wi-Fi is off after the reboot.
+_button_wifi_warning() {
+  is_network_target "$ADB_TARGET" || return 0
+  warn "$(L "adb over Wi-Fi switches off with the reboot. When the Spot is back, connect the USB cable, or switch on \"ADB over network\" again (Settings > System > Advanced > Developer options). The installer waits." \
+            "adb über WLAN schaltet sich mit dem Neustart ab. Wenn der Spot wieder da ist, das USB-Kabel anstecken oder \"ADB über Netzwerk\" wieder einschalten (Einstellungen > System > Erweitert > Entwickleroptionen). Das Skript wartet.")"
+}
+
+# _button_restore_wake <CFG_WAKE before choose_wake_mode>: the button phase failed. The mode
+# chosen for the button was not sent to Spot Voice yet; drop it again, so that a later
+# ./install.sh voice does not switch to a mode that needs the (missing) button.
+_button_restore_wake() {
+  [ "$CFG_WAKE" = "$1" ] && return 0
+  CFG_WAKE="$1"
+  config_save
+}
+
+phase_button() {
+  local a="${CFG_ASSISTANT:-claude}" name prev active=0
+  name="$(assistant_label "$a")"
+  ensure_device || return 1
+  if button_layout_active; then active=1; fi
+  if [ "$FORCE" = 0 ] && [ "$active" = 1 ]; then
+    ok "$(L "The middle button is already the talk button ($KEYLAYOUT_FILE)." "Die mittlere Taste ist schon die Sprechtaste ($KEYLAYOUT_FILE).")"
+    choose_wake_mode
+    _voice_send_wake_mode || true
+    return 0
+  fi
+  msg "The middle button on top (the microphone button under Fire OS) can become the talk button: a short press starts $name, another press ends the conversation, holding it for 1 s turns the screen off." \
+      "Die mittlere Taste oben (unter Fire OS die Mikrofon-Taste) kann zur Sprechtaste werden: kurz drücken startet $name, nochmal drücken beendet das Gespräch, 1 s halten schaltet das Display aus."
+  hint "$(L "Then the wake word can stay for voice commands only (\"Alexa\"), so $name never starts talking unasked." \
+            "Das Wake-Word kann dann nur für Sprachbefehle bleiben (\"Alexa\"), und $name fängt nie ungefragt an zu reden.")"
+  hint "$(L "This copies a key layout file to $KEYLAYOUT_FILE (no system partition change) and reboots the Spot once. Undo: ./install.sh button-off" \
+            "Dafür wird eine Tastenbelegung nach $KEYLAYOUT_FILE kopiert (keine Änderung der Systempartition) und der Spot einmal neu gestartet. Rückgängig: ./install.sh button-off")"
+  if ! ask_yes_no "$(L "Set up the middle button and reboot the Spot now?" "Mittlere Taste einrichten und den Spot jetzt neu starten?")" N; then
+    if [ "$active" = 1 ]; then   # only with --force: the layout from before stays
+      hint "$(L "Skipped - the key layout stays as it is ($KEYLAYOUT_FILE)." "Übersprungen - die Tastenbelegung bleibt, wie sie ist ($KEYLAYOUT_FILE).")"
+      return 0
+    fi
+    hint "$(L "Skipped - the middle button stays the power button. Later: ./install.sh button" \
+              "Übersprungen - die mittlere Taste bleibt die Ein/Aus-Taste. Später: ./install.sh button")"
+    case "$CFG_WAKE" in
+      alexa|hey_jarvis|off)
+        warn "$(L "Wake mode \"$CFG_WAKE\" needs the middle button: without it $name can only be started from the Spot Voice app. Set up the button later (./install.sh button) or switch back: ./install.sh voice --wake assistant" \
+                  "Wake-Modus \"$CFG_WAKE\" braucht die mittlere Taste: ohne sie lässt sich $name nur aus der Spot-Voice-App starten. Die Taste später einrichten (./install.sh button) oder zurückstellen: ./install.sh voice --wake assistant")" ;;
+    esac
+    return "$PHASE_SKIPPED"   # not marked done: the next ./install.sh offers the button again
+  fi
+  ensure_root || return 1
+  # With the button, "alexa" is the better choice: ask again unless --wake chose on this run.
+  prev="$CFG_WAKE"
+  if [ "$CFG_WAKE" = assistant ] && [ "$WAKE_FROM_CLI" = 0 ]; then CFG_WAKE=""; fi
+  choose_wake_mode button
+
+  # From here on every failure restores the previous wake mode (_button_restore_wake).
+  step "$(L "Key layout for the middle button" "Tastenbelegung für die mittlere Taste")"
+  if ! adbx push "$KEYLAYOUT_SRC" "$KEYLAYOUT_TMP" >/dev/null; then
+    err "adb push $(rel "$KEYLAYOUT_SRC")"
+    _button_restore_wake "$prev"
+    return 1
+  fi
+  if ! adb_sh "mkdir -p $KEYLAYOUT_DIR && cp $KEYLAYOUT_TMP $KEYLAYOUT_FILE && chown system:system /data/system/devices $KEYLAYOUT_DIR $KEYLAYOUT_FILE && chmod 755 /data/system/devices $KEYLAYOUT_DIR && chmod 644 $KEYLAYOUT_FILE && restorecon -R /data/system/devices" >/dev/null; then
+    err "$(L "Could not copy the key layout to $KEYLAYOUT_FILE." "Die Tastenbelegung ließ sich nicht nach $KEYLAYOUT_FILE kopieren.")"
+    _button_restore_wake "$prev"
+    return 1
+  fi
+  quiet adb_sh rm -f "$KEYLAYOUT_TMP" || true
+  ok "$(rel "$KEYLAYOUT_SRC") -> $KEYLAYOUT_FILE"
+  _button_wifi_warning
+  if ! reboot_and_wait; then
+    _button_restore_wake "$prev"
+    return 1
+  fi
+  # adb root does not survive the reboot; starting Spot Voice's service from adb needs it.
+  ensure_root || true
+  if ! button_layout_active 0; then
+    err "$(L "After the reboot the input system does not use $KEYLAYOUT_FILE for mtk-kpd (dumpsys input)." \
+             "Nach dem Neustart nutzt das Eingabesystem $KEYLAYOUT_FILE nicht für mtk-kpd (dumpsys input).")"
+    hint "$(L "Undo: ./install.sh button-off" "Rückgängig: ./install.sh button-off")"
+    _button_restore_wake "$prev"
+    return 1
+  fi
+  ok "$(L "Middle button key layout active" "Tastenbelegung der mittleren Taste aktiv")"
+  _voice_send_wake_mode || true
+  if ! is_dry && ! setting_has secure enabled_accessibility_services "$A11Y_COMPONENT"; then
+    warn "$(L "Spot Voice's accessibility service is off - it receives the middle button. Switch it on: ./install.sh voice" \
+              "Die Bedienungshilfe von Spot Voice ist aus - sie empfängt die mittlere Taste. Einschalten: ./install.sh voice")"
+  fi
+  howto "$(L "Press the middle button: $name opens in voice mode. Press it again to end the conversation." \
+             "Mittlere Taste drücken: $name öffnet den Sprachmodus. Nochmal drücken beendet das Gespräch.")" \
+        "$(L "Hold it for 1 s: screen off." "1 s halten: Display aus.")"
+}
+
+# button_off: ./install.sh button-off - delete the key layout and reboot; the middle button is
+# the power button again. Offers the "assistant" wake mode, else the assistant has no trigger left.
+button_off() {
+  local a="${CFG_ASSISTANT:-claude}" name mode="" active=1
+  name="$(assistant_label "$a")"
+  step "$(L "Middle button back to the power button" "Mittlere Taste wieder als Ein/Aus-Taste")"
+  ensure_device || return 1
+  ensure_root || return 1
+  button_layout_active 0 || active=0
+  # The mode can also be changed in the Spot Voice app: what the Spot has counts first.
+  wake_mode_on_spot
+  case "$WAKE_ON_SPOT" in alexa|hey_jarvis|off) mode="$WAKE_ON_SPOT" ;; esac
+  if [ -z "$mode" ]; then
+    case "$CFG_WAKE" in alexa|hey_jarvis|off) mode="$CFG_WAKE" ;; esac
+  fi
+  if [ -n "$mode" ]; then
+    warn "$(L "Wake mode \"$mode\": without the middle button $name could only be started from the Spot Voice app." \
+              "Wake-Modus \"$mode\": ohne mittlere Taste ließe sich $name nur aus der Spot-Voice-App starten.")"
+    if ask_yes_no "$(L "Switch the wake word back to \"Hey $name\" (wake mode assistant)?" \
+                       "Wake-Word wieder auf \"Hey $name\" stellen (Wake-Modus assistant)?")" Y; then
+      CFG_WAKE=assistant
+      config_save
+      # Now, before the reboot: adbd is root and the service runs (the setting survives the reboot).
+      _voice_send_wake_mode || true
+    fi
+  fi
+  adb_sh rm -f "$KEYLAYOUT_FILE" "$KEYLAYOUT_TMP" >/dev/null || { err "rm $KEYLAYOUT_FILE"; return 1; }
+  unmark_done button
+  if [ "$active" = 1 ]; then
+    _button_wifi_warning
+    reboot_and_wait || return 1
+    if button_layout_active 1; then err "$(L "The key layout is still active." "Die Tastenbelegung ist noch aktiv.")"; return 1; fi
+    ok "$(L "The middle button is the power button again." "Die mittlere Taste ist wieder die Ein/Aus-Taste.")"
+  else
+    ok "$(L "The key layout was not active - no reboot needed." "Die Tastenbelegung war nicht aktiv - kein Neustart nötig.")"
+  fi
 }

@@ -7,8 +7,8 @@ User-facing docs live in `docs/en/` and `docs/de/`; this file defines the contra
 
 Turn an **Amazon Echo Spot, 1st gen (2017/2018, codename `rook`)** into an open device:
 unlock → LineageOS 18.1 (Android 11) → a voice assistant that starts **Claude or ChatGPT
-speech-to-speech (voice mode)** by wake word, plus offline voice commands (Spotify, internet radio,
-timer, alarm) and a full-screen round clock. Everything is driven by **one script: `./install.sh`**.
+speech-to-speech (voice mode)** by wake word or by the middle button on top, plus offline voice commands (Spotify,
+internet radio, timer, alarm) and a full-screen round clock. Everything is driven by **one script: `./install.sh`**.
 
 Priorities: (1) voice control and S2S with Claude or ChatGPT, (2) reproducibility for beginners,
 (3) honesty about what was tested.
@@ -45,6 +45,7 @@ install.sh                  single entry point (bash 3.2 compatible — macOS de
 scripts/lib.sh              shared helpers (colors, prompts, adb wrappers, download+verify, state)
 scripts/<phase>.sh          one file per phase, sourced by install.sh
 scripts/build-apps.sh       builds both APKs into dist/
+scripts/files/mtk-kpd.kl    key layout for the middle button (phase button)
 scripts/reference/          tested one-off scripts kept for reference
 apps/voice/                 Android app "Spot Voice" (package ai.pocket.heyclaude, Gradle, Kotlin)
 apps/clock/                 Android app "Spot Clock" (package ai.pocket.spotclock, plain build.sh, Java 8 syntax, no lambdas)
@@ -58,16 +59,22 @@ docs/images/                screenshots (PNG) and illustrations (SVG; text-beari
 
 ```
 ./install.sh [phase ...] [options]
-phases (in order): doctor unlock backup flash setup apps voice clock verify
-extra commands:    status | open-link | train | build | help
+phases (in order): doctor unlock backup flash setup apps voice clock button verify
+extra commands:    status | button-off | open-link | train | build | help
 options: --assistant claude|chatgpt   --lang de|en   --place "<city>"   --device <serial|ip:port>
-         --spotify | --no-spotify      --from-source   --dry-run   --yes   --force
+         --spotify | --no-spotify      --sensitivity high|normal|low
+         --wake alexa|hey_jarvis|assistant|off
+         --from-source   --dry-run   --yes   --force
 ```
 
 * No phase given → run all phases in order, **skipping phases already marked done** in `.state/done/<phase>`
   (`--force` re-runs). Asks before each phase: `Run phase "flash" now? [Y/n/skip]`.
-* Config persists in `.state/config.env` (ASSISTANT, LANG, PLACE, LAT, LON, DEVICE, SPOTIFY). First run asks for
-  missing values interactively (assistant, language default from `$LANG`, weather place).
+* A phase returns 0 (marked done), `PHASE_SKIPPED` (10, `lib.sh`: the user declined its main step inside the phase;
+  not marked done, the run continues, the next run offers it again) or anything else (failed: the run stops).
+  Only `button` uses `PHASE_SKIPPED` (its reboot question answered No).
+* Config persists in `.state/config.env` (`CFG_KEYS`: ASSISTANT, LANG, PLACE, LAT, LON, DEVICE, SPOTIFY, TZ,
+  SENSITIVITY, WAKE). First run asks for missing values interactively (assistant, language default from `$LANG`,
+  weather place). `WAKE` is the wake mode (§5), set by `--wake` or asked in phase `voice` / `button`.
 * `--dry-run` prints every command (`+ adb shell …`) instead of running it, and never touches the device.
   `./install.sh --dry-run` must work **without any device and without downloads** (use placeholders).
 * UI language of the script follows `--lang` (de/en). All messages exist in both languages (small `msg()` helper).
@@ -94,9 +101,11 @@ options: --assistant claude|chatgpt   --lang de|en   --place "<city>"   --device
 | flash | download LineageOS + verify; wipe/push/verify/install/reboot (see §2). Tell the user first boot takes ~5 min. |
 | setup | guide on-device steps with clear numbered text: finish setup wizard, connect Wi-Fi, Settings → About → tap "Build number" 7× → Developer options → enable **USB debugging** and **Rooted debugging**, allow the Mac's key. Then via adb: locale (`settings put system system_locales de-DE|en-US` + `setprop persist.sys.locale`, then `setprop ctl.restart zygote` after a 6 s wait so settings flush), timezone (ask; default from host `/etc/localtime`), `wm density 120` (makes phone-sized apps usable on 480 px), `settings put system screen_off_timeout 60000`, install Aurora (verified), `adb tcpip 5555` and store `ip:5555` as DEVICE (cable can then be removed). Recommend screen lock "None". |
 | apps | install the chosen assistant app (and Spotify if wanted) through Aurora: open `market://details?id=<pkg>` with `-p com.aurora.store`, user taps Install; script polls `pm list packages`; on timeout use the split-APK fallback (§2). Then tell the user to log in (Claude: email magic link → `./install.sh open-link`; ChatGPT: email+code on the device, or `scrcpy` for a big keyboard). |
-| voice | install `spot-voice.apk`; push models to `/sdcard/Android/data/ai.pocket.heyclaude/files/` (claude → `hey_claude.onnx`+`danke_claude.onnx`; chatgpt → `hey_chatgpt.onnx`+`danke_chatgpt.onnx`); download+push Vosk model of the chosen language to `files/vosk-de/` or `files/vosk-en/` (folder contents, not the zip); `pm grant ai.pocket.heyclaude android.permission.RECORD_AUDIO`; `dumpsys deviceidle whitelist +ai.pocket.heyclaude`; accessibility service `ai.pocket.heyclaude/ai.pocket.heyclaude.launch.VoiceModeA11yService` (append to existing `enabled_accessibility_services`, set `accessibility_enabled 1`) after [y/N]; set assistant + language via broadcasts (§5); start `am start-foreground-service -n ai.pocket.heyclaude/.WakeWordService`. |
+| voice | install `spot-voice.apk`; push models to `/sdcard/Android/data/ai.pocket.heyclaude/files/` (claude → `hey_claude.onnx`+`danke_claude.onnx`; chatgpt → `hey_chatgpt.onnx`+`danke_chatgpt.onnx`); download+push Vosk model of the chosen language to `files/vosk-de/` or `files/vosk-en/` (folder contents, not the zip); `pm grant ai.pocket.heyclaude android.permission.RECORD_AUDIO`; `dumpsys deviceidle whitelist +ai.pocket.heyclaude`; accessibility service `ai.pocket.heyclaude/ai.pocket.heyclaude.launch.VoiceModeA11yService` (append to existing `enabled_accessibility_services`, set `accessibility_enabled 1`) after [y/N]; set assistant + language via broadcasts (§5); wake mode (`choose_wake_mode`: `--wake` or `WAKE`, else asked; recommended `alexa` when the key layout is active (`dumpsys input` shows `KeyLayoutFile: /data/system/devices/keylayout/mtk-kpd.kl`), else `assistant`; warns when `alexa`/`hey_jarvis`/`off` would leave the assistant without the button); `SET_THRESHOLD` with `--ef wake 0.6 --ef stop 0.5 --ei frames 3/4/5` (sensitivity high/normal/low), `--ez duplex`, `--es wake_mode`, `--ef cmd_wake 0.5 --ei cmd_frames 2/3/4`; start `am start-foreground-service -n ai.pocket.heyclaude/.WakeWordService`. |
 | clock | install `spot-clock.apk`; notification listener `cmd notification allow_listener ai.pocket.spotclock/ai.pocket.spotclock.NowPlayingService` after [y/N]; `cmd package set-home-activity ai.pocket.spotclock/.ClockActivity`; screensaver: `settings put secure screensaver_components ai.pocket.spotclock/ai.pocket.spotclock.ClockDream`, `screensaver_enabled 1`, `screensaver_activate_on_sleep 1`, `screensaver_activate_on_dock 1`; geocode PLACE via Open-Meteo and `am start -n ai.pocket.spotclock/.ClockActivity --es lat <lat> --es lon <lon> --es place "<name>"`. |
-| verify | table of checks (✓/✗ + fix hint): packages installed, a11y enabled, listener allowed, home activity, models present, Vosk present, WakeWordService running, assistant logged in (heuristic: app data size), then optional live test `am start-foreground-service -n ai.pocket.heyclaude/.WakeWordService -a ai.pocket.heyclaude.TRIGGER_NOW` and grep `adb logcat -d -s HeyClaude` for `voice-mode button tapped`. |
+| button | explain, `[y/N]` (default No, it reboots; No → `PHASE_SKIPPED`, plus a warning when `WAKE` is `alexa`/`hey_jarvis`/`off`); layout already active and no `--force` → only apply the wake mode. `ensure_root`; `choose_wake_mode button` (recommends `alexa`; a saved `assistant` is asked again unless `--wake` was given on this run); push `scripts/files/mtk-kpd.kl` to `/data/local/tmp/mtk-kpd.kl`, then as root `mkdir -p /data/system/devices/keylayout && cp … && chown system:system … && chmod 755/644 … && restorecon -R /data/system/devices`; warn that adb over Wi-Fi switches off; `reboot_and_wait` (`adbx reboot`, `ensure_device no-wifi-prompt` (USB fallback without the Wi-Fi question), wait for `sys.boot_completed`=1, then, if `DEVICE` is a network address but adb came back on USB, wait up to 30 s for a `wlan0` address and ask once to re-enable adb over Wi-Fi); `ensure_root` again (root does not survive the reboot); check `dumpsys input` for `KeyLayoutFile: /data/system/devices/keylayout/mtk-kpd.kl`; apply the wake mode (`_voice_send_wake_mode`: start the service, wait up to 30 s for it in `dumpsys activity services`, send `SET_THRESHOLD --es wake_mode --ef cmd_wake --ei cmd_frames` up to 3 times until the newest `wakeMode=` log line since the first send (`logcat -T <device time>`) shows the mode; `[ok]` only then, else an EN/DE warning). Any failure after `choose_wake_mode` restores the previous `WAKE`. |
+| button-off (command) | root; read the mode on the Spot (`wake_mode_on_spot`: `shared_prefs/hey_claude.xml` via root or `run-as`, else the last `wakeMode=` log line) and `WAKE`; if either is `alexa`/`hey_jarvis`/`off`, offer `assistant` (default Yes) and send it right away, before the reboot; `rm -f` the key layout; unmark `button`; reboot and check only if the layout was active. |
+| verify | table of checks (✓/✗ + fix hint): packages installed, a11y enabled, listener allowed, home activity, models present, Vosk present, echo cancellation (`?` when off), WakeWordService running, middle button key layout active (`?` when not, never a failure), wake mode (from `wake_mode_on_spot`; `?` when unknown, when not `assistant` without the key layout, or when it differs from `WAKE`), assistant logged in (heuristic: app data size), then optional live test `am start-foreground-service -n ai.pocket.heyclaude/.WakeWordService -a ai.pocket.heyclaude.TRIGGER_NOW` and grep `adb logcat -d -s HeyClaude` for `voice-mode button tapped`. |
 
 ## 5. Voice app (`apps/voice`) contract
 
@@ -119,17 +128,55 @@ options: --assistant claude|chatgpt   --lang de|en   --place "<city>"   --device
   Spoken stop phrases in both languages ("danke Claude", "Claude stopp", "thank you Claude", "thanks ChatGPT",
   "stop ChatGPT", "bye …").
 * Existing debug broadcasts stay: `RESUME`, `QUERY_STATE`, `MIC_MUTE`, `LEVEL_LOG`, `COMMAND --es text "…"`,
-  `SET_THRESHOLD --ef wake 0.7 --ef stop 0.5`, `DUMP_NODES`, service action `TRIGGER_NOW`.
+  `SET_THRESHOLD --ef wake 0.6 --ef stop 0.5 --ei frames 4`, `DUMP_NODES`, service action `TRIGGER_NOW`.
   `SET_THRESHOLD` also takes the session settings `--ez new_chat`, `--ez duplex`, `--es wake_in_session interrupt|end`,
-  `--ei idle_sec` (3–120, default 10), `--ei park_sec` (0–600, default 60, 0 = end instead of parking), `--ez earcons`.
+  `--ei idle_sec` (3–120, default 10), `--ei park_sec` (0–600, default 60, 0 = end instead of parking), `--ez earcons`,
+  and the wake mode: `--es wake_mode alexa|hey_jarvis|assistant|off` (any other value → log warning, ignored),
+  `--ef cmd_wake` (command-word threshold, 0.05–0.99) and `--ei cmd_frames` (1–10). Every extra is optional. It logs
+  `Thresholds: wake=… stop=… frames=… newChat=… duplex=… wakeInSession=… idle=…s park=…s earcons=… wakeMode=<mode>
+  cmdWake=<thr>/<frames>`. Only the running service receives it (`SettingsReceiver` stores only `SET_ASSISTANT` /
+  `SET_LANG`).
+* **Wake mode** (`Prefs.wakeMode`, pref `wake_mode`, String; constants `WAKE_ALEXA`, `WAKE_JARVIS`, `WAKE_ASSISTANT`,
+  `WAKE_OFF`, list `WAKE_MODES`; default and fallback for unknown values `assistant`): what listens outside a session.
+
+  | `wake_mode` | listens for | after the word |
+  |---|---|---|
+  | `alexa` | `alexa_v0.1.onnx` (extra model on the shared features) | command → run; nothing said or no Vosk model → `QUIET`; other talk → `FALSE_ALARM`. Never the assistant. |
+  | `hey_jarvis` | `hey_jarvis_v0.1.onnx` (extra model) | same as `alexa` |
+  | `assistant` | the profile's `hey_<id>.onnx` (main model) | command → run; more than 2 words without command → `FALSE_ALARM`; else `LAUNCH` |
+  | `off` | nothing, mic closed (`waitForTrigger()`) | – |
+
+  `Prefs.isCommandWord(mode)` = `alexa`/`hey_jarvis`; `Prefs.commandWordModel(mode)` = `"<mode>_v0.1.onnx"` or null.
+  Command-word values: pref `command_word_threshold` (Float, default 0.5, 0.05–0.99) and `command_word_frames`
+  (Int, default 3, 1–10). `threshold` / `trigger_frames` stay the assistant wake word's values (also used during a
+  session). The worker re-reads the mode every 25 frames (~2 s). A command-word model that cannot be attached →
+  mic closed like `off` (`<model> (missing)`), no error state. The app's "Wake word" choice writes the pref; the
+  threshold slider edits the active word's threshold.
+* **Decision after a trigger** (`WakeDecision.kt`, plain Kotlin, tested by `WakeDecisionTest.kt`):
+  `decide(mode, source: WAKE_WORD|BUTTON, cmd, hasAction)` → `RUN_COMMAND` | `FALSE_ALARM` | `QUIET` | `LAUNCH`.
+  Rules in order: `BUTTON` → `LAUNCH`; command → `RUN_COMMAND`; command-word mode: blank/null → `QUIET`, else
+  `FALSE_ALARM`; `off` → `QUIET`; `assistant`: more than `FALSE_ALARM_WORDS` (2) words → `FALSE_ALARM`, else `LAUNCH`.
+  `QUIET` = log `<word> without a command -> nothing to do`, no tone, resume music we paused. Without a Vosk model a
+  command word plays nothing at all (no earcon). `launchAssistant` clears a pending manual trigger, so a button press
+  during the command capture cannot reopen the assistant after that session.
+* **Middle button** (`CenterButton.kt`): the key layout `/data/system/devices/keylayout/mtk-kpd.kl` (installed by phase
+  `button`, content in `scripts/files/mtk-kpd.kl`: `key 114 VOLUME_DOWN`, `key 116 F12 WAKE`, `key 138 HELP`) maps the
+  middle button (kernel `KEY_POWER`) to `F12`. `VoiceModeA11yService.onKeyEvent` passes keys to `CenterButton.onKey`,
+  which consumes only `F12`: released before 1 s → state `PAUSED`: end the session (reason `button`), otherwise high
+  earcon + `WakeWordService.triggerNow` (source `BUTTON`); held ≥ 1 s → `GLOBAL_ACTION_LOCK_SCREEN`.
+* Notification / app status while listening (`wakeStatus`): "Voice commands: %1$s · %2$s: middle button" /
+  "Sprachbefehle: %1$s · %2$s: mittlere Taste", "Wake word: Hey %1$s" / "Wake-Word: Hey %1$s",
+  "Wake word off · %1$s: middle button" / "Wake-Word aus · %1$s: mittlere Taste".
 * Session behaviour (EchoGuard): every session is a new chat; hands-free until it ends. The wake word during a session
   means "listen to me" (continue a parked session, barge-in in half duplex), not "end". Nobody talks to the assistant
   for `idle_sec` (or it says it was not addressed) → parked: its mic muted, low tone; wake word or tapping its mic
   continues; `park_sec` parked → end. Never answered → end after `idle_sec`. Ends: stop-word model (always), transcript
-  stop phrases (while the assistant hears the user), power button, end button, leaving the app, 30 min cap, safety net
+  stop phrases (while the assistant hears the user), the middle button (short press after phase `button`; without it the
+  power button turns the screen off), end button, leaving the app, 30 min cap, safety net
   (no `RESUME` for 31 min → end voice mode). Tones: high = listening, low = parked, falling double = ended.
 * `STATE` broadcast to the clock additionally carries `--es assistant <display name>`.
-* Unit tests (JVM, `app/src/test`): German and English parser tables, duration/clock parsing, profile regexes
+* Unit tests (JVM, `app/src/test`): `WakeDecisionTest` (all modes × sources × command / "" / null / chatter /
+  1–2 words), German and English parser tables, duration/clock parsing, profile regexes
   (Claude labels: "Mikrofon stummschalten", "Mikrofon-Stummschaltung aufheben", "Beenden", dictation "Spracheingabe
   starten" must NOT match the voice button).
 * Versions: versionCode 10, versionName "1.0.0". Release signing from env (`ESL_KEYSTORE`, `ESL_KEYSTORE_PASS`,

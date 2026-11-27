@@ -15,7 +15,7 @@ the result.
 
 | Situation | What training gives you |
 |---|---|
-| You deleted `models/hey_chatgpt.onnx` or want to change its phrases | Without that file Spot Voice listens for its built-in fallback word **"Alexa"**. `./install.sh train chatgpt` trains "Hey ChatGPT" and "Danke ChatGPT" again from the word set in the repository. |
+| You deleted `models/hey_chatgpt.onnx` or want to change its phrases | Without that file, in the wake mode `assistant`, Spot Voice uses its built-in **"Alexa"** model as ChatGPT's wake word (log `alexa_v0.1 (fallback)`). `./install.sh train chatgpt` trains "Hey ChatGPT" and "Danke ChatGPT" again from the word set in the repository. |
 | You want another word, for example "Hey Computer" | A word set of your own, in a small text file. |
 | The Spot wakes up on something in your home (a name, a TV show) | Add that phrase as a *negative* and train again. See also [The Spot wakes up by itself](09-troubleshooting.md#the-spot-wakes-up-by-itself). |
 | The word is not recognised well the way you say it | Add spellings that sound like your pronunciation. |
@@ -267,7 +267,7 @@ rename the files when you [deploy](#deploy-the-model-to-the-spot) them.
 
 > [!NOTE]
 > The stop word model is optional. Without it, a conversation ends through a goodbye in the transcript, parking or
-> the power button. To make the wake word end it, set `--es wake_in_session end` ([chapter 5](05-voice-assistant.md#conversation-settings)).
+> the middle button (a short press after `./install.sh button`, otherwise it is the power button). To make the wake word end it, set `--es wake_in_session end` ([chapter 5](05-voice-assistant.md#conversation-settings)).
 > Spoken goodbyes such as "Danke Claude" or "Thank you Claude" are also recognised in the assistant's
 > on-screen transcript, independent of the model (see [chapter 5](05-voice-assistant.md)).
 
@@ -449,8 +449,12 @@ It does **not** copy the models into `models/` or onto the Spot. You decide that
 
 1. After `./install.sh voice`, the check table of `./install.sh verify` shows
    `✓ Wake-word models on the Spot (hey_claude.onnx, danke_claude.onnx)`.
-2. Open **Spot Voice** on the Spot. The status shows `Model: hey_claude (external)`. "external" means the
-   file you pushed is used. `alexa_v0.1 (fallback)` means no usable model was found.
+2. Open **Spot Voice** on the Spot. In the wake mode `assistant` the status shows `Model: hey_claude (external)`.
+   "external" means the file you pushed is used. `alexa_v0.1 (fallback)` means no usable model was found, and "Alexa"
+   opens the assistant. In the modes `alexa` and `hey_jarvis` the status shows the command word instead, for example
+   `alexa_v0.1 (commands)`: "Alexa" is then not a fallback but the word for the
+   [voice commands](05-voice-assistant.md#alexa-for-commands-claude-via-the-button), and your trained model is only
+   used during a conversation (continue, interrupt). Step 3 shows it in every mode.
 
    <p align="center">
      <img src="../images/shot-voice-app.png" alt="Spot Voice app on the round screen, German UI: status lines with Modell: hey_claude (external), the button Zuhören stoppen and the assistant choice Claude or ChatGPT" width="260">
@@ -464,8 +468,10 @@ It does **not** copy the models into `models/` or onto the Spot. You decide that
 
    You should see `Detector ready for claude, model=hey_claude (external)`. The stop word is loaded at the first
    conversation: `extra model: danke_claude (external) …`.
-4. Say your wake word towards the Spot. The centre of the clock pulses and, when the offline voice commands are
-   installed, you hear a short beep.
+4. In the wake mode `assistant`, say your wake word towards the Spot. The centre of the clock pulses and, when the
+   offline voice commands are installed, you hear a short beep. In the modes `alexa`, `hey_jarvis` and `off` your
+   wake word does not start a conversation: press the middle button, stay silent until the conversation is parked
+   (low tone after 10 s), then say your wake word. The conversation continues with a high beep.
 
 ## If something goes wrong
 

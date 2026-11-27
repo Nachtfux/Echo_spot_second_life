@@ -13,7 +13,9 @@ Ein paar Dinge helfen auf dem kleinen runden Display:
 - Das Display hat 480 × 480 Pixel und ist rund. Die Ecken von Menüs sind also abgeschnitten. Scroll ein wenig, wenn
   etwas verdeckt ist.
 - Die **mittlere Taste oben** arbeitet unter LineageOS als Ein/Aus-Taste: Ein kurzer Druck schaltet das Display ein
-  oder aus.
+  oder aus. Sobald die Phase `button` des Installers gelaufen ist ([Kapitel 5](05-voice-assistant.md#die-mittlere-taste)),
+  wird sie zur Sprechtaste von Spot Voice: Ein kurzer Druck startet oder beendet ein Gespräch, 1 s gedrückt halten
+  schaltet das Display aus. `./install.sh button-off` macht sie wieder zur Ein/Aus-Taste.
 - Lass USB-Kabel und Netzteil angeschlossen.
 
 > [!TIP]

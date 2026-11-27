@@ -18,7 +18,7 @@ It builds on, downloads or talks to the following projects. Thank you to everyon
 
 | Project | Used for | Licence |
 |---|---|---|
-| [openWakeWord](https://github.com/dscripka/openWakeWord) by David Scripka | wake-word pipeline; `melspectrogram.onnx`, `embedding_model.onnx` and the fallback model `alexa_v0.1.onnx` are downloaded at build time | code Apache-2.0; pre-trained models **CC BY-NC-SA 4.0** |
+| [openWakeWord](https://github.com/dscripka/openWakeWord) by David Scripka | wake-word pipeline; `melspectrogram.onnx`, `embedding_model.onnx` and the pre-trained word models `alexa_v0.1.onnx` ("Alexa": command word of the wake mode `alexa`, and the fallback wake word of the mode `assistant` when no trained model exists) and `hey_jarvis_v0.1.onnx` ("Hey Jarvis": command word of the wake mode `hey_jarvis`) are downloaded at build time | code Apache-2.0; pre-trained models **CC BY-NC-SA 4.0** |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) | running the wake-word models | MIT |
 | [Vosk Android](https://github.com/alphacep/vosk-api) + [JNA](https://github.com/java-native-access/jna) | offline recognition | Apache-2.0 / Apache-2.0 or LGPL-2.1 |
 

@@ -19,7 +19,7 @@ Es beschreibt den Code so, wie er ist; die Verträge zwischen den Teilen stehen 
 |---|---|---|
 | **Spot Voice** | `apps/voice` | Android-App (Kotlin, Gradle), Paket `ai.pocket.heyclaude`. Hört auf das Wake-Word, führt Offline-Sprachbefehle aus, öffnet den Sprachmodus von Claude oder ChatGPT und begleitet das Gespräch. |
 | **Spot Clock** | `apps/clock` | Android-App (Java 8, einfaches Build-Skript), Paket `ai.pocket.spotclock`. Startbildschirm, Bildschirmschoner, Timer und Wecker, Wetter, Musik-Anzeige. |
-| **Installer** | `install.sh`, `scripts/` | Bash. Bringt den Spot in neun Phasen von Fire OS zur fertigen Installation. |
+| **Installer** | `install.sh`, `scripts/` | Bash. Bringt den Spot in zehn Phasen von Fire OS zur fertigen Installation. |
 | **Training** | `training/` | Trainiert die Modelle für Wake-Word und Stoppwort auf einem Computer. |
 | **Modelle** | `models/` | Trainierte `hey_<assistent>.onnx` und `danke_<assistent>.onnx` (CC BY-NC-SA 4.0). |
 
@@ -37,34 +37,69 @@ Paket `ai.pocket.heyclaude`, Name im Launcher „Spot Voice“, minSdk 26, targe
 | Datei | Aufgabe |
 |---|---|
 | `WakeWordService.kt` | Vordergrunddienst mit der Zuhör-Schleife |
+| `WakeDecision.kt` | was nach einer Auslösung passiert (Befehl ausführen, Fehlalarm, nichts zu tun, Assistent öffnen); reines Kotlin ohne Android-Importe |
+| `CenterButton.kt` | die mittlere Taste als Sprechtaste: kurzer Druck startet oder beendet ein Gespräch, 1 s halten = Display aus |
 | `wake/` | Portierung von openWakeWord: `SilenceGate`, `FeatureBuffer`, `OnnxFeatureModels`, `OpenWakeWordDetector` |
 | `command/` | `VoiceCommands` (Vosk), `GermanParser` / `EnglishParser` → `Action`, `RadioBrowser`, `RadioService` |
 | `launch/` | `AssistantLauncher` (öffnet die App), `VoiceModeA11yService` (tippt Buttons an, merkt das Verlassen), `LaunchState` |
 | `EchoGuard.kt`, `MicMeter.kt` | Duplex (im Halbduplex wird der Assistent stummgeschaltet, solange er spricht), Pause, Unterbrechen und die Logik für das Gesprächsende |
 | `Earcons.kt` | die drei Töne: hoher Piepton „hört zu“, tiefer Ton „Pause“, fallender Doppelton „beendet“ (Sinustöne, keine Audiodateien) |
 | `Assistant.kt` | ein Profil pro Assistent: Paket, Beschriftungen, Namen, Modelldateien; `StopPhrases` (Abschiedsformeln, bloße Stopp-Zeilen, „nicht gemeint“) |
-| `Prefs.kt` | Einstellungen (Assistent, Befehlssprache, Schwellen, Duplex, Pause, Töne, Überschreibungen) in `shared_prefs/hey_claude.xml` |
-| `MainActivity.kt` | Statusbildschirm: Start/Stopp, Wahl von Assistent und Sprache, Schwellen-Regler, Mikrofon-Test, Start-Test |
+| `Prefs.kt` | Einstellungen (Assistent, Befehlssprache, Wake-Modus, Schwellen von Wake-Word und Befehlswort, Duplex, Pause, Töne, Überschreibungen) in `shared_prefs/hey_claude.xml` |
+| `MainActivity.kt` | Statusbildschirm: Start/Stopp, Wahl von Assistent, Wake-Word und Sprache, Schwellen-Regler, Mikrofon-Test, Start-Test |
 | `BootReceiver.kt`, `SettingsReceiver.kt` | Start nach dem Booten oder einem Update; speichern `SET_ASSISTANT` / `SET_LANG`, solange der Dienst nicht läuft |
 
 <a id="wakewordservice-the-listening-loop"></a>
 
 ### WakeWordService: die Zuhör-Schleife
 
-Ein Vordergrunddienst (Typ `microphone`) mit einem Partial Wake Lock. Sein Arbeits-Thread läuft in dieser Schleife:
+Ein Vordergrunddienst (Typ `microphone`) mit einem Partial Wake Lock. Außerhalb eines Gesprächs schaut sein Arbeits-Thread
+auf den Wake-Modus (`Prefs.wakeMode`: `alexa`, `hey_jarvis`, `assistant` oder `off`; ein unbekannter Wert zählt als
+`assistant`). Im Modus `off` läuft `waitForTrigger()`: Das Mikrofon bleibt zu
+(Log `Wake word off: mic closed, waiting for the button`), bis die mittlere Taste oder `TRIGGER_NOW` ein Gespräch startet
+oder sich der Modus ändert. In allen anderen Modi läuft `listen()`, diese Schleife:
 
 1. Mikrofon öffnen: 16 kHz, mono, 16 Bit (`VOICE_RECOGNITION`, ersatzweise `MIC`).
 2. Jeweils 1280 Samples (80 ms) lesen.
-3. Das Fenster durch das `SilenceGate` schicken, dann an den Detektor, der einen Wert zwischen 0 und 1 liefert.
+3. Das Fenster durch das `SilenceGate` schicken, dann an den Detektor, der einen Wert zwischen 0 und 1 liefert. In den
+   Befehlswort-Modi `alexa` und `hey_jarvis` verarbeitet der Detektor weiter jedes Fenster (das hält die gemeinsamen
+   Merkmale aktuell), es zählt aber der Wert des Zusatzmodells `<modus>_v0.1.onnx` (`extraScore`). Im Modus `assistant`
+   zählt der Wert des Hauptmodells, des Wake-Words des Assistenten.
 4. Nach jedem (Neu-)Start die ersten 12 Fenster (etwa 1 s) ignorieren.
-5. Bleibt der Wert lange genug über der Schwelle (siehe [Auslöseregel](#auslöseregel)), das Mikrofon offen lassen und einen
-   möglichen Sprachbefehl aufnehmen (`captureCommand`).
-6. Entscheiden: ein Befehl → ausführen; mehr als zwei Wörter ohne Befehl → Fehlalarm, ignorieren; sonst → Mikrofon
-   freigeben und den Assistenten öffnen. Der Zustand wird `PAUSED`.
+5. Bleibt der Wert lange genug über der Schwelle (siehe [Auslöseregel](#auslöseregel)),
+   `Wake word detected (word=…, score=…, threshold=…, frames=…)` ins Log schreiben, die Auslösequelle auf `WAKE_WORD`
+   setzen, das Mikrofon offen lassen und einen möglichen Sprachbefehl aufnehmen (`captureCommand`: ein kurzer Piepton,
+   dann Vosk; die Uhr pulsiert so lange). Ohne Vosk-Modell gibt es nichts aufzunehmen (`cmd` = null): Im Modus
+   `assistant` kommt der hohe Ton, bevor sich der Assistent öffnet, in den Befehlswort-Modi kommt gar kein Ton. Eine
+   Auslösung von Hand (mittlere Taste, `TRIGGER_NOW`, der Start-Test der App) setzt die Quelle auf `BUTTON` und
+   überspringt die Aufnahme des Befehls.
+6. Mit `WakeDecision.decide(mode, source, cmd, hasAction)` entscheiden (Regeln unten): den Befehl ausführen, einen
+   Fehlalarm ignorieren, nichts tun oder das Mikrofon freigeben und den Assistenten öffnen. Nur das Öffnen des
+   Assistenten setzt den Zustand auf `PAUSED` (`launchAssistant`); nach den anderen Ergebnissen geht die Schleife gleich
+   zurück zu Schritt 1. Vorher schickt sie `listening` an die Uhr, das beendet das Pulsieren der Befehlsaufnahme.
 7. Während `PAUSED` den [Stopp-Hörer](#stopp-hörer-listenforstop) auf dem eigenen Mikrofon laufen lassen (das Stoppwort
    beendet das Gespräch, das Wake-Word heißt „hör mir zu“) und EchoGuard.
 8. Auf den Broadcast `RESUME` warten (kommt, wenn das Gespräch vorbei ist), höchstens 31 min (die Obergrenze von 30 min pro
    Sitzung plus 60 s), dann zurück zu Schritt 1.
+
+Alle 25 Fenster (2 s) prüft `listen()`, ob sich der Wake-Modus geändert hat, und kehrt dann zurück, damit der Thread im neuen
+Modus neu beginnt. Lässt sich das Modell des Befehlsworts nicht anhängen, schreibt er einmal einen Fehler ins Log und
+verhält sich wie `off`: Nur die Taste startet ein Gespräch. Die App zeigt das Wort dann als `alexa_v0.1 (missing)`
+(oder `hey_jarvis_v0.1 (missing)`).
+
+`WakeDecision` (`WakeDecision.kt`, für jeden Modus und jede Quelle von `WakeDecisionTest.kt` geprüft) wendet diese Regeln der Reihe nach an:
+
+| # | Bedingung | Ergebnis |
+|---|---|---|
+| 1 | Quelle `BUTTON` | `LAUNCH`: den Assistenten öffnen |
+| 2 | der Text ist ein Befehl (`VoiceCommands.parse`) | `RUN_COMMAND` |
+| 3 | Befehlswort-Modus, nichts gesagt oder kein Vosk-Modell (`cmd` leer oder null) | `QUIET`: Log `<word> without a command -> nothing to do`, kein Ton, Musik, die für den Befehl angehalten wurde, läuft weiter |
+| 4 | Befehlswort-Modus, jeder andere Text | `FALSE_ALARM`: `ignoreFalseAlarm`, tiefer Fehlerton |
+| 5 | Modus `off` (sollte nicht vorkommen) | `QUIET` |
+| 6 | Modus `assistant`, mehr als `FALSE_ALARM_WORDS` (2) Wörter | `FALSE_ALARM` |
+| 7 | Modus `assistant`, sonst | `LAUNCH` |
+
+Ein Befehlswort öffnet den Assistenten also nie; das tut nur die Taste.
 
 Mikrofonfehler werden mit wachsender Wartezeit wiederholt, von 1 s bis 30 s. Ein Broadcast `SET_ASSISTANT` lässt den
 Thread die Modelle verwerfen und für den neuen Assistenten neu laden, auch mitten in einem Gespräch.
@@ -88,8 +123,14 @@ damit der Detektor warm ist und der Anfang des Wake-Words nicht verloren geht. N
 | 2 | `embedding_model.onnx` | die letzten 76 Mel-Zeilen → ein Embedding aus 96 Werten pro 80 ms |
 | 3 | Klassifikator (`hey_claude.onnx` …) | die letzten 16 Embeddings (16 × 96) → Wert |
 
-Der Wake-Klassifikator und der Stopp-Klassifikator **teilen sich** die Schritte 1 und 2: Während eines Gesprächs bewertet
-das Stoppmodell (`danke_<assistent>.onnx`) dieselben Embeddings, es gibt also keinen zweiten Mel- oder Embedding-Durchlauf.
+`OpenWakeWordDetector` hält den Hauptklassifikator (das Wake-Modell des Assistenten) und beliebig viele **Zusatz**-Klassifikatoren
+in einer Tabelle, deren Schlüssel der Dateiname des Modells ist. `attachExtra(context, modelFile)` lädt einen (pro Datei nur
+einmal), `extraScore(modelFile)` liefert seinen Wert (0, wenn er fehlt oder noch nicht warm ist), und `close()` schließt alle.
+Zusatzmodelle sind während eines Gesprächs das Stoppmodell `danke_<assistent>.onnx` (`listenForStop` nutzt
+`extraScore(stopModel)`) und außerhalb eines Gesprächs das Befehlswort `alexa_v0.1.onnx` oder `hey_jarvis_v0.1.onnx`. Alle
+**teilen sich** die Schritte 1 und 2 mit dem Hauptklassifikator, es gibt also keinen zweiten Mel- oder Embedding-Durchlauf.
+Ein Zusatzmodell darf nicht mehr Embeddings brauchen, als der Puffer für das Hauptmodell hält: `alexa`, `hey_jarvis`,
+`hey_claude` und `danke_claude` nehmen 16 × 96; `hey_chatgpt` nimmt 26, 16 passen also.
 Der Wert bleibt 0, bis das Fenster nur echte Embeddings enthält.
 
 Für den aktiven Assistenten wird das Modell in dieser Reihenfolge gesucht:
@@ -98,6 +139,8 @@ Für den aktiven Assistenten wird das Modell in dieser Reihenfolge gesucht:
 2. `assets/models/hey_<assistent>.onnx` in der APK,
 3. `assets/models/alexa_v0.1.onnx`, das vortrainierte „Alexa“ von openWakeWord (nur Wake-Word).
 
+Zusatzmodelle nutzen nur die Schritte 1 und 2, ohne Notlösung. Die Befehlswörter `alexa_v0.1.onnx` und
+`hey_jarvis_v0.1.onnx` stecken in der APK (der Build lädt sie nach `assets/models/`).
 Eine Datei, die da ist, sich aber nicht laden lässt, wird ins Log geschrieben und übersprungen. `apps/voice/tools/oww_reference.py`
 vergleicht die Werte der App Fenster für Fenster mit dem offiziellen openWakeWord-Paket.
 
@@ -105,16 +148,18 @@ vergleicht die Werte der App Fenster für Fenster mit dem offiziellen openWakeWo
 
 ### Auslöseregel
 
-| | Wake-Word | Wake-Word während eines Gesprächs | Stoppwort |
-|---|---|---|---|
-| Wann | beim Warten auf das Wake-Word | nur während ein Gespräch läuft | nur während ein Gespräch läuft |
-| Regel | Wert > Schwelle in **N Fenstern hintereinander** | dieselbe Regel (gleiche Schwelle, gleiches N) | Wert > Stoppschwelle in **2 Fenstern hintereinander** (ChatGPT: 3; `stopFrames` in `Assistant.kt`) |
-| Standard vom Installer | Schwelle 0,6, N = 3 / 4 / 5 für `--sensitivity high / normal / low` | wie das Wake-Word | Stoppschwelle 0,5 |
-| Eingebauter Standard (ohne Broadcast) | Schwelle 0,5, N = 4 | wie das Wake-Word | 0,5 |
-| Nach einer Auslösung | Mikrofon für die Sitzung freigegeben | `EchoGuard.onWakeWord()` („hör mir zu“), oder Ende mit `wake_in_session=end`; 3 s Sperre | `EchoGuard.endFromStopWord()`; 4 s Sperre für Stoppwort und Wake-Word |
+| | Wake-Word | Befehlswort (`alexa`, `hey_jarvis`) | Wake-Word während eines Gesprächs | Stoppwort |
+|---|---|---|---|---|
+| Wann | beim Warten auf das Wake-Word (Modus `assistant`) | beim Zuhören außerhalb eines Gesprächs, Modi `alexa` und `hey_jarvis` | nur während ein Gespräch läuft | nur während ein Gespräch läuft |
+| Regel | Wert > Schwelle in **N Fenstern hintereinander** | Wert des Zusatzmodells > Schwelle des Befehlsworts in **N Fenstern hintereinander** | dieselbe Regel wie das Wake-Word (gleiche Schwelle, gleiches N) | Wert > Stoppschwelle in **2 Fenstern hintereinander** (ChatGPT: 3; `stopFrames` in `Assistant.kt`) |
+| Standard vom Installer | Schwelle 0,6, N = 3 / 4 / 5 für `--sensitivity high / normal / low` | Schwelle 0,5, N = 2 / 3 / 4 für `--sensitivity high / normal / low` | wie das Wake-Word | Stoppschwelle 0,5 |
+| Eingebauter Standard (ohne Broadcast) | Schwelle 0,5, N = 4 | Schwelle 0,5, N = 3 (`command_word_threshold`, `command_word_frames`) | wie das Wake-Word | 0,5 |
+| Nach einer Auslösung | Mikrofon für die Sitzung freigegeben | `captureCommand`, dann `WakeDecision` (nie `LAUNCH`) | `EchoGuard.onWakeWord()` („hör mir zu“), oder Ende mit `wake_in_session=end`; 3 s Sperre | `EchoGuard.endFromStopWord()`; 4 s Sperre für Stoppwort und Wake-Word |
 
-Die Zahl der Fenster wirkt viel stärker als die Schwelle. Messwerte: [Kapitel 8](08-wakeword-training.md#empfindlichkeit-was-die-zahlen-auf-dem-spot-bedeuten).
-Im laufenden Betrieb ändern: `SET_THRESHOLD --ef wake 0.6 --ef stop 0.5 --ei frames 4`.
+Die Zahl der Fenster wirkt viel stärker als die Schwelle. Messwerte: [Kapitel 8](08-wakeword-training.md#empfindlichkeit-was-die-zahlen-auf-dem-spot-bedeuten),
+für „Alexa“ und „Hey Jarvis“ [Kapitel 5](05-voice-assistant.md#fehlauslösungen).
+Im laufenden Betrieb ändern: `SET_THRESHOLD --ef wake 0.6 --ef stop 0.5 --ei frames 4`, für das Befehlswort
+`SET_THRESHOLD --ef cmd_wake 0.5 --ei cmd_frames 3`.
 
 <a id="stop-listener-listenforstop"></a>
 
@@ -176,6 +221,30 @@ die App und tippt den Button an, wie ein Mensch es tun würde, mit einer Bedienu
    Mikrofon stumm ist, den Beenden-Button drücken, die sichtbaren Texte lesen.
 
 Alle Beschriftungen stammen aus dem Profil `Assistant`. `DUMP_NODES` schreibt den ganzen Bedienungshilfe-Baum ins Log.
+
+<a id="middle-button-centerbutton"></a>
+
+### Mittlere Taste (`CenterButton`)
+
+Der Kernel meldet die mittlere Taste als `KEY_POWER`. Die behandelt Android selbst, Apps sehen sie nie. Die Phase `button`
+legt die Tastenbelegung `/data/system/devices/keylayout/mtk-kpd.kl` für das Tastengerät `mtk-kpd` des Spot an. Sie legt
+Scancode 116 auf `F12` (mit dem Kennzeichen `WAKE`) und nennt auch die anderen Tasten oben (114 → `VOLUME_DOWN`,
+138 → `HELP`), weil eine Tastenbelegung die Standardbelegung ihres Geräts ersetzt. Mit `F12` macht Android nichts.
+`VoiceModeA11yService` fordert Tastenereignisse an (`flagRequestFilterKeyEvents`, `canRequestFilterKeyEvents`) und gibt
+jede Taste an `CenterButton.onKey`, das nur `F12` verbraucht:
+
+- Vor 1 s losgelassen: Läuft ein Gespräch (Zustand `PAUSED`), `EchoGuard.endFromStopWord("button")`
+  (Log `Center button -> end conversation`); sonst der hohe Ton und `WakeWordService.triggerNow`
+  (Log `Center button -> start conversation`), das beim Thread als Auslösung von Hand mit der Quelle `BUTTON` ankommt.
+- 1 s oder länger gehalten: `GLOBAL_ACTION_LOCK_SCREEN` (Log `Center button held -> screen off`).
+
+Ein Druck, während der Thread nach dem Wort noch einen Befehl aufnimmt (Zustand `LISTENING`), bleibt als wartende
+Auslösung von Hand stehen. Nach einem Befehl, einem Fehlalarm oder nichts nimmt das nächste `listen()` ihn auf und
+öffnet den Assistenten („Alexa“, dann die Taste). Öffnet schon das Wort den Assistenten, verwirft `launchAssistant`
+den wartenden Druck. So kann er den Assistenten nach dem Ende dieses Gesprächs nicht noch einmal öffnen.
+
+Ohne Tastenbelegung bleibt die Taste die Ein/Aus-Taste, und dieser Code sieht sie nie. Ohne Bedienungshilfe kümmert sich
+niemand um `F12`, die Taste tut dann nichts. `./install.sh button-off` löscht die Datei und startet neu.
 
 ### EchoGuard
 
@@ -298,8 +367,9 @@ Von Spot Voice empfangen (`adb shell am broadcast -p ai.pocket.heyclaude -a ai.p
 |---|---|---|
 | `SET_ASSISTANT` | `--es assistant claude\|chatgpt` | Assistent wechseln, Wake- und Stoppmodell neu laden |
 | `SET_LANG` | `--es lang de\|en` | Befehlssprache wechseln, `vosk-<lang>` laden |
-| `SET_THRESHOLD` | `--ef wake 0.6 --ef stop 0.5 --ei frames 4` | Erkennungsschwellen und Zahl der Fenster |
-| `SET_THRESHOLD` | `--ez duplex true\|false`, `--es wake_in_session interrupt\|end`, `--ei idle_sec 10` (3–120), `--ei park_sec 60` (0–600, 0 = beenden statt Pause), `--ez earcons true\|false`, `--ez new_chat true\|false` | Gesprächs-Einstellungen ([Kapitel 5](05-voice-assistant.md#das-gespräch-einstellen)); jedes Extra ist optional, der Dienst schreibt `Thresholds: wake=… stop=… frames=… newChat=… duplex=… wakeInSession=… idle=…s park=…s earcons=…` ins Log |
+| `SET_THRESHOLD` | `--ef wake 0.6 --ef stop 0.5 --ei frames 4` | Erkennungsschwellen und Zahl der Fenster für das Wake-Word des Assistenten und das Stoppwort |
+| `SET_THRESHOLD` | `--es wake_mode alexa\|hey_jarvis\|assistant\|off`, `--ef cmd_wake 0.5` (0.05–0.99), `--ei cmd_frames 3` (1–10) | [Wake-Modus](05-voice-assistant.md#alexa-für-befehle-claude-per-taste) (ein ungültiger Wert wird als Warnung ins Log geschrieben und ignoriert) sowie Schwelle und Fenster des Befehlsworts |
+| `SET_THRESHOLD` | `--ez duplex true\|false`, `--es wake_in_session interrupt\|end`, `--ei idle_sec 10` (3–120), `--ei park_sec 60` (0–600, 0 = beenden statt Pause), `--ez earcons true\|false`, `--ez new_chat true\|false` | Gesprächs-Einstellungen ([Kapitel 5](05-voice-assistant.md#das-gespräch-einstellen)); jedes Extra ist optional, der Dienst schreibt `Thresholds: wake=… stop=… frames=… newChat=… duplex=… wakeInSession=… idle=…s park=…s earcons=… wakeMode=… cmdWake=…/…` ins Log |
 | `COMMAND` | `--es text "…"` | einen Sprachbefehl auswerten und ausführen, als wäre er gesprochen |
 | `RESUME` | – | wieder auf das Wake-Word hören |
 | `QUERY_STATE` | – | `STATE` noch einmal an die Uhr schicken (die Uhr fragt das beim Start) |
@@ -309,6 +379,7 @@ Von Spot Voice empfangen (`adb shell am broadcast -p ai.pocket.heyclaude -a ai.p
 
 Eine Sitzung ohne Sprechen starten:
 `adb shell am start-foreground-service -n ai.pocket.heyclaude/.WakeWordService -a ai.pocket.heyclaude.TRIGGER_NOW`.
+Die mittlere Taste nimmt denselben Weg (`WakeWordService.triggerNow`).
 
 ## Spot Clock (`apps/clock`)
 
@@ -345,10 +416,11 @@ scripts/backup.sh           phase_backup     │
 scripts/flash.sh            phase_flash      │ eine Datei pro Phase,
 scripts/setup.sh            phase_setup      │ jede definiert phase_<name>
 scripts/apps.sh             phase_apps       │
-scripts/voice.sh            phase_voice      │
+scripts/voice.sh            phase_voice      │ (und phase_button)
 scripts/clock.sh            phase_clock      │
 scripts/verify.sh           phase_verify     ┘
 scripts/build-apps.sh       build_apps (./install.sh build, --from-source)
+scripts/files/mtk-kpd.kl    Tastenbelegung für die mittlere Taste (./install.sh button)
 scripts/reference/          unlock-rook-tested.sh, das auf dem Gerät getestete Entsperr-Skript
 ```
 
@@ -360,11 +432,14 @@ So läuft ein Durchgang ab:
 3. Die Phasen laufen in ihrer festen Reihenfolge. Ohne Phasen auf der Befehlszeile werden erledigte Phasen übersprungen, und
    vor jeder fragt der Installer `Phase "X" jetzt ausführen? [J/n/skip]`. Phasen, die du ausdrücklich nennst, laufen immer, ohne diese Frage.
 4. Eine erfolgreiche Phase wird in `.state/done/<phase>` vermerkt. Eine fehlgeschlagene Phase hält den Durchgang an und zeigt,
-   wie du sie noch einmal startest.
+   wie du sie noch einmal startest. Eine Phase, die du in ihr selbst abgelehnt hast, gibt `PHASE_SKIPPED` zurück (10,
+   `lib.sh`): Sie wird nicht als erledigt vermerkt, der Durchgang läuft weiter, und der nächste `./install.sh`-Lauf
+   bietet sie wieder an (`Phase "button" übersprungen - nicht als erledigt markiert, …`). Das tut nur die Phase
+   `button`, wenn du ihre Frage nach dem Neustart mit Nein beantwortest.
 
 | Thema | Wie es gelöst ist |
 |---|---|
-| Zustand | `.state/config.env` enthält `ASSISTANT`, `LANG`, `PLACE`, `LAT`, `LON`, `DEVICE`, `SPOTIFY`, `TZ`, `SENSITIVITY` als `KEY="value"`. Die Datei wird Zeile für Zeile in `CFG_*`-Variablen gelesen, nie per `source` (so überschreiben `LANG` und `TZ` nie die Umgebung). `ESL_STATE_DIR` verlegt den Ordner. |
+| Zustand | `.state/config.env` enthält `ASSISTANT`, `LANG`, `PLACE`, `LAT`, `LON`, `DEVICE`, `SPOTIFY`, `TZ`, `SENSITIVITY`, `WAKE` (der Wake-Modus, `--wake`) als `KEY="value"`. Die Datei wird Zeile für Zeile in `CFG_*`-Variablen gelesen, nie per `source` (so überschreiben `LANG` und `TZ` nie die Umgebung). `ESL_STATE_DIR` verlegt den Ordner. |
 | Probelauf | Jede Aktion an Gerät, Netzwerk oder Build läuft über wenige Wrapper (`adbx`, `adb_q`, `adb_t`, `fb_t`, `run`, `download`). Mit `--dry-run` schreiben sie `+ befehl` und liefern Platzhalter zurück. Ein Probelauf berührt kein Gerät, lädt nichts herunter und schreibt keinen Zustand. |
 | Sprachen | Jede Meldung gibt es auf Englisch und Deutsch: `L "English" "Deutsch"`. `--lang` wählt aus. |
 | Sicherheit | Entsperren und Flashen verlangen ein getipptes `YES`/`JA` (`--yes` allein bestätigt sie nie). Rein lesende Vorprüfungen vor dem Entsperren und dem Flashen. `guard_write` verweigert jedes Schreiben auf ein Blockgerät und jedes flash, erase, format oder wipe, das `preloader`, `lk`, `tee` oder `boot0`/`boot1` nennt. Bedienungshilfe und Benachrichtigungszugriff erst nach `[j/N]`. `open-link` liest den Link verdeckt ein, gibt ihn per stdin an den Spot und speichert ihn nie. |
@@ -377,8 +452,9 @@ Ausschnitt aus einem echten Probelauf (`./install.sh --dry-run --yes --lang de -
 ==> Assistent, Sprache und Schwellen einstellen
 + adb shell am broadcast -a ai.pocket.heyclaude.SET_ASSISTANT -p ai.pocket.heyclaude --es assistant claude
 + adb shell am broadcast -a ai.pocket.heyclaude.SET_LANG -p ai.pocket.heyclaude --es lang de
-+ adb shell am broadcast -a ai.pocket.heyclaude.SET_THRESHOLD -p ai.pocket.heyclaude --ef wake 0.6 --ef stop 0.5 --ei frames 5 --ez duplex false
++ adb shell am broadcast -a ai.pocket.heyclaude.SET_THRESHOLD -p ai.pocket.heyclaude --ef wake 0.6 --ef stop 0.5 --ei frames 5 --ez duplex false --es wake_mode assistant --ef cmd_wake 0.5 --ei cmd_frames 4
 [ok] Assistent=claude, Sprache=de, wake=0.6/5 Fenster (low), stop=0.5
+[ok] Wake-Modus assistant: Hey Claude → Claude + Sprachbefehle (Schwelle/Fenster 0.6/5)
      Halbduplex: "Hey Claude" unterbricht den Assistenten
 + adb shell am start-foreground-service -n ai.pocket.heyclaude/.WakeWordService
 [ok] Spot Voice hört zu.
@@ -494,8 +570,9 @@ Welche Phase welchen Teil einrichtet:
 |---|---|
 | `setup` | Sprache und Zeitzone, Anzeigedichte 120, Display aus nach 60 s, Aurora Store, adb über WLAN |
 | `apps` | Claude oder ChatGPT (und Spotify) über Aurora, mit dem Split-APK-Notweg; Hilfe bei der Anmeldung |
-| `voice` | installiert Spot Voice; Mikrofon-Recht; `appops SYSTEM_ALERT_WINDOW`; `deviceidle`-Ausnahmeliste; Echounterdrückung in `/vendor/etc/audio_effects.xml` nach `[j/N]` (braucht Root); startet `WakeWordService`; kopiert `hey_/danke_<assistent>.onnx` und das Vosk-Modell; Bedienungshilfe nach `[j/N]`; sendet `SET_ASSISTANT`, `SET_LANG`, `SET_THRESHOLD` (mit `--ez duplex`) |
+| `voice` | installiert Spot Voice; Mikrofon-Recht; `appops SYSTEM_ALERT_WINDOW`; `deviceidle`-Ausnahmeliste; Echounterdrückung in `/vendor/etc/audio_effects.xml` nach `[j/N]` (braucht Root); startet `WakeWordService`; kopiert `hey_/danke_<assistent>.onnx` und das Vosk-Modell; Bedienungshilfe nach `[j/N]`; fragt nach dem Wake-Modus (`choose_wake_mode`, `--wake`); sendet `SET_ASSISTANT`, `SET_LANG`, `SET_THRESHOLD` (mit `--ez duplex`, `--es wake_mode`, `--ef cmd_wake`, `--ei cmd_frames`) |
 | `clock` | installiert Spot Clock; Benachrichtigungszugriff nach `[j/N]`; Startbildschirm; Einstellungen für den Bildschirmschoner; sucht den Wetter-Ort und startet `ClockActivity` mit `lat`, `lon`, `place` |
+| `button` | nach `[j/N]` (Standard Nein; abgelehnt = `PHASE_SKIPPED`, nicht als erledigt vermerkt) und mit Root: Tastenbelegung `/data/system/devices/keylayout/mtk-kpd.kl` (`system:system`, 644, `restorecon`); Neustart und Warten (`reboot_and_wait`: wartet auf `sys.boot_completed`, fragt erst nach dem Hochfahren nach adb über WLAN); wieder `adb root`; prüft `KeyLayoutFile` in `dumpsys input`; stellt den Wake-Modus ein (`_voice_send_wake_mode`: wartet bis zu 30 s auf den `WakeWordService`, schickt `SET_THRESHOLD` bis zu dreimal, bis das Log `wakeMode=` bestätigt). Scheitert ein Schritt nach der Frage zum Wake-Modus, stellt sie das vorige `WAKE` wieder her. `button-off` liest den Modus auf dem Spot (`wake_mode_on_spot`) und `WAKE`; steht einer davon auf `alexa`, `hey_jarvis` oder `off`, bietet es `assistant` an und schickt das, bevor es die Datei löscht; es startet neu, wenn die Tastenbelegung aktiv war |
 | `verify` | prüft alles oben Genannte und macht einen Live-Test |
 | `build` / `--from-source` | baut beide Apps aus diesem Repository |
 | `train` | startet `training/train.sh` |
@@ -530,6 +607,7 @@ Spot Voice seinen echten Zustand wieder schickt. Oder alles auf einmal: `./insta
 - Das automatische Antippen findet den Button nicht: [Sprachmodus-Button wird nicht gefunden](09-troubleshooting.md#sprachmodus-button-wird-nicht-gefunden).
 - Der Assistent hört sich selbst: [Der Assistent unterbricht sich selbst](09-troubleshooting.md#der-assistent-unterbricht-sich-selbst).
 - Ein Gespräch endet nicht: [Das Gespräch endet nicht](09-troubleshooting.md#das-gespräch-endet-nicht).
+- Die mittlere Taste ist wieder die Ein/Aus-Taste: [Die mittlere Taste arbeitet wieder als Ein/Aus-Taste](09-troubleshooting.md#die-mittlere-taste-arbeitet-wieder-als-einaus-taste).
 - Das Bauen der Apps scheitert: Die Build-Skripte melden, was fehlt (JDK 17, Android-SDK-Plattformen 34 und 30,
   build-tools); `./install.sh build` erklärt, wie du sie installierst.
 - Alles andere: [9 · Fehlerbehebung und FAQ](09-troubleshooting.md).

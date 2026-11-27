@@ -63,8 +63,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var a11yButton: Button
     private lateinit var overlayButton: Button
     private lateinit var launchButton: Button
+    private lateinit var wakeChoice: View
     private lateinit var thresholdLabel: TextView
     private lateinit var thresholdSeek: SeekBar
+    private val thresholdSteps = ((THRESHOLD_MAX - THRESHOLD_MIN) / THRESHOLD_STEP).roundToInt()
     private lateinit var testButton: Button
     private lateinit var testInfo: TextView
     private lateinit var levelBar: ProgressBar
@@ -232,17 +234,23 @@ class MainActivity : AppCompatActivity() {
                 Prefs.commandLang(this),
             ) { pickCommandLang(it) },
         )
+        // What listens outside conversations: "Alexa" / "Hey Jarvis" only run voice commands (the
+        // assistant then starts via the middle button), "Hey Claude" also opens the assistant.
+        wakeChoice = choice(
+            getString(R.string.wake_label),
+            Prefs.WAKE_MODES.map { it to WakeWordService.wakeWordName(this, it) },
+            Prefs.wakeMode(this),
+        ) { pickWakeMode(it) }
+        col.addView(wakeChoice)
 
-        // Threshold slider 0.2 .. 0.9 in 0.05 steps.
+        // Threshold slider 0.2 .. 0.9 in 0.05 steps, for the word that listens (see activeThreshold).
         thresholdLabel = label(sizeSp = 18f).apply {
             (layoutParams as LinearLayout.LayoutParams).topMargin = dp(20)
         }
         col.addView(thresholdLabel)
-        val steps = ((THRESHOLD_MAX - THRESHOLD_MIN) / THRESHOLD_STEP).roundToInt()
         thresholdSeek = SeekBar(this).apply {
-            max = steps
-            progress = ((Prefs.threshold(this@MainActivity) - THRESHOLD_MIN) / THRESHOLD_STEP)
-                .roundToInt().coerceIn(0, steps)
+            max = thresholdSteps
+            progress = thresholdToProgress(activeThreshold())
             progressTintList = ColorStateList.valueOf(color(R.color.orange))
             thumbTintList = ColorStateList.valueOf(color(R.color.orange))
             minimumHeight = dp(48)
@@ -251,7 +259,7 @@ class MainActivity : AppCompatActivity() {
             )
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: SeekBar, p: Int, fromUser: Boolean) {
-                    if (fromUser) Prefs.setThreshold(this@MainActivity, progressToThreshold(p))
+                    if (fromUser) setActiveThreshold(progressToThreshold(p))
                     updateThresholdLabel()
                 }
 
@@ -312,12 +320,15 @@ class MainActivity : AppCompatActivity() {
             ).apply { topMargin = dp(20) }
         }
         box.addView(label(title, 18f))
+        // More than two options don't fit side by side on the round screen: stack them in a centred column.
+        val stacked = options.size > 2
         val group = RadioGroup(this).apply {
-            orientation = RadioGroup.HORIZONTAL
-            gravity = Gravity.CENTER
+            orientation = if (stacked) RadioGroup.VERTICAL else RadioGroup.HORIZONTAL
+            gravity = if (stacked) Gravity.START else Gravity.CENTER
             layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT,
-            )
+                if (stacked) LinearLayout.LayoutParams.WRAP_CONTENT else LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+            ).apply { gravity = Gravity.CENTER_HORIZONTAL }
         }
         for ((value, text) in options) {
             val rb = RadioButton(this).apply {
@@ -350,6 +361,24 @@ class MainActivity : AppCompatActivity() {
         sendBroadcast(
             Intent(WakeWordService.ACTION_SET_ASSISTANT).setPackage(packageName).putExtra("assistant", assistant.id),
         )
+        // "Hey Claude" -> "Hey ChatGPT" in the wake word row and the threshold label.
+        wakeChoice.findViewWithTag<RadioButton>(Prefs.WAKE_ASSISTANT)?.text =
+            WakeWordService.wakeWordName(this, Prefs.WAKE_ASSISTANT)
+        updateThresholdLabel()
+        refresh()
+    }
+
+    /**
+     * Same as `am broadcast -a ai.pocket.heyclaude.SET_THRESHOLD --es wake_mode <mode>`: a running
+     * service reads the pref and switches within ~2 s.
+     */
+    private fun pickWakeMode(mode: String) {
+        if (mode == Prefs.wakeMode(this)) return
+        Prefs.setWakeMode(this, mode)
+        stopMicTest()                       // it scores the word of the old mode
+        // The slider now edits the threshold of the new word.
+        thresholdSeek.progress = thresholdToProgress(activeThreshold())
+        updateThresholdLabel()
         refresh()
     }
 
@@ -365,8 +394,28 @@ class MainActivity : AppCompatActivity() {
     private fun progressToThreshold(p: Int): Float =
         ((THRESHOLD_MIN + p * THRESHOLD_STEP) * 100).roundToInt() / 100f
 
+    private fun thresholdToProgress(t: Float): Int =
+        ((t - THRESHOLD_MIN) / THRESHOLD_STEP).roundToInt().coerceIn(0, thresholdSteps)
+
+    /**
+     * The command word's threshold in command-word modes, else the assistant wake word's (with
+     * "off" it still counts during conversations: "Hey Claude" to continue / interrupt).
+     */
+    private fun activeThreshold(): Float =
+        if (Prefs.isCommandWord(Prefs.wakeMode(this))) Prefs.commandWordThreshold(this) else Prefs.threshold(this)
+
+    private fun setActiveThreshold(value: Float) {
+        if (Prefs.isCommandWord(Prefs.wakeMode(this))) {
+            Prefs.setCommandWordThreshold(this, value)
+        } else {
+            Prefs.setThreshold(this, value)
+        }
+    }
+
     private fun updateThresholdLabel() {
-        thresholdLabel.text = getString(R.string.threshold_label, Prefs.threshold(this))
+        val mode = Prefs.wakeMode(this)
+        val word = WakeWordService.wakeWordName(this, if (Prefs.isCommandWord(mode)) mode else Prefs.WAKE_ASSISTANT)
+        thresholdLabel.text = getString(R.string.threshold_label, word, activeThreshold())
     }
 
     private fun openSettings(i: Intent) {
@@ -429,6 +478,7 @@ class MainActivity : AppCompatActivity() {
         if (running && WakeWordService.state == WakeWordService.State.LISTENING) {
             sb.append(String.format(" · %.2f", WakeWordService.lastScore))
         }
+        sb.append('\n').append(WakeWordService.wakeStatus(this))
         sb.append('\n').append(getString(R.string.status_model, model))
         sb.append('\n').append(getString(R.string.status_mic, yes(mic)))
         sb.append('\n').append(getString(R.string.status_a11y, yes(a11y)))
@@ -516,12 +566,15 @@ class MainActivity : AppCompatActivity() {
         testPeak = 0f
         testRunning = true
         val wakeModelFile = Prefs.assistant(this).wakeModelFile
+        // Command-word mode: score that word ("Alexa"), as the service does.
+        val cmdModel = Prefs.commandWordModel(Prefs.wakeMode(this))
         testThread = Thread({
             var rec: AudioRecord? = null
             var det: OpenWakeWordDetector? = null
             try {
                 det = OpenWakeWordDetector(applicationContext, wakeModelFile)
-                testModel = det.modelName
+                val cmd = if (cmdModel != null && det.attachExtra(applicationContext, cmdModel)) cmdModel else null
+                testModel = cmd?.let { "${it.removeSuffix(".onnx")} (commands)" } ?: det.modelName
                 val rate = 16_000
                 val minBuf = AudioRecord.getMinBufferSize(
                     rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
@@ -557,7 +610,8 @@ class MainActivity : AppCompatActivity() {
                     var sumSq = 0.0
                     for (s in frame) sumSq += (s * s).toDouble()
                     testLevel = (sqrt(sumSq / frame.size) / 32768.0).toFloat()
-                    val score = det.process(frame)
+                    val main = det.process(frame)
+                    val score = if (cmd != null) det.extraScore(cmd) else main
                     testScore = score
                     if (score > testPeak) testPeak = score
                 }

@@ -53,6 +53,11 @@ oder Linux-Rechner.
 - **Wake-Word, dann freihändiger Sprachmodus.** Sag „Hey Claude“. Der Spot wacht auf, öffnet die Claude-App und
   tippt für dich auf den Button für den Sprachmodus. Dann sprichst du einfach. Mit ChatGPT klappt das genauso (neu,
   siehe [Stand](#stand-was-getestet-wurde)).
+- **„Alexa“ für Befehle, die mittlere Taste für Claude.** Optional: `./install.sh button` macht die mittlere Taste
+  oben zur Sprechtaste (ein kurzer Druck startet oder beendet ein Gespräch, gedrückt halten schaltet das Display aus).
+  Das vortrainierte Wort „Alexa“ startet dann nur Sprachbefehle, eine Fehlauslösung bringt Claude also nie ungefragt
+  zum Reden. Für Wohnungen mit anderen Echo-Geräten gibt es „Hey Jarvis“. Siehe
+  [Kapitel 5](docs/de/05-voice-assistant.md#alexa-für-befehle-claude-per-taste).
 - **Dazwischenreden.** Der Audiotreiber des Spot kann das Echo herausrechnen, LineageOS liefert das nur abgeschaltet
   aus. Der Installer schaltet es ein, dann kannst du dem Assistenten jederzeit ins Wort fallen, wie am Handy. Ohne
   Echounterdrückung schaltet Spot Voice das Mikrofon des Assistenten stumm, solange er spricht, und „Hey Claude“
@@ -61,10 +66,10 @@ oder Linux-Rechner.
   mit dem Assistenten, geht das Gespräch in die Pause (tiefer Ton); „Hey Claude“ macht weiter. Sag „Danke Claude“
   oder „Stopp Claude“, warte eine Minute in der Pause oder drück die mittlere Taste oben. Der Spot kehrt zur Uhr
   zurück und hört wieder zu.
-- **Offline-Sprachbefehle auf Deutsch oder Englisch.** Sag das Wake-Word und dann einen kurzen Befehl: „Stell einen
-  Timer auf fünf Minuten“, „Weck mich um halb sieben“, „Spiel Radio SWR3“, „Spiel Miles Davis auf Spotify“,
-  „Lauter“, „Nächstes Lied“. Die Sprache wird auf dem Spot selbst erkannt (Vosk); nur die Radiosuche und Spotify
-  brauchen das Internet.
+- **Offline-Sprachbefehle auf Deutsch oder Englisch.** Sag „Alexa“ (oder das Wake-Word) und dann einen kurzen
+  Befehl: „Stell einen Timer auf fünf Minuten“, „Weck mich um halb sieben“, „Spiel Radio SWR3“, „Spiel Miles Davis
+  auf Spotify“, „Lauter“, „Nächstes Lied“. Die Sprache wird auf dem Spot selbst erkannt (Vosk); nur die Radiosuche
+  und Spotify brauchen das Internet.
 - **Eine Uhr für das runde Display.** Wetter und Regenwahrscheinlichkeit (Open-Meteo, ohne Konto), Sonnenauf- und
   -untergang, Datum und Mondphase, der laufende Titel mit Cover, Ringe für Timer und Wecker. Ein gedimmtes
   Nachtzifferblatt und die Displayhelligkeit richten sich nach dem Licht im Raum (Lichtsensor). Die Uhr ist
@@ -105,12 +110,15 @@ cd Echo_spot_second_life
 
 Beim ersten Start stellt der Installer drei Fragen: die Sprache (`de` oder `en`), den Assistenten (`claude` oder
 `chatgpt`) und einen Ort für das Wetter. Tippe einen Ortsnamen wie `Berlin` ein (nur Namen, keine Postleitzahl;
-`<Ort>, <Region>` grenzt ein) oder drücke Enter für kein Wetter. Danach arbeitet er neun Phasen der Reihe
+`<Ort>, <Region>` grenzt ein) oder drücke Enter für kein Wetter. Danach arbeitet er zehn Phasen der Reihe
 nach ab. Vor jeder fragt er `Phase "unlock" jetzt ausführen? [J/n/skip]`: Enter führt die Phase aus, `n` hört hier auf
 und du machst später weiter, `skip` überspringt sie. Mit Strg+C kannst du jederzeit abbrechen, nur nicht während des
 Entsperrens. Startest du `./install.sh` noch einmal, überspringt er erledigte Phasen und macht weiter. Drei Phasen
 brauchen deine Hände: **unlock** (Datei herunterladen, Tasten drücken), **setup** (auf dem Spot tippen) und
-**apps** (installieren und anmelden).
+**apps** (installieren und anmelden). Die Phase **voice** fragt, auf welches Wort der Spot hört (`--wake alexa`,
+`hey_jarvis`, `assistant` oder `off`). Die Phase **button** ist optional: Sie macht die mittlere Taste zur Sprechtaste
+und startet den Spot neu, deshalb fragt sie vorher (Standard Nein). Sagst du Nein, gilt sie nicht als erledigt, und
+der nächste `./install.sh`-Lauf bietet sie wieder an.
 
 > [!TIP]
 > Erst einmal nur zuschauen? `./install.sh --dry-run --yes` zeigt jeden Befehl an, statt ihn auszuführen.
@@ -132,6 +140,8 @@ Nützliche Befehle für später:
 | `./install.sh apps voice --assistant chatgpt` | Stellt das Wake-Word auf ChatGPT um (`claude` stellt es zurück) |
 | `./install.sh clock --place "Hamburg"` | Ändert den Wetter-Ort |
 | `./install.sh voice --sensitivity low` | Weniger Fehlauslösungen (`high` = hört dich besser) |
+| `./install.sh button` | Macht die mittlere Taste zur Sprechtaste (startet den Spot neu; `button-off` macht es rückgängig) |
+| `./install.sh voice --wake alexa` | „Alexa“ für Sprachbefehle, Claude über die mittlere Taste (`hey_jarvis`, `assistant`, `off`) |
 
 ## Die Anleitung
 
@@ -158,6 +168,7 @@ Nützliche Befehle für später:
 | Sprachmodus von ChatGPT | **Neu, weniger getestet als Claude.** Die ChatGPT-App lässt sich auf dem Spot installieren und läuft. Die Beschriftungen ihrer Sprachmodus-Buttons werden noch kalibriert; Pause und Unterbrechen im Halbduplex hängen an den Beschriftungen ihres Mikrofon-Buttons. Trainierte Modelle für „Hey ChatGPT“ und „Danke ChatGPT“ liegen in `models/`. |
 | Sprachbefehle | Deutsche Befehle am Spot getestet (Timer, Wecker, Radio). Die englischen Befehle sind per Unit-Test geprüft und wurden am echten Spot seltener benutzt. |
 | Wake-Word „Hey Claude“ | Bei der Standardempfindlichkeit hat es 55 % von 400 synthetischen Testaufnahmen erkannt und auf 10,7 Stunden echter Alltagsaufnahmen 0,28-mal pro Stunde fälschlich ausgelöst. Echte Räume sind schwieriger als die Testaufnahmen. Details und Feinabstimmung: [Kapitel 5](docs/de/05-voice-assistant.md). |
+| „Alexa“ für Befehle, mittlere Taste für Claude | **Neu, wird noch an einem echten Spot getestet**, vor allem, wie gut „Alexa“ dich dort hört. Auf dem Validierungsaudio von openWakeWord hat „Alexa“ mit der Standardregel (0,5 / 3 Fenster) 0,56-mal pro Stunde fälschlich ausgelöst; dieser Datensatz wurde wahrscheinlich beim Abstimmen des Modells benutzt, in echten Räumen kann es also schlechter aussehen. Details: [Kapitel 5](docs/de/05-voice-assistant.md#fehlauslösungen). |
 | Computer | macOS getestet. Linux sollte funktionieren, ist aber ungetestet. Windows unterstützt `install.sh` nicht (amonet selbst bringt Windows-Skripte für das Entsperren mit). |
 
 ## Grenzen
@@ -170,12 +181,16 @@ Nützliche Befehle für später:
 - **Der Sprachmodus antwortet jedem im Raum**, genau wie am Handy. Spot Voice schickt das Gespräch in die Pause,
   wenn 10 Sekunden niemand mit dem Assistenten redet.
 - **Das Wake-Word ist nicht perfekt.** Manchmal überhört es dich, und ein Fernseher oder Radio kann es versehentlich
-  auslösen. Du kannst es feiner einstellen oder [auf deine eigene Stimme trainieren](docs/de/08-wakeword-training.md).
+  auslösen. Du kannst es feiner einstellen oder [auf deine eigene Stimme trainieren](docs/de/08-wakeword-training.md),
+  oder du überlässt den Assistenten der mittleren Taste und lässt „Alexa“ nur die Sprachbefehle starten.
+- **Die mittlere Taste braucht die Phase `button`.** Sie braucht „Debugging als Root“, legt eine Datei mit einer
+  Tastenbelegung an und startet den Spot neu. Bis dahin, und nach einem Zurücksetzen auf Werkseinstellungen, ist die
+  mittlere Taste die Ein/Aus-Taste.
 - **Die Sprachbefehle nutzen kleine Offline-Modelle** für Deutsch oder Englisch. Sie kennen eine feste Auswahl an
   Befehlen.
 - **Keine Google-Dienste.** Apps kommen über Aurora Store aus Google Play. „Mit Google anmelden“ funktioniert nicht.
-- **adb über WLAN schaltet sich bei jedem Neustart des Spot ab.** Der Installer merkt das und bittet dich einmal ums
-  Kabel.
+- **adb über WLAN schaltet sich bei jedem Neustart des Spot ab**, auch nach `./install.sh button`. Der Installer merkt
+  das und bittet dich einmal ums Kabel, oder du schaltest „ADB über Netzwerk“ in den Entwickleroptionen wieder ein.
 
 Mehr dazu: [9 · Fehlerbehebung und FAQ](docs/de/09-troubleshooting.md).
 

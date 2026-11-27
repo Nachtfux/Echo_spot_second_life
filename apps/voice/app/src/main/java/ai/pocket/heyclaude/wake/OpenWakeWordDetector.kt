@@ -60,11 +60,8 @@ class OpenWakeWordDetector(
 
     private val models: OnnxFeatureModels
     private val env: OrtEnvironment
-    private var extra: OnnxClassifier? = null
-
-    /** Name of the attached extra model (stop word), or null. */
-    var extraName: String? = null
-        private set
+    /** Extra word models (stop word, command word), keyed by the file name passed to [attachExtra]. */
+    private val extras = HashMap<String, OnnxClassifier>()
     private val buffer: FeatureBuffer
     private var closed = false
 
@@ -108,12 +105,15 @@ class OpenWakeWordDetector(
     }
 
     /**
-     * Attaches a second word model (e.g. danke_claude.onnx) that scores the same embeddings.
-     * Same file lookup as the wake model, without fallback. Returns false if there is none.
+     * Attaches another word model (e.g. danke_claude.onnx, alexa_v0.1.onnx) that scores the same
+     * embeddings; several can be attached at once, each under its [modelFile]. Same file lookup as
+     * the wake model, without fallback. Returns true when [modelFile] is (already) attached, false
+     * if there is none or it needs more embeddings than the pipeline keeps.
      */
     @Synchronized
     fun attachExtra(context: Context, modelFile: String): Boolean {
-        if (extra != null) return true
+        if (closed) return false
+        if (modelFile in extras) return true
         val app = context.applicationContext ?: context
         for (candidate in wakeModelCandidates(app, modelFile, null)) {
             val bytes = try {
@@ -128,8 +128,7 @@ class OpenWakeWordDetector(
                     c.close()
                     continue
                 }
-                extra = c
-                extraName = candidate.name
+                extras[modelFile] = c
                 Log.i(TAG, "extra model: ${candidate.name} (${c.embeddingFrames} embedding frames, shared features)")
                 return true
             } catch (t: Exception) {
@@ -139,10 +138,10 @@ class OpenWakeWordDetector(
         return false
     }
 
-    /** Score of the extra model for the most recent frame; 0 while not warm or none attached. */
+    /** Score of the extra [modelFile] for the most recent frame; 0 while not warm or not attached. */
     @Synchronized
-    fun extraScore(): Float {
-        val c = extra ?: return 0f
+    fun extraScore(modelFile: String): Float {
+        val c = extras[modelFile] ?: return 0f
         if (closed || !buffer.isWarm) return 0f
         return c.score(buffer.featuresView(), embeddingFrames)
     }
@@ -156,8 +155,8 @@ class OpenWakeWordDetector(
     override fun close() {
         if (closed) return
         closed = true
-        extra?.close()
-        extra = null
+        extras.values.forEach { it.close() }
+        extras.clear()
         models.close()
     }
 

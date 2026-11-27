@@ -7,6 +7,7 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then exec bash "$(dirname "$0")/../install.sh
 [ -n "${ESL_LIB_LOADED:-}" ] || . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 VERIFY_FAILS=0
+VERIFY_BUTTON=0   # 1 = the middle-button key layout is active (set by _v_button)
 
 # _verify_row <0 ok | 1 fail | 2 unsure | 3 not checked> <label> [fix hint]
 _verify_row() {
@@ -51,6 +52,45 @@ _v_service() {
   return 1
 }
 
+# Middle button: optional (./install.sh button), so "not active" is a question mark, never a failure.
+_v_button() {
+  VERIFY_BUTTON=0
+  if is_dry; then button_layout_active >/dev/null; _verify_row 3 "$(L "Middle button key layout active (dry-run)" "Tastenbelegung der mittleren Taste aktiv (Probelauf)")"; return 0; fi
+  if button_layout_active; then
+    VERIFY_BUTTON=1
+    _verify_row 0 "$(L "Middle button key layout active" "Tastenbelegung der mittleren Taste aktiv")"
+  else
+    _verify_row 2 "$(L "Middle button key layout not active (optional)" "Tastenbelegung der mittleren Taste nicht aktiv (optional)")" \
+      "$(L "./install.sh button (talk button for the assistant)" "./install.sh button (Sprechtaste für den Assistenten)")"
+  fi
+}
+
+# Wake mode as Spot Voice has it (settings file or log, see wake_mode_on_spot); never fails verify.
+_v_wake_mode() {
+  local a="$1" name mode label
+  name="$(assistant_label "$a")"
+  wake_mode_on_spot
+  if is_dry; then _verify_row 3 "$(L "Wake mode (dry-run)" "Wake-Modus (Probelauf)")"; return 0; fi
+  mode="$WAKE_ON_SPOT"
+  if [ -z "$mode" ]; then
+    _verify_row 2 "$(L "Wake mode unknown" "Wake-Modus unbekannt")" \
+      "$(L "open Spot Voice on the Spot (\"Wake word\"), or set it: ./install.sh voice --wake <mode>" \
+           "Spot Voice auf dem Spot öffnen (\"Wake-Word\"), oder setzen: ./install.sh voice --wake <Modus>")"
+    return 0
+  fi
+  label="$(L "Wake mode" "Wake-Modus") $mode: $(wake_mode_label "$mode" "$a")"
+  if [ "$mode" != assistant ] && [ "$VERIFY_BUTTON" = 0 ]; then
+    _verify_row 2 "$label - $(L "but the middle button is not set up, $name only starts from the app" "aber die mittlere Taste ist nicht eingerichtet, $name startet nur aus der App")" \
+      "$(L "./install.sh button, or ./install.sh voice --wake assistant" "./install.sh button, oder ./install.sh voice --wake assistant")"
+  elif [ -n "$CFG_WAKE" ] && [ "$mode" != "$CFG_WAKE" ]; then
+    _verify_row 2 "$label ($(L "installer settings: $CFG_WAKE" "Installer-Einstellung: $CFG_WAKE"))" \
+      "$(L "changed in the app? Keep it for the next installer run: ./install.sh voice --wake $mode" \
+           "in der App geändert? Für den nächsten Installer-Lauf übernehmen: ./install.sh voice --wake $mode")"
+  else
+    _verify_row 0 "$label"
+  fi
+}
+
 # Heuristic: a logged-in assistant app keeps noticeably more data. Needs root; never fails verify.
 _v_login() {
   local pkg="$1" name="$2" kb
@@ -71,8 +111,13 @@ _v_login() {
 _verify_live_test() {
   local name="$1" out start found=0
   step "$(L "Live test" "Live-Test")"
-  msg "Spot Voice now opens $name voice mode as if you had said the wake word." \
-      "Spot Voice öffnet jetzt den $name-Sprachmodus, als hättest du das Wake-Word gesagt."
+  if [ "$VERIFY_BUTTON" = 1 ]; then
+    msg "Spot Voice now opens $name voice mode as if you had pressed the middle button." \
+        "Spot Voice öffnet jetzt den $name-Sprachmodus, als hättest du die mittlere Taste gedrückt."
+  else
+    msg "Spot Voice now opens $name voice mode as if you had said the wake word." \
+        "Spot Voice öffnet jetzt den $name-Sprachmodus, als hättest du das Wake-Word gesagt."
+  fi
   ask_yes_no "$(L "Run the live test now?" "Live-Test jetzt starten?")" Y || return 0
   adbx logcat -c
   adb_sh am start-foreground-service -n "$VOICE_SERVICE" -a ai.pocket.heyclaude.TRIGGER_NOW >/dev/null
@@ -135,6 +180,8 @@ phase_verify() {
   fi
   _verify_check "$(L "WakeWordService running" "WakeWordService läuft")" \
     "$(L "./install.sh voice, or open Spot Voice and tap \"Start listening\"" "./install.sh voice, oder Spot Voice öffnen und \"Zuhören starten\" tippen")" _v_service
+  _v_button
+  _v_wake_mode "$a"
   _v_login "$pkg" "$name"
 
   if [ "$VERIFY_FAILS" -gt 0 ]; then

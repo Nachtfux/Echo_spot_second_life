@@ -11,6 +11,9 @@ A few things that help on the small round screen:
 
 - The screen is 480 × 480 pixels and round, so the corners of menus are cut off. Scroll a little if something is hidden.
 - The **middle button on top** works as the power button under LineageOS: a short press turns the screen on or off.
+  Once the installer's `button` phase has run ([chapter 5](05-voice-assistant.md#the-middle-button)), it becomes
+  the talk button of Spot Voice: a short press starts or ends a conversation, holding it for 1 s turns the screen off.
+  `./install.sh button-off` makes it the power button again.
 - Keep the USB cable and the power supply connected.
 
 > [!TIP]

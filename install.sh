@@ -2,8 +2,8 @@
 # install.sh - Echo Spot Second Life: the single entry point.
 #
 # Turns an Amazon Echo Spot (1st gen, "rook") into an open device: unlock -> backup ->
-# LineageOS 18.1 -> Claude/ChatGPT voice mode by wake word, offline voice commands and
-# a round clock. Run ./install.sh help for usage; docs/SPEC.md section 4 is the contract.
+# LineageOS 18.1 -> Claude/ChatGPT voice mode by wake word or middle button, offline voice
+# commands and a round clock. Run ./install.sh help for usage; docs/SPEC.md section 4 is the contract.
 #
 # bash 3.2 compatible (macOS /bin/bash). Works from any directory.
 # shellcheck source-path=SCRIPTDIR
@@ -47,7 +47,7 @@ unset _src _dir
 # shellcheck source=scripts/build-apps.sh
 . "$ESL_ROOT/scripts/build-apps.sh"
 
-ALL_PHASES="doctor unlock backup flash setup apps voice clock verify"
+ALL_PHASES="doctor unlock backup flash setup apps voice clock button verify"
 
 # ---------------------------------------------------------- phase table ----
 phase_title() {
@@ -60,6 +60,7 @@ phase_title() {
     apps)   L "install the assistant app (+ Spotify) and log in" "Assistenten-App (+ Spotify) installieren und anmelden" ;;
     voice)  L "install Spot Voice (wake word, voice commands)" "Spot Voice installieren (Wake-Word, Sprachbefehle)" ;;
     clock)  L "install Spot Clock (home screen, screensaver, weather)" "Spot Clock installieren (Startbildschirm, Bildschirmschoner, Wetter)" ;;
+    button) L "middle button as talk button (reboots once)" "mittlere Taste als Sprechtaste (ein Neustart)" ;;
     verify) L "check everything, optional live test" "alles prüfen, optional Live-Test" ;;
   esac
 }
@@ -70,7 +71,7 @@ phase_doc() {
     unlock) printf '02-unlock.md' ;;
     backup|flash) printf '03-lineageos.md' ;;
     setup) printf '04-setup.md' ;;
-    apps|voice) printf '05-voice-assistant.md' ;;
+    apps|voice|button) printf '05-voice-assistant.md' ;;
     clock) printf '07-clock.md' ;;
     verify) printf '09-troubleshooting.md' ;;
   esac
@@ -78,6 +79,8 @@ phase_doc() {
 
 # Phases that need your hands on the Spot (see docs/images/install-flow.*.svg).
 phase_hands() { case "$1" in unlock|setup|apps) return 0 ;; esac; return 1; }
+
+phase_count() { local n=0 p; for p in $ALL_PHASES; do n=$((n + 1)); done; printf '%s' "$n"; }
 
 phase_index() {
   local i=0 p
@@ -96,7 +99,7 @@ usage() {
 Echo Spot Second Life - Installer
 
 Aufruf:  ./install.sh [Phase ...] [Optionen]
-         ./install.sh status | open-link | train [Argumente] | build | help
+         ./install.sh status | button-off | open-link | train [Argumente] | build | help
 
 Phasen (in dieser Reihenfolge; ohne Angabe laufen alle, fertige werden übersprungen):
   doctor   diesen Computer prüfen (Werkzeuge, USB)
@@ -107,10 +110,12 @@ Phasen (in dieser Reihenfolge; ohne Angabe laufen alle, fertige werden überspru
   apps     Claude oder ChatGPT (+ Spotify) installieren, anmelden   [Handarbeit]
   voice    Spot Voice installieren: Wake-Word, Offline-Sprachbefehle
   clock    Spot Clock installieren: runde Uhr, Bildschirmschoner, Wetter
+  button   mittlere Taste als Sprechtaste für den Assistenten (fragt, startet den Spot neu)
   verify   alles prüfen, optional Live-Test
 
 Befehle:
   status      Einstellungen, fertige Phasen und verbundenes Gerät anzeigen
+  button-off  mittlere Taste wieder als Ein/Aus-Taste (startet den Spot neu)
   open-link   Login-Link (Magic Link aus der E-Mail) auf dem Spot öffnen;
               Eingabe unsichtbar, wird nie gespeichert
   train       eigenes Wake-Word trainieren (startet training/train.sh mit den restlichen Argumenten)
@@ -118,13 +123,18 @@ Befehle:
   help        diese Hilfe
 
 Optionen:
-  --assistant claude|chatgpt   welchen Assistenten das Wake-Word startet
+  --assistant claude|chatgpt   welchen Assistenten Wake-Word oder mittlere Taste starten
   --lang de|en                 Sprache des Spot, der Sprachbefehle und dieses Skripts
   --place "<Ort>"              Wetter-Ort für die Uhr (Ortsname, z. B. "Neustadt, Holstein")
   --device <Seriennr|IP:Port>  welches Gerät (Standard: USB, nach setup die WLAN-Adresse)
   --spotify | --no-spotify     Spotify mitinstallieren (sonst wird gefragt)
   --sensitivity high|normal|low  wie leicht das Wake-Word auslöst (Standard normal;
                                high = hört besser, aber öfter Fehlauslösungen)
+  --wake alexa|hey_jarvis|assistant|off
+                               was ohne Gespräch zuhört: alexa / hey_jarvis = dieses Wort für
+                               Sprachbefehle, der Assistent nur über die mittlere Taste (Phase
+                               button); assistant = "Hey Claude" öffnet den Assistenten (Standard
+                               ohne Taste); off = kein Wake-Word, Mikrofon zu
   --from-source                Apps selbst bauen statt das Release zu laden
   --dry-run                    nur anzeigen, was passieren würde (kein Gerät, keine Downloads)
   --yes                        Standardantwort bei normalen Fragen nehmen
@@ -136,6 +146,7 @@ Beispiele:
   ./install.sh --dry-run --yes                 alles ohne Gerät durchspielen
   ./install.sh apps voice --assistant chatgpt  auf ChatGPT umstellen
   ./install.sh clock --place "Berlin"          Wetter-Ort ändern
+  ./install.sh button --wake alexa             Claude per mittlerer Taste, "Alexa" für Sprachbefehle
   ./install.sh verify                          alles prüfen
 
 Einstellungen: .state/config.env    Anleitung: docs/de/ (englisch: --lang en)
@@ -145,7 +156,7 @@ EOF
 Echo Spot Second Life - installer
 
 Usage:  ./install.sh [phase ...] [options]
-        ./install.sh status | open-link | train [args] | build | help
+        ./install.sh status | button-off | open-link | train [args] | build | help
 
 Phases (in this order; without a phase all run, finished ones are skipped):
   doctor   check this computer (tools, USB)
@@ -156,10 +167,12 @@ Phases (in this order; without a phase all run, finished ones are skipped):
   apps     install Claude or ChatGPT (+ Spotify) and log in         [hands needed]
   voice    install Spot Voice: wake word, offline voice commands
   clock    install Spot Clock: round clock, screensaver, weather
+  button   middle button as talk button for the assistant (asks, reboots the Spot)
   verify   check everything, optional live test
 
 Commands:
   status      show settings, finished phases and the connected device
+  button-off  middle button back to the power button (reboots the Spot)
   open-link   open a login link (e-mail magic link) on the Spot;
               the input is hidden and never stored
   train       train your own wake word (runs training/train.sh with the remaining arguments)
@@ -167,13 +180,18 @@ Commands:
   help        show this help
 
 Options:
-  --assistant claude|chatgpt   which assistant the wake word starts
+  --assistant claude|chatgpt   which assistant the wake word or the middle button starts
   --lang de|en                 language of the Spot, the voice commands and this installer
   --place "<city>"             weather place for the clock (town name, e.g. "Springfield, Illinois")
   --device <serial|ip:port>    which device to use (default: USB, after setup the Wi-Fi address)
   --spotify | --no-spotify     also install Spotify (asked if not given)
   --sensitivity high|normal|low  how easily the wake word triggers (default normal;
                                high = hears you better, but more false wakes)
+  --wake alexa|hey_jarvis|assistant|off
+                               what listens outside a conversation: alexa / hey_jarvis = that
+                               word for voice commands, the assistant only via the middle button
+                               (phase button); assistant = "Hey Claude" opens the assistant
+                               (default without the button); off = no wake word, mic closed
   --from-source                build the apps yourself instead of downloading the release
   --dry-run                    only print what would be done (no device, no downloads)
   --yes                        take the default answer of normal questions
@@ -185,6 +203,7 @@ Examples:
   ./install.sh --dry-run --yes                 preview everything without a device
   ./install.sh apps voice --assistant chatgpt  switch to ChatGPT
   ./install.sh clock --place "Berlin"          change the weather place
+  ./install.sh button --wake alexa             Claude via the middle button, "Alexa" for voice commands
   ./install.sh verify                          check everything
 
 Settings: .state/config.env    Docs: docs/en/ (German: --lang de)
@@ -193,7 +212,7 @@ EOF
 }
 
 # --------------------------------------------------------------- options ----
-OPT_ASSISTANT=""; OPT_LANG=""; OPT_PLACE=""; OPT_DEVICE=""; OPT_SPOTIFY=""; OPT_SENS=""
+OPT_ASSISTANT=""; OPT_LANG=""; OPT_PLACE=""; OPT_DEVICE=""; OPT_SPOTIFY=""; OPT_SENS=""; OPT_WAKE=""
 COMMAND=""
 PHASE_ARGS=""
 TRAIN_ARGS=()
@@ -221,6 +240,8 @@ parse_args() {
       --device=*) OPT_DEVICE="${a#*=}" ;;
       --sensitivity) need_value "$a" $#; OPT_SENS="$2"; shift ;;
       --sensitivity=*) OPT_SENS="${a#*=}" ;;
+      --wake) need_value "$a" $#; OPT_WAKE="$2"; shift ;;
+      --wake=*) OPT_WAKE="${a#*=}" ;;
       --spotify) OPT_SPOTIFY=1 ;;
       --no-spotify) OPT_SPOTIFY=0 ;;
       --from-source) FROM_SOURCE=1 ;;
@@ -228,7 +249,7 @@ parse_args() {
       --yes|-y) ASSUME_YES=1 ;;
       --force|-f) FORCE=1 ;;
       -h|--help|help) COMMAND="${COMMAND:-help}" ;;
-      status|open-link|build)
+      status|open-link|build|button-off)
         [ -z "$COMMAND" ] || bad_usage "$(L "Only one command at a time." "Nur ein Befehl auf einmal.")"
         COMMAND="$a" ;;
       train)
@@ -271,6 +292,12 @@ validate_and_apply_options() {
     case "$OPT_SENS" in high|normal|low) CFG_SENSITIVITY="$OPT_SENS" ;;
       *) bad_usage "--sensitivity: high | normal | low" ;; esac
   fi
+  if [ -n "$OPT_WAKE" ]; then
+    OPT_WAKE="$(lower "$OPT_WAKE")"
+    is_wake_mode "$OPT_WAKE" || bad_usage "--wake: alexa | hey_jarvis | assistant | off"
+    CFG_WAKE="$OPT_WAKE"
+    WAKE_FROM_CLI=1
+  fi
 }
 
 # ------------------------------------------------------- first-run questions ----
@@ -294,7 +321,7 @@ ask_missing_config() {
     changed=1
   fi
   if [ -z "$CFG_ASSISTANT" ] && phases_need "$list" apps voice verify; then
-    msg "Which assistant should the wake word start?" "Welchen Assistenten soll das Wake-Word starten?"
+    msg "Which assistant should the wake word (or the middle button) start?" "Welchen Assistenten soll das Wake-Word (oder die mittlere Taste) starten?"
     hint "claude  = $(L "Claude voice mode (wake word \"Hey Claude\")" "Claude-Sprachmodus (Wake-Word \"Hey Claude\")")"
     hint "chatgpt = $(L "ChatGPT voice mode (wake word \"Hey ChatGPT\")" "ChatGPT-Sprachmodus (Wake-Word \"Hey ChatGPT\")")"
     while :; do
@@ -311,7 +338,7 @@ ask_missing_config() {
     CFG_LAT=""; CFG_LON=""
     changed=1
   fi
-  if [ "$changed" = 1 ] || [ -n "$OPT_ASSISTANT$OPT_LANG$OPT_PLACE$OPT_DEVICE$OPT_SPOTIFY$OPT_SENS" ]; then config_save; fi
+  if [ "$changed" = 1 ] || [ -n "$OPT_ASSISTANT$OPT_LANG$OPT_PLACE$OPT_DEVICE$OPT_SPOTIFY$OPT_SENS$OPT_WAKE" ]; then config_save; fi
 }
 
 # ---------------------------------------------------------------- banner ----
@@ -333,13 +360,13 @@ banner() {
 
 overview() {
   local p i mark hands
-  step "$(L "The 9 phases" "Die 9 Phasen")"
+  step "$(L "The $(phase_count) phases" "Die $(phase_count) Phasen")"
   for p in $ALL_PHASES; do
     i="$(phase_index "$p")"
     if is_done "$p"; then mark="${C_GRN}✓${C_RST}"; else mark=" "; fi
     hands=""
     phase_hands "$p" && hands="  ${C_YEL}[$(L "hands needed" "Handarbeit")]${C_RST}"
-    printf '   %s %d %-7s %s%s\n' "$mark" "$i" "$p" "$(phase_title "$p")" "$hands"
+    printf '   %s %2d %-7s %s%s\n' "$mark" "$i" "$p" "$(phase_title "$p")" "$hands"
   done
   printf '     %s%s: %s  |  %s  |  %s%s\n' "$C_DIM" "$(L "More help" "Mehr Hilfe")" "$(L README.md README.de.md)" \
     "$(img_ref install-flow)" "$(img_ref wiring)" "$C_RST"
@@ -349,22 +376,23 @@ overview() {
 
 phase_header() {
   local p="$1"
-  step "$(L "Phase" "Phase") $(phase_index "$p")/9: $p - $(phase_title "$p")"
+  step "$(L "Phase" "Phase") $(phase_index "$p")/$(phase_count): $p - $(phase_title "$p")"
   see_docs "$(phase_doc "$p")"
 }
 
 # ------------------------------------------------------------ run phases ----
 run_phases() {
-  local list="$1" explicit="$2" p rc
+  local list="$1" explicit="$2" p rc n
+  n="$(phase_count)"
   for p in $list; do
     if [ "$explicit" = 0 ] && [ "$FORCE" = 0 ] && is_done "$p"; then
-      ok "$(L "Phase $(phase_index "$p")/9 \"$p\" already done ($(done_when "$p")) - skipped (--force runs it again)" \
-              "Phase $(phase_index "$p")/9 \"$p\" schon erledigt ($(done_when "$p")) - übersprungen (--force führt sie erneut aus)")"
+      ok "$(L "Phase $(phase_index "$p")/$n \"$p\" already done ($(done_when "$p")) - skipped (--force runs it again)" \
+              "Phase $(phase_index "$p")/$n \"$p\" schon erledigt ($(done_when "$p")) - übersprungen (--force führt sie erneut aus)")"
       continue
     fi
     if [ "$explicit" = 0 ]; then
       printf '\n'
-      info "$(L "Next" "Als Nächstes"): $(phase_index "$p")/9 $p - $(phase_title "$p")"
+      info "$(L "Next" "Als Nächstes"): $(phase_index "$p")/$n $p - $(phase_title "$p")"
       ask_phase "$p"; rc=$?
       if [ "$rc" = 1 ]; then info "$(L "Skipped \"$p\"." "\"$p\" übersprungen.")"; continue; fi
       if [ "$rc" = 2 ]; then
@@ -374,9 +402,14 @@ run_phases() {
     fi
     CURRENT_PHASE="$p"
     phase_header "$p"
-    if "phase_$p"; then
+    "phase_$p"; rc=$?
+    if [ "$rc" = 0 ]; then
       mark_done "$p"
       ok "$(L "Phase \"$p\" done." "Phase \"$p\" erledigt.")"
+    elif [ "$rc" = "$PHASE_SKIPPED" ]; then
+      # Declined inside the phase (e.g. the button's reboot question): not done, offered again next run.
+      info "$(L "Phase \"$p\" skipped - not marked done, the next ./install.sh offers it again." \
+                "Phase \"$p\" übersprungen - nicht als erledigt markiert, der nächste ./install.sh-Lauf bietet sie wieder an.")"
     else
       err "$(L "Phase \"$p\" did not complete." "Phase \"$p\" wurde nicht abgeschlossen.")"
       hint "$(L "Fix the problem shown above, then run: ./install.sh $p" "Das Problem oben beheben, dann: ./install.sh $p")"
@@ -389,37 +422,68 @@ run_phases() {
 }
 
 final_summary() {
-  local a wake
+  local a name wake mode word
   a="${CFG_ASSISTANT:-claude}"
-  wake="Hey $(assistant_label "$a")"
+  name="$(assistant_label "$a")"
+  mode="${CFG_WAKE:-assistant}"
+  wake="Hey $name"
   if [ "$a" = chatgpt ] && [ ! -f "$MODELS_DIR/hey_chatgpt.onnx" ]; then wake="Alexa"; fi
   step "$(L "Finished" "Fertig")"
-  howto "$(L "Say \"$wake\" - the Spot opens $(assistant_label "$a") voice mode. Then just talk." \
-             "Sag \"$wake\" - der Spot öffnet den Sprachmodus von $(assistant_label "$a"). Dann einfach sprechen.")" \
-        "$(L "To end the conversation say e.g. \"Thank you $(assistant_label "$a")\" or stay silent for about 10 seconds." \
-             "Zum Beenden z. B. \"Danke $(assistant_label "$a")\" sagen oder ca. 10 Sekunden still sein.")" \
-        "$(L "Offline voice commands (music, radio, timer, alarm): docs/$UI_LANG/06-voice-commands.md" \
-             "Offline-Sprachbefehle (Musik, Radio, Timer, Wecker): docs/$UI_LANG/06-voice-commands.md")" \
-        "$(L "Switch the assistant later: ./install.sh apps voice --assistant chatgpt|claude" \
-             "Assistent später wechseln: ./install.sh apps voice --assistant chatgpt|claude")"
+  info "$(L "Wake mode" "Wake-Modus") $mode: $(wake_mode_label "$mode" "$a")"
+  case "$mode" in
+    alexa|hey_jarvis|off)
+      word="Alexa"
+      [ "$mode" = hey_jarvis ] && word="Hey Jarvis"
+      howto "$(L "Press the middle button on top - the Spot opens $name voice mode. Then just talk." \
+                 "Die mittlere Taste oben drücken - der Spot öffnet den Sprachmodus von $name. Dann einfach sprechen.")" \
+            "$(L "To end the conversation press the button again, say e.g. \"Thank you $name\" or stay silent for about 10 seconds." \
+                 "Zum Beenden die Taste nochmal drücken, z. B. \"Danke $name\" sagen oder ca. 10 Sekunden still sein.")" \
+            "$(if [ "$mode" = off ]; then
+                 L "No wake word: the microphone stays closed until you press the button (voice commands need --wake alexa)." \
+                   "Kein Wake-Word: das Mikrofon bleibt zu, bis du die Taste drückst (Sprachbefehle brauchen --wake alexa)."
+               else
+                 L "Say \"$word\", wait for the beep, then a voice command (music, radio, timer, alarm): docs/$UI_LANG/06-voice-commands.md" \
+                   "Sag \"$word\", warte auf den Piepton, dann einen Sprachbefehl (Musik, Radio, Timer, Wecker): docs/$UI_LANG/06-voice-commands.md"
+               fi)" \
+            "$(L "Switch the assistant later: ./install.sh apps voice --assistant chatgpt|claude" \
+                 "Assistent später wechseln: ./install.sh apps voice --assistant chatgpt|claude")"
+      if ! is_done button; then
+        warn "$(L "The middle button needs its key layout first: ./install.sh button - until then start $name from the Spot Voice app." \
+                  "Die mittlere Taste braucht zuerst ihre Tastenbelegung: ./install.sh button - bis dahin $name aus der Spot-Voice-App starten.")"
+      fi ;;
+    *)
+      howto "$(L "Say \"$wake\" - the Spot opens $name voice mode. Then just talk." \
+                 "Sag \"$wake\" - der Spot öffnet den Sprachmodus von $name. Dann einfach sprechen.")" \
+            "$(L "To end the conversation say e.g. \"Thank you $name\" or stay silent for about 10 seconds." \
+                 "Zum Beenden z. B. \"Danke $name\" sagen oder ca. 10 Sekunden still sein.")" \
+            "$(L "Offline voice commands (music, radio, timer, alarm): docs/$UI_LANG/06-voice-commands.md" \
+                 "Offline-Sprachbefehle (Musik, Radio, Timer, Wecker): docs/$UI_LANG/06-voice-commands.md")" \
+            "$(L "Switch the assistant later: ./install.sh apps voice --assistant chatgpt|claude" \
+                 "Assistent später wechseln: ./install.sh apps voice --assistant chatgpt|claude")" ;;
+  esac
+  hint "$(L "Change the wake mode: ./install.sh voice --wake alexa|hey_jarvis|assistant|off (or in the Spot Voice app)" \
+            "Wake-Modus ändern: ./install.sh voice --wake alexa|hey_jarvis|assistant|off (oder in der Spot-Voice-App)")"
   see_docs 05-voice-assistant.md voice-session architecture
 }
 
 # -------------------------------------------------------------- commands ----
 cmd_status() {
-  local p mark last place
+  local p mark last place wake
   step "$(L "Settings" "Einstellungen") ($(rel "$CONFIG_FILE"))"
   [ -f "$CONFIG_FILE" ] || hint "$(L "(not created yet - the first ./install.sh run asks for the values)" "(noch nicht angelegt - der erste ./install.sh-Lauf fragt die Werte ab)")"
   place="${CFG_PLACE:--}"
   [ "$place" = "-" ] && place="$(L "(none)" "(keiner)")"
   [ -n "$CFG_LAT" ] && place="$place ($CFG_LAT, $CFG_LON)"
+  wake="-"
+  [ -n "$CFG_WAKE" ] && wake="$CFG_WAKE ($(wake_mode_label "$CFG_WAKE" "${CFG_ASSISTANT:-claude}"))"
   printf '   %-12s %s\n' "$(L "Assistant" "Assistent")" "${CFG_ASSISTANT:--}" \
                          "$(L "Language" "Sprache")" "${CFG_LANG:--}" \
                          "$(L "Weather" "Wetter")" "$place" \
                          "$(L "Device" "Gerät")" "${CFG_DEVICE:-USB}" \
                          "Spotify" "${CFG_SPOTIFY:--}" \
                          "$(L "Time zone" "Zeitzone")" "${CFG_TZ:--}" \
-                         "$(L "Wake word" "Wake-Word")" "${CFG_SENSITIVITY:-normal}"
+                         "$(L "Wake word" "Wake-Word")" "${CFG_SENSITIVITY:-normal}" \
+                         "$(L "Wake mode" "Wake-Modus")" "$wake"
   step "$(L "Phases" "Phasen")"
   for p in $ALL_PHASES; do
     if is_done "$p"; then mark="${C_GRN}✓${C_RST}"; else mark="${C_DIM}·${C_RST}"; fi
@@ -524,6 +588,7 @@ main() {
     open-link) cmd_open_link; exit $? ;;
     train) cmd_train; exit $? ;;
     build) build_apps; exit $? ;;
+    button-off) button_off; exit $? ;;
   esac
 
   # Phases in canonical order (whatever order they were typed in).

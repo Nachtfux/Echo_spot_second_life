@@ -10,19 +10,23 @@ Not every request needs Claude or ChatGPT. "Set a timer for ten minutes" or "pla
 
 ## How a command works
 
-1. Say the wake word, for example "Hey Claude".
+1. Say the wake word. Which one depends on the [wake mode](05-voice-assistant.md#alexa-for-commands-claude-via-the-button): "Alexa" in mode `alexa`, "Hey Jarvis" in mode `hey_jarvis`, "Hey Claude" (or "Hey ChatGPT") in mode `assistant`.
 2. You hear a short **beep**. The Spot pauses its own music, if any is playing, and the clock's centre starts to pulse.
 3. Say your command within about **2 seconds**, for example "set a timer for five minutes". The Spot listens until you stop talking, for at most about 7 seconds in total.
 4. Vosk turns what you said into text **on the Spot**, and the command parser checks it against the tables below.
 
-What happens next depends on what the Spot heard:
+For example: "Alexa … set a timer for five minutes", "Alexa … play radio BBC one", "Alexa … louder", "Alexa … wake me up at seven". Make a short pause after "Alexa" and wait for the beep.
 
-| The Spot heard | Result |
-|---|---|
-| A command | It runs and a short confirmation tone plays. For "play …" and "radio …" the music starting is the confirmation (a low error tone if that fails). The assistant does **not** open. |
-| Nothing within 2 seconds | The assistant opens in voice mode (chapter 5). |
-| One or two words that are no command | The assistant opens. The words themselves are not passed on. |
-| More than two words that are no command | Treated as a **false alarm**: a real wake word is followed by a pause, so ongoing talk means the wake word fired on room conversation. A low error tone plays, nothing opens, and music that was playing continues. |
+What happens next depends on what the Spot heard and on the wake mode:
+
+| The Spot heard | "Alexa" or "Hey Jarvis" (modes `alexa`, `hey_jarvis`) | "Hey Claude" (mode `assistant`) |
+|---|---|---|
+| A command | It runs and a short confirmation tone plays. For "play …" and "radio …" the music starting is the confirmation (a low error tone if that fails). The assistant does **not** open. | the same |
+| Nothing within 2 seconds | **Nothing to do:** no tone, nothing opens, and paused music continues. | The assistant opens in voice mode (chapter 5). |
+| One or two words that are no command | **False alarm:** a low error tone plays, nothing opens, and music that was playing continues. | The assistant opens. The words themselves are not passed on. |
+| More than two words that are no command | **False alarm**, as above. | **False alarm**: a real wake word is followed by a pause, so ongoing talk means the wake word fired on room conversation. A low error tone plays, nothing opens, and music that was playing continues. |
+
+The two outcomes without a command differ on purpose. **Nothing to do** means the word fired but nobody said anything after it, for example a false wake on the TV, or "Alexa" said by mistake. There is nothing to report, so there is no tone; the log shows `<word> without a command -> nothing to do`. **False alarm** means someone kept talking without a command; the low error tone tells you the Spot heard something but found no command. The log shows `No command in '…' -> probably a false alarm, not opening the assistant`. The "more than two words" rule only applies in mode `assistant`, where a short reply after "Hey Claude" should still open the assistant. "Alexa" and "Hey Jarvis" never open it, so any words without a command are a false alarm.
 
 Music after a command: after a volume, "next" or "previous" command the music continues by itself. After other commands (for example a timer) it stays paused; say the wake word and "resume" to continue it.
 
@@ -30,7 +34,7 @@ Music after a command: after a volume, "next" or "previous" command the music co
 > Wait for the beep, then say the command in one go. Use the phrases from the tables below. The parser understands many variants, but it does not understand free sentences.
 
 > [!NOTE]
-> Without a Vosk model on the Spot, voice commands are off. The wake word then opens the assistant right away, after a short high beep.
+> Without a Vosk model on the Spot, voice commands are off. In mode `assistant` the wake word then opens the assistant right away, after a short high beep. In the modes `alexa` and `hey_jarvis` the word then does nothing at all, not even a beep (the log shows `<word> without a command -> nothing to do`), so these modes need the Vosk model.
 
 ---
 
@@ -227,7 +231,7 @@ Timers and alarms live in Spot Clock. As soon as one is set, the clock shows it:
 **Stopping a ringing timer or alarm:**
 
 - **Tap the screen**, or
-- say the wake word and **"stop"** (English) or **„stopp"** (German), for example "Hey Claude … stop".
+- say the wake word and **"stop"** (English) or **„stopp"** (German), for example "Alexa … stop" (in mode `assistant`: "Hey Claude … stop").
 
 "Timer off" or „Timer aus" cancels a timer that is still counting down. To silence one that is already ringing, use "stop" or tap the screen.
 
@@ -298,7 +302,7 @@ Spotify is installed by the `apps` phase if you said yes (or with `--spotify`). 
 
    The line `Vosk speech model on the Spot (vosk-en)` (or `vosk-de`) must show ✓.
 2. In the Spot Voice app the status line reads `Voice commands (vosk-en): yes`.
-3. Say "Hey Claude", wait for the beep, and say "set a timer for one minute". You hear a confirmation tone, and an orange arc appears on the clock's rim. After a minute it rings; tap the screen to stop it.
+3. Say "Alexa" (in mode `assistant`: "Hey Claude"), wait for the beep, and say "set a timer for one minute". You hear a confirmation tone, and an orange arc appears on the clock's rim. After a minute it rings; tap the screen to stop it.
 4. Without speaking, use the `COMMAND` broadcast from the tips above and read the log.
 
 ---
@@ -311,6 +315,7 @@ Spotify is installed by the `apps` phase if you said yes (or with `--spotify`). 
 | A station is not found or the wrong one plays | [Radio station not found](09-troubleshooting.md#radio-station-not-found) |
 | "Play …" does nothing or Spotify does not start | [Spotify does not play](09-troubleshooting.md#spotify-does-not-play) |
 | The wake word itself does not react | [The wake word does not react](09-troubleshooting.md#the-wake-word-does-not-react) |
+| Another Echo in the room answers "Alexa" too | [Other Echo devices answer "Alexa" too](09-troubleshooting.md#other-echo-devices-answer-alexa-too) |
 
 ---
 [← 5 · Voice assistant: Claude or ChatGPT](05-voice-assistant.md) · [Overview](../../README.md) · [7 · The clock →](07-clock.md)

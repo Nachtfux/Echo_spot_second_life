@@ -12,6 +12,9 @@ Das ist das Herzstück des Projekts. Nach diesem Kapitel funktioniert dein Spot 
 4. Wenn 10 Sekunden lang niemand mit Claude redet, geht das Gespräch in die Pause (tiefer Ton). „Hey Claude“ macht weiter.
 5. Das Gespräch endet mit „Danke Claude“ (fallender Doppelton), nach 60 Sekunden Pause oder auf einem der anderen Wege. Der Spot geht zurück zur Uhr und wartet auf das nächste Wake-Word.
 
+> [!TIP]
+> Ist die mittlere Taste eingerichtet (`./install.sh button`), empfiehlt sich eine andere Aufteilung: „Alexa“ startet nur Sprachbefehle, und die mittlere Taste startet und beendet Claude. Siehe [Alexa für Befehle, Claude per Taste](#alexa-für-befehle-claude-per-taste).
+
 > [!WARNING]
 > Der freihändige Sprachmodus antwortet **jedem**, der im Raum spricht, nicht nur dir. Solange Claudes Mikrofon offen ist, hört und transkribiert Claude alles, was in der Nähe des Spot gesagt wird, auch den Fernseher. Der Spot hilft so: Redet 10 Sekunden niemand mit Claude, schaltet er Claudes Mikrofon stumm ([Pause](#pause-wenn-niemand-mit-claude-redet)). Geräusche im Raum halten das Gespräch dabei nicht offen. Sagt Claude, dass es nicht gemeint war („Klingt, als würdest du gerade mit … reden“), geht das Gespräch sofort in die Pause. Ein [Tipp für Claudes Einstellungen](#tipp-claude-auf-den-lautsprecher-einstellen) hilft zusätzlich.
 
@@ -109,7 +112,7 @@ Claude meldet dich mit einem Link an, den du per E-Mail bekommst. Dieser Link mu
 ./install.sh voice
 ```
 
-Diese Phase läuft von allein. Sie stellt dir zwei Fragen: zuerst nach der Echounterdrückung, dann nach der Bedienungshilfe. Jeden ihrer Schritte findest du unter [Was der Installer für dich erledigt](#was-der-installer-für-dich-erledigt).
+Diese Phase läuft von allein. Sie stellt dir zwei Fragen: zuerst nach der Echounterdrückung, dann nach der Bedienungshilfe. Beim ersten Mal fragt sie außerdem, auf welches Wort Spot Voice hören soll (den [Wake-Modus](#alexa-für-befehle-claude-per-taste)). Jeden ihrer Schritte findest du unter [Was der Installer für dich erledigt](#was-der-installer-für-dich-erledigt).
 
 ### Die Echounterdrückung: dem Assistenten ins Wort fallen
 
@@ -176,9 +179,77 @@ Ohne Bedienungshilfe öffnet das Wake-Word zwar die Assistenten-App, aber nieman
 
 ---
 
+## Alexa für Befehle, Claude per Taste
+
+Das trainierte „Hey Claude“-Modell ist nicht perfekt: In einem echten Raum überhört es deine Stimme manchmal, und ab und zu löst es von selbst aus. Dann öffnet sich Claude und fängt an zu reden, obwohl niemand gefragt hat. Deshalb kann Spot Voice die beiden Aufgaben trennen:
+
+- Ein kurzes, vortrainiertes Wort, **„Alexa“**, startet nur die [Offline-Sprachbefehle](06-voice-commands.md): Musik, Radio, Timer, Wecker, Lautstärke. Den Assistenten öffnet es nie.
+- Der Assistent startet und endet mit der **mittleren Taste** oben.
+
+Dafür braucht es die Phase `button` des Installers. Sie macht die mittlere Taste zur Sprechtaste (siehe [unten](#die-mittlere-taste)). Auf welches Wort Spot Voice hört, legt der **Wake-Modus** fest:
+
+| Wake-Modus | Hört außerhalb eines Gesprächs auf | Nach dem Wort | Assistent starten |
+|---|---|---|---|
+| `alexa` | „Alexa“ (`alexa_v0.1.onnx`, das vortrainierte Modell von openWakeWord, steckt in der App) | Ein Sprachbefehl läuft; den Assistenten öffnet es nie. | mittlere Taste |
+| `hey_jarvis` | „Hey Jarvis“ (`hey_jarvis_v0.1.onnx`, ebenfalls vortrainiert und eingebaut) | wie `alexa`; für Wohnungen mit anderen Echo-Geräten, die auch auf „Alexa“ antworten würden | mittlere Taste |
+| `assistant` | das Wake-Word des Assistenten, „Hey Claude“ oder „Hey ChatGPT“ | wie bisher: Ein Befehl läuft, sonst öffnet sich der Assistent (siehe [Ein Gespräch, Schritt für Schritt](#ein-gespräch-schritt-für-schritt)). | Wake-Word oder mittlere Taste |
+| `off` | nichts: Außerhalb von Gesprächen bleibt das Mikrofon zu. | – | mittlere Taste |
+
+Von sich aus steht Spot Voice auf `assistant`, damit das Wake-Word auch auf einem Spot ohne die Phase `button` bei Claude ankommt. Der Installer fragt nach dem Modus. Er empfiehlt `alexa`, wenn die Tastenbelegung für die mittlere Taste auf dem Spot aktiv ist (oder du der Phase `button` gerade zugestimmt hast), sonst `assistant`.
+
+> [!WARNING]
+> Mit `alexa`, `hey_jarvis` oder `off`, aber ohne die Phase `button` bleibt die mittlere Taste die Ein/Aus-Taste. Dann lässt sich der Assistent nur noch aus der App Spot Voice starten („Test: Claude jetzt starten“).
+
+**Einrichten:**
+
+```bash
+./install.sh button                 # mittlere Taste als Sprechtaste; startet den Spot neu
+./install.sh voice --wake alexa     # oder hey_jarvis, assistant, off
+```
+
+Ohne Installer: In der App Spot Voice unter **„Wake-Word“** Alexa, Hey Jarvis, Hey Claude oder Aus wählen, oder `adb shell am broadcast -a ai.pocket.heyclaude.SET_THRESHOLD -p ai.pocket.heyclaude --es wake_mode alexa` schicken. Spot Voice stellt innerhalb von etwa 2 Sekunden um.
+
+### Die mittlere Taste
+
+`./install.sh button` legt eine kleine Datei mit einer Tastenbelegung auf den Spot (`/data/system/devices/keylayout/mtk-kpd.kl`). Sie macht aus der mittleren Taste oben, die LineageOS als Ein/Aus-Taste nutzt, eine Taste, die die Bedienungshilfe von Spot Voice abfängt:
+
+| Du … | Was passiert |
+|---|---|
+| drückst kurz, und kein Gespräch läuft | Ein Gespräch beginnt: hoher Piepton, der Assistent öffnet sich im Sprachmodus in einem neuen Chat. Es gibt keine Prüfung auf einen Sprachbefehl: Sprich, sobald der Sprachbildschirm offen ist. |
+| drückst kurz während eines Gesprächs | Das Gespräch endet (fallender Doppelton), auch in der Pause. Der Spot kehrt zur Uhr zurück. |
+| hältst sie 1 Sekunde gedrückt | Der Bildschirm geht aus, wie bisher bei der Ein/Aus-Taste. Ein laufendes Gespräch endet. |
+
+Ist der Bildschirm aus, schaltet ein kurzer Druck ihn wieder ein. Die Taste braucht die Bedienungshilfe („Spot Voice Auto-Tap“); ohne sie tut die Taste nichts. Was der Installer genau tut, steht unter [Phase `button`](#phase-button). `./install.sh button-off` löscht die Datei und startet den Spot neu; dann ist die Taste wieder die Ein/Aus-Taste.
+
+> [!NOTE]
+> Die Phase `button` braucht „Debugging als Root“ (Kapitel 4) und startet den Spot neu. Dabei schaltet sich adb über WLAN ab: Der Installer wartet, bis der Spot über USB wieder da ist, oder du schaltest **„ADB über Netzwerk“** in den Entwickleroptionen wieder ein.
+
+### Während eines Gesprächs
+
+Hier ändert sich nichts, egal welcher Wake-Modus eingestellt ist. Du kannst dem Assistenten ins Wort fallen (mit Echounterdrückung), „Hey Claude“ holt ein Gespräch aus der Pause oder unterbricht den Assistenten, und „Danke Claude“, „Stopp Claude“ oder ein bloßes „Stopp.“ beenden es, wie unten beschrieben. „Alexa“ und „Hey Jarvis“ sind während eines Gesprächs nicht aktiv; Sprachbefehle gehen wieder, sobald es vorbei ist.
+
+### Nach „Alexa“
+
+Sag „Alexa“, warte auf den kurzen Piepton und sag dann den Befehl, zum Beispiel „Alexa … stell einen Timer auf fünf Minuten“ (alle Befehle stehen in [Kapitel 6](06-voice-commands.md)). Sagst du nach dem Piepton nichts, passiert nichts: kein Fehlerton, und Musik, die angehalten wurde, spielt weiter. Wörter, die kein Befehl sind, gelten als Fehlalarm: ein tiefer Fehlerton, nichts öffnet sich. Ohne das Vosk-Sprachmodell für die Sprachbefehle kann „Alexa“ nichts tun, deshalb hörst du danach gar nichts: keinen Piepton, keinen Ton. Am besten klappt „Alexa“ allein. „Hey Alexa“ geht auch, wird aber öfter überhört.
+
+### Fehlauslösungen
+
+So oft hat jedes Wort auf 10,7 Stunden Validierungsaudio von openWakeWord (Sprache, Musik, Fernsehen) fälschlich ausgelöst. Eine zweite Auslösung innerhalb von 2 Sekunden nach der ersten zählt nicht mit.
+
+| Regel (Schwelle / Fenster) | „Alexa“ | „Hey Jarvis“ | „Hey Claude“ v2 |
+|---|---|---|---|
+| 0,5 / 2 (Befehlswort mit `--sensitivity high`) | 1,31 pro Stunde | 0,19 | 2,80 |
+| 0,5 / 3 (Standard für das Befehlswort) | 0,56 | 0,19 | 1,12 |
+| 0,6 / 3 | 0,37 | 0,09 | 0,93 |
+| 0,5 / 4 (Befehlswort mit `--sensitivity low`) | 0,09 | 0 | 0,37 |
+
+Lies diese Zahlen mit Vorsicht. Der Validierungsdatensatz gehört zu openWakeWord und wurde wahrscheinlich beim Abstimmen des „Alexa“-Modells benutzt. In echten Räumen kann es also schlechter aussehen. Auf echten Aufnahmen mit Geräuschen und Hall (dem Testsatz von Picovoice) nennt openWakeWord für „Alexa“ etwa 4 % überhörte Rufe bei etwa 0,5 Fehlauslösungen pro Stunde. Wie gut „Alexa“ dich auf einem echten Spot hört, wird noch getestet. Eine falsche „Alexa“ kostet aber wenig: Meist hörst du nur einen Piepton, vielleicht einen tiefen Fehlerton. Den Assistenten öffnet sie nie.
+
+---
+
 ## Ein Gespräch, Schritt für Schritt
 
-Das Beispiel nutzt Claude. Mit ChatGPT läuft es genauso.
+Das Beispiel nutzt Claude im Wake-Modus `assistant`, in dem „Hey Claude“ das Gespräch startet. Mit ChatGPT läuft es genauso. Mit der [mittleren Taste](#die-mittlere-taste) ersetzt ein kurzer Druck die Schritte 2 und 3: Du hörst den hohen Piepton, und der Sprachmodus öffnet sich ohne Prüfung auf einen Sprachbefehl.
 
 <p align="center">
   <img src="../images/shot-claude-voice.png" alt="Sprachmodus von Claude auf dem runden Display des Echo Spot, deutsche Oberfläche; das Transkript ist zum Schutz der Privatsphäre unscharf gemacht" width="280">
@@ -195,20 +266,22 @@ Das Beispiel nutzt Claude. Mit ChatGPT läuft es genauso.
 8. **Ende.** Sag **„Danke Claude“** (oder nimm einen der anderen Wege aus [Gespräch beenden](#gespräch-beenden)). Du hörst einen fallenden Doppelton. Der Sprachmodus von Claude schließt sich, der Spot kehrt zur Uhr zurück, und der orange Lichtring zeigt, dass er wieder zuhört.
 
 > [!IMPORTANT]
-> **Sag das Wake-Word allein und warte auf den Sprachmodus.** Was du direkt nach dem Wake-Word sagst, wird auf einen Offline-Sprachbefehl geprüft. Es wird **nicht** an Claude weitergegeben. Sagst du mehr als zwei Wörter, die kein Befehl sind (zum Beispiel „Hey Claude, wie wird das Wetter morgen“), hält der Spot das für einen Fehlalarm aus einem Gespräch im Raum. Er spielt einen tiefen Fehlerton und öffnet Claude nicht. Ein oder zwei zusätzliche Wörter („Hey Claude, hallo“) öffnen Claude zwar, gehen aber verloren. Warte, bis der Sprachmodus da ist, und stell dann deine Frage.
+> **Sag das Wake-Word allein und warte auf den Sprachmodus** (Wake-Modus `assistant`). Was du direkt nach dem Wake-Word sagst, wird auf einen Offline-Sprachbefehl geprüft. Es wird **nicht** an Claude weitergegeben. Sagst du mehr als zwei Wörter, die kein Befehl sind (zum Beispiel „Hey Claude, wie wird das Wetter morgen“), hält der Spot das für einen Fehlalarm aus einem Gespräch im Raum. Er spielt einen tiefen Fehlerton und öffnet Claude nicht. Ein oder zwei zusätzliche Wörter („Hey Claude, hallo“) öffnen Claude zwar, gehen aber verloren. Warte, bis der Sprachmodus da ist, und stell dann deine Frage.
 
 ---
 
 ## Wake-Words und Stoppwörter
 
-| Assistent | Wake-Word (startet; im Gespräch: „hör mir zu“) | Stoppwort (beendet, auf dem Spot erkannt) |
+Außerhalb eines Gesprächs hört Spot Voice auf das Wort des [Wake-Modus](#alexa-für-befehle-claude-per-taste): „Alexa“ oder „Hey Jarvis“ für Sprachbefehle, das Wake-Word des Assistenten im Modus `assistant`, nichts im Modus `off`. Während eines Gesprächs hört es immer auf Wake-Word und Stoppwort des Assistenten, egal in welchem Modus:
+
+| Assistent | Wake-Word (Modus `assistant`: startet; im Gespräch: „hör mir zu“) | Stoppwort (beendet, auf dem Spot erkannt) |
 |---|---|---|
 | Claude | „Hey Claude“ | „Danke Claude“, „Claude stopp“, „Stopp Claude“, „Tschüss Claude“, „Sei still Claude“ |
 | ChatGPT | „Hey ChatGPT“ | „Danke ChatGPT“, „ChatGPT stopp“, „thanks ChatGPT“ |
 
 Zwei Dinge hören zu, und sie arbeiten verschieden:
 
-- **Das Stoppwort-Modell** läuft auf dem Spot selbst, auf seinem eigenen Mikrofon. Es hört dich **immer**, auch während Claude spricht und auch in der Pause, wenn Claudes Mikrofon stumm ist. Wake-Word und Stoppwort sind kleine neuronale Netze ([openWakeWord](https://github.com/dscripka/openWakeWord)). Die trainierten Modelle für Claude und ChatGPT liegen diesem Projekt in `models/` bei. Sie wurden mit synthetischen deutschen und englischen Stimmen trainiert. Kapitel 8 zeigt, wie du eigene trainierst.
+- **Das Stoppwort-Modell** läuft auf dem Spot selbst, auf seinem eigenen Mikrofon. Es hört dich **immer**, auch während Claude spricht und auch in der Pause, wenn Claudes Mikrofon stumm ist. Wake-Word und Stoppwort sind kleine neuronale Netze ([openWakeWord](https://github.com/dscripka/openWakeWord)). Die trainierten Modelle für Claude und ChatGPT liegen diesem Projekt in `models/` bei. Sie wurden mit synthetischen deutschen und englischen Stimmen trainiert. Kapitel 8 zeigt, wie du eigene trainierst. „Alexa“ und „Hey Jarvis“ sind die eigenen, vortrainierten Modelle von openWakeWord und stecken in der App.
 - **Die Prüfung des Transkripts.** EchoGuard liest die neuen Zeilen, die die App auf den Bildschirm schreibt, und sucht dort eine Verabschiedung. Das klappt nur, **solange Claude dich hört**: mit Echounterdrückung immer, ohne sie nur, solange Claude gerade nicht spricht. In der Pause ist Claudes Mikrofon stumm, dann wirkt nur das Stoppwort-Modell. Die App muss außerdem ein Transkript zeigen.
 
 Diese Sätze beenden ein Gespräch zuverlässig:
@@ -223,7 +296,7 @@ Diese Sätze beenden ein Gespräch zuverlässig:
 Typische Verhörer des Namens wie „Cloud“ oder „Klaud“ zählen auch. Alle Wörter, die die Prüfung kennt, stehen in [Kapitel 10](10-architecture.md#abschiedsformeln-im-transkript).
 
 > [!NOTE]
-> **Notlösung „Alexa“.** Gibt es für den gewählten Assistenten kein trainiertes Wake-Word-Modell, nimmt Spot Voice das eingebaute **„Alexa“**-Modell von openWakeWord. Das passt ja zum Echo Spot. Der Installer warnt dich dann: `models/hey_chatgpt.onnx oder models/danke_chatgpt.onnx fehlt - Spot Voice nutzt für ChatGPT das eingebaute Wake-Word "Alexa", bis ein trainiertes Modell da ist.` Ohne Stoppwort-Modell beendest du das Gespräch mit einer Verabschiedung im Transkript, mit der Ein/Aus-Taste oder über die Pause. Soll das Wake-Word das Gespräch stattdessen beenden, stell `--es wake_in_session end` ein ([Das Gespräch einstellen](#das-gespräch-einstellen)).
+> **„Alexa“ als Notlösung im Modus `assistant`.** Gibt es für den gewählten Assistenten kein trainiertes Wake-Word-Modell, nimmt Spot Voice das eingebaute **„Alexa“**-Modell von openWakeWord als Wake-Word des Assistenten. Der Installer warnt dich dann: `models/hey_chatgpt.onnx oder models/danke_chatgpt.onnx fehlt - Spot Voice nutzt für ChatGPT das eingebaute Wake-Word "Alexa", bis ein trainiertes Modell da ist.` Nur in diesem Fall öffnet „Alexa“ den Assistenten; im Modus `alexa` startet es nur Sprachbefehle. Ohne Stoppwort-Modell beendest du das Gespräch mit einer Verabschiedung im Transkript, mit der mittleren Taste oder über die Pause. Soll das Wake-Word das Gespräch stattdessen beenden, stell `--es wake_in_session end` ein ([Das Gespräch einstellen](#das-gespräch-einstellen)).
 
 ---
 
@@ -249,7 +322,7 @@ Beide Zeiten kannst du ändern: [Das Gespräch einstellen](#das-gespräch-einste
 
 ## Gespräch beenden
 
-Jeder dieser Wege funktioniert. Danach kehrt der Spot zur Uhr zurück und hört wieder auf das Wake-Word. Beendet Spot Voice das Gespräch selbst (Stoppwort, Transkript, Pause, Obergrenze), hörst du vorher einen fallenden Doppelton.
+Jeder dieser Wege funktioniert. Danach kehrt der Spot zur Uhr zurück und hört wieder auf das Wake-Word. Beendet Spot Voice das Gespräch selbst (Stoppwort, Transkript, Pause, mittlere Taste, Obergrenze), hörst du vorher einen fallenden Doppelton.
 
 | Du … | Was passiert |
 |---|---|
@@ -260,9 +333,10 @@ Jeder dieser Wege funktioniert. Danach kehrt der Spot zur Uhr zurück und hört 
 | lässt das Gespräch **60 Sekunden in der Pause** | Das Gespräch endet. |
 | sagst nach dem Öffnen nichts, und Claude antwortet nie (meist ein Fehlalarm) | Nach 10 Sekunden endet das Gespräch, ohne Pause. |
 | tippst auf den **Beenden-Button** der App („Beenden“) | Der Sprachmodus schließt sich ganz normal. |
-| drückst die **Ein/Aus-Taste** (die mittlere Taste oben, unter LineageOS dient sie als Ein/Aus-Taste) | Der Bildschirm geht aus, die Sitzung endet, und die Uhr kommt nach vorn. |
+| drückst kurz die **mittlere Taste** oben (nach `./install.sh button`) | Spot Voice beendet das Gespräch und drückt den Beenden-Button, auch in der Pause. Im Log steht der Grund `button`. |
+| hältst die **mittlere Taste** 1 Sekunde gedrückt, oder drückst sie ohne die Phase `button` (dann ist sie die Ein/Aus-Taste) | Der Bildschirm geht aus, die Sitzung endet, und die Uhr kommt nach vorn. |
 | gehst **zum Startbildschirm** (verlässt die App) | Beim Verlassen der App beendet Spot Voice die Sitzung über die Benachrichtigung der App selbst. So redet sie nicht im Hintergrund weiter. |
-| bist **30 Minuten** in einer Sitzung | Das ist die Obergrenze für eine Sitzung. Sag danach einfach wieder „Hey Claude“. |
+| bist **30 Minuten** in einer Sitzung | Das ist die Obergrenze für eine Sitzung. Sag danach einfach wieder „Hey Claude“, oder drück die mittlere Taste. |
 
 **Was nicht beendet:** „Danke“ allein, „Okay“, „Warte“, „Moment“, „Pause“, „Claude“ allein und „Hey Claude“.
 
@@ -303,7 +377,7 @@ Kurze Töne sagen dir, was der Spot gerade tut, ohne dass du hinschauen musst:
 
 | Ton | Bedeutung |
 |---|---|
-| hoher Piepton | „Ich höre dich“: nach dem Wake-Word, beim Weitermachen nach der Pause, beim Unterbrechen |
+| hoher Piepton | „Ich höre dich“: nach dem Wake-Word oder einem Druck auf die mittlere Taste, beim Weitermachen nach der Pause, beim Unterbrechen |
 | tiefer Ton | Pause: Claudes Mikrofon ist stumm, „Hey Claude“ macht weiter |
 | fallender Doppelton | Spot Voice hat das Gespräch beendet. |
 
@@ -356,6 +430,16 @@ Warum Fenster? Eine frühere Einstellung mit 0,7 / 2 Fenstern hat dich besser ge
 
 Der Installer nutzt für beide Assistenten dieselben Schwellen.
 
+**Das Befehlswort hat eigene Werte.** „Alexa“ und „Hey Jarvis“ (Wake-Modi `alexa` und `hey_jarvis`) haben eine eigene Schwelle und Fensterzahl, denn eine falsche „Alexa“ öffnet nie den Assistenten, und ein überhörter Ruf stört mehr. `--sensitivity` stellt beides ein:
+
+| Empfindlichkeit (`--sensitivity`) | Befehlswort („Alexa“, „Hey Jarvis“): Schwelle / Fenster | Wake-Word des Assistenten: Schwelle / Fenster |
+|---|---|---|
+| `high` | `0.5` / `2` | `0.6` / `3` |
+| `normal` (Standard) | `0.5` / `3` | `0.6` / `4` |
+| `low` | `0.5` / `4` | `0.6` / `5` |
+
+Die Fehlauslösungen pro Stunde dieser Regeln stehen in der [Tabelle zu den Fehlauslösungen](#fehlauslösungen). Das Wake-Word des Assistenten behält in jedem Modus seine eigenen Werte, denn es hört auch während eines Gesprächs zu.
+
 ### So änderst du sie
 
 **Mit dem Installer** (die Einstellung wird gespeichert und bei jedem späteren `./install.sh voice` wieder gesetzt):
@@ -370,22 +454,29 @@ Der Installer nutzt für beide Assistenten dieselben Schwellen.
 ```bash
 adb shell am broadcast -a ai.pocket.heyclaude.SET_THRESHOLD -p ai.pocket.heyclaude \
   --ef wake 0.6 --ef stop 0.5 --ei frames 4
+# das Befehlswort und der Wake-Modus:
+adb shell am broadcast -a ai.pocket.heyclaude.SET_THRESHOLD -p ai.pocket.heyclaude \
+  --es wake_mode alexa --ef cmd_wake 0.5 --ei cmd_frames 3
 ```
 
 | Extra | Bedeutung | Erlaubter Bereich |
 |---|---|---|
-| `--ef wake` | Schwelle des Wake-Words | 0.05–0.99 |
+| `--ef wake` | Schwelle des Wake-Words des Assistenten (Modus `assistant` und während eines Gesprächs) | 0.05–0.99 |
 | `--ef stop` | Schwelle des Stoppworts | 0.05–0.99 |
-| `--ei frames` | wie viele 80-ms-Fenster hintereinander der Wake-Wert über der Schwelle bleiben muss | 1–10 |
+| `--ei frames` | wie viele 80-ms-Fenster hintereinander der Wake-Wert des Assistenten über der Schwelle bleiben muss | 1–10 |
+| `--es wake_mode` | auf welches Wort Spot Voice außerhalb eines Gesprächs hört ([Wake-Modus](#alexa-für-befehle-claude-per-taste)); jeder andere Wert wird mit einer Warnung im Log ignoriert | `alexa`, `hey_jarvis`, `assistant`, `off` |
+| `--ef cmd_wake` | Schwelle des Befehlsworts („Alexa“, „Hey Jarvis“) | 0.05–0.99 |
+| `--ei cmd_frames` | wie viele 80-ms-Fenster hintereinander der Wert des Befehlsworts über seiner Schwelle bleiben muss | 1–10 |
 
-Jedes Extra ist optional, du kannst also auch nur eins ändern. Derselbe Broadcast stellt auch das Gespräch ein (Duplex, Pause, Töne, neuer Chat), siehe [Das Gespräch einstellen](#das-gespräch-einstellen). Das Ergebnis prüfst du mit `adb logcat -d -s HeyClaude | grep Thresholds`. Dort steht dann eine Zeile wie `Thresholds: wake=0.6 stop=0.5 frames=4 newChat=true duplex=true wakeInSession=interrupt idle=10s park=60s earcons=true`.
+Jedes Extra ist optional, du kannst also auch nur eins ändern. Derselbe Broadcast stellt auch das Gespräch ein (Duplex, Pause, Töne, neuer Chat), siehe [Das Gespräch einstellen](#das-gespräch-einstellen). Das Ergebnis prüfst du mit `adb logcat -d -s HeyClaude | grep Thresholds`. Dort steht dann eine Zeile wie `Thresholds: wake=0.6 stop=0.5 frames=4 newChat=true duplex=true wakeInSession=interrupt idle=10s park=60s earcons=true wakeMode=alexa cmdWake=0.5/3`.
 
-**Auf dem Spot** in der App Spot Voice: Der Regler **„Schwelle“** (0,20–0,90) ändert die Schwelle des Wake-Words. Der **„Mikrofon-Test“** zeigt live den Mikrofonpegel und den Wake-Score. Er läuft nur, solange das Zuhören gestoppt ist. Tippe also vorher auf „Zuhören stoppen“. Sag „Hey Claude“ von deinem üblichen Platz aus und schau, wie hoch der Wert steigt.
+**Auf dem Spot** in der App Spot Voice: Der Regler **„Schwelle“** (0,20–0,90) ändert die Schwelle des aktiven Worts: in den Modi Alexa und Hey Jarvis die des Befehlsworts, sonst die des Wake-Words des Assistenten. Seine Beschriftung sagt, welche. Der **„Mikrofon-Test“** zeigt live den Mikrofonpegel und den Wake-Score. Er läuft nur, solange das Zuhören gestoppt ist. Tippe also vorher auf „Zuhören stoppen“. Sag das aktive Wort („Alexa“ oder „Hey Jarvis“ in diesen Modi, sonst „Hey Claude“) von deinem üblichen Platz aus und schau, wie hoch der Wert steigt.
 
 > [!TIP]
 > - Sprich in Richtung Spot und mach nach „Hey Claude“ eine kurze Pause.
 > - Die meisten Fehlauslösungen kommen von einem Fernseher oder Radio in der Nähe. Stell den Spot weiter weg oder nimm `--sensitivity low`.
 > - Am besten hilft gegen beides ein Wake-Word, das mit deiner eigenen Stimme trainiert ist: [Kapitel 8](08-wakeword-training.md).
+> - Oder halte Fehlauslösungen ganz von Claude fern: Lass „Alexa“ die Sprachbefehle starten und starte Claude mit der mittleren Taste ([Alexa für Befehle, Claude per Taste](#alexa-für-befehle-claude-per-taste)).
 
 ---
 
@@ -435,7 +526,7 @@ Es gibt drei Wege. Nur der Installer erledigt alles.
 adb shell am broadcast -a ai.pocket.heyclaude.SET_ASSISTANT -p ai.pocket.heyclaude --es assistant chatgpt
 ```
 
-Weg 2 und 3 schalten nur um. Sie installieren nichts. Die andere App muss schon installiert und angemeldet sein, und ihr Wake-Word-Modell muss schon auf dem Spot liegen. Sonst ist das Wake-Word „Alexa“. Die Empfindlichkeit gilt für beide Assistenten.
+Weg 2 und 3 schalten nur um. Sie installieren nichts. Die andere App muss schon installiert und angemeldet sein, und ihr Wake-Word-Modell muss schon auf dem Spot liegen. Sonst ist das Wake-Word im Modus `assistant` „Alexa“. Empfindlichkeit und Wake-Modus gelten für beide Assistenten.
 
 ---
 
@@ -460,12 +551,13 @@ Du öffnest sie über die App-Liste (auf die Uhr tippen, dann **Spot Voice**). V
 
 | Teil | Was er zeigt oder tut |
 |---|---|
-| Status | `Hört zu · 0,00` (Zustand und aktueller Wake-Score), das benutzte Wake-Word-Modell (zum Beispiel `Modell: hey_claude (external)`) und ja/nein-Zeilen für `Mikrofon-Recht`, `Bedienungshilfe`, `Overlay-Recht`, die Assistenten-App (`Claude-App`) und `Sprachbefehle (vosk-de)`. |
+| Status | `Hört zu · 0,00` (Zustand und aktueller Wake-Score), das aktive Wort (zum Beispiel `Modell: hey_claude (external)` oder im Modus `alexa` `alexa_v0.1 (commands)`), eine Zeile zum Wake-Modus (`Sprachbefehle: Alexa · Claude: mittlere Taste`, `Wake-Word: Hey Claude` oder `Wake-Word aus · Claude: mittlere Taste`) und ja/nein-Zeilen für `Mikrofon-Recht`, `Bedienungshilfe`, `Overlay-Recht`, die Assistenten-App (`Claude-App`) und `Sprachbefehle (vosk-de)`. |
 | Buttons für fehlende Rechte | „Mikrofon erlauben“, „Bedienungshilfe aktivieren“, „Overlay-Recht erteilen“. Jeder erscheint nur, solange das jeweilige Recht fehlt. |
 | Zuhören starten / Zuhören stoppen | Schaltet das Lauschen auf das Wake-Word ein oder aus. Hast du es hier ausgeschaltet, bleibt es auch nach einem Neustart aus. |
 | Assistent | Claude oder ChatGPT. |
 | Sprache der Sprachbefehle | Deutsch oder English (Kapitel 6). |
-| Schwelle | Der Regler für die Schwelle des Wake-Words. |
+| Wake-Word | Alexa, Hey Jarvis, Hey Claude (oder Hey ChatGPT) oder Aus: der [Wake-Modus](#alexa-für-befehle-claude-per-taste). Spot Voice stellt innerhalb von etwa 2 Sekunden um. |
+| Schwelle | Der Regler für die Schwelle des aktiven Worts: in den Modi Alexa und Hey Jarvis die des Befehlsworts, sonst die des Wake-Words des Assistenten. Die Beschriftung sagt, welche. |
 | Mikrofon-Test | Pegel und Wake-Score live, solange das Zuhören gestoppt ist. |
 | Test: Claude jetzt starten | Startet den Sprachmodus, als hättest du das Wake-Word gesagt. |
 
@@ -493,7 +585,8 @@ Spot Voice startet nach einem Neustart von selbst.
 5. Kopiert das Wake-Word- und das Stoppwort-Modell deines Assistenten aus `models/` auf den Spot. Fehlen sie, warnt er, dass „Alexa“ benutzt wird.
 6. Lädt das kleine Offline-Sprachmodell von Vosk für deine Sprache (etwa 50 MB), prüft seine SHA-256-Prüfsumme und kopiert es auf den Spot. Liegt das Modell schon dort, überspringt er das (`--force` kopiert es neu).
 7. Schaltet die Bedienungshilfe ein, nach deinem `[j/N]`.
-8. Stellt Assistent, Sprache der Sprachbefehle, Empfindlichkeit und Duplex per Broadcast ein (`--ez duplex true`, wenn die Echounterdrückung läuft, sonst `false`) und startet das Zuhören.
+8. Fragt beim ersten Mal nach dem [Wake-Modus](#alexa-für-befehle-claude-per-taste) (oder nimmt `--wake alexa|hey_jarvis|assistant|off`) und merkt ihn sich. Er empfiehlt `alexa`, wenn die Tastenbelegung für die mittlere Taste auf dem Spot aktiv ist, sonst `assistant`, nennt `hey_jarvis` für Wohnungen mit anderen Echo-Geräten und warnt, wenn `alexa`, `hey_jarvis` oder `off` den Assistenten ohne Taste lassen würden.
+9. Stellt Assistent, Sprache der Sprachbefehle, Empfindlichkeit (für das Wake-Word des Assistenten und das Befehlswort), Wake-Modus und Duplex per Broadcast ein (`--ez duplex true`, wenn die Echounterdrückung läuft, sonst `false`) und startet das Zuhören.
 
 `./install.sh --dry-run voice` zeigt jeden Befehl an, statt ihn auszuführen. Die letzten Schritte sehen so aus:
 
@@ -501,14 +594,47 @@ Spot Voice startet nach einem Neustart von selbst.
 ==> Assistent, Sprache und Schwellen einstellen
 + adb shell am broadcast -a ai.pocket.heyclaude.SET_ASSISTANT -p ai.pocket.heyclaude --es assistant claude
 + adb shell am broadcast -a ai.pocket.heyclaude.SET_LANG -p ai.pocket.heyclaude --es lang de
-+ adb shell am broadcast -a ai.pocket.heyclaude.SET_THRESHOLD -p ai.pocket.heyclaude --ef wake 0.6 --ef stop 0.5 --ei frames 4 --ez duplex false
++ adb shell am broadcast -a ai.pocket.heyclaude.SET_THRESHOLD -p ai.pocket.heyclaude --ef wake 0.6 --ef stop 0.5 --ei frames 4 --ez duplex false --es wake_mode assistant --ef cmd_wake 0.5 --ei cmd_frames 3
 [ok] Assistent=claude, Sprache=de, wake=0.6/4 Fenster (normal), stop=0.5
+[ok] Wake-Modus assistant: Hey Claude → Claude + Sprachbefehle (Schwelle/Fenster 0.6/4)
      Halbduplex: "Hey Claude" unterbricht den Assistenten
 + adb shell am start-foreground-service -n ai.pocket.heyclaude/.WakeWordService
 [ok] Spot Voice hört zu.
 ```
 
-Ein Probelauf schaltet nichts ein und zeigt deshalb `--ez duplex false`. Läuft die Echounterdrückung, steht dort `--ez duplex true` und `[ok] Vollduplex: du kannst dem Assistenten ins Wort fallen`.
+Ein Probelauf schaltet nichts ein und zeigt deshalb `--ez duplex false`. Läuft die Echounterdrückung, steht dort `--ez duplex true` und `[ok] Vollduplex: du kannst dem Assistenten ins Wort fallen`. Ein Probelauf sieht auch keine Tastenbelegung, deshalb ist der empfohlene Wake-Modus dort `assistant`.
+
+### Phase `button`
+
+`./install.sh button` macht die mittlere Taste zur Sprechtaste ([Die mittlere Taste](#die-mittlere-taste)). Die Phase läuft nach `clock` und vor `verify`, weil sie den Spot neu startet.
+
+1. Erklärt, was sich ändert, und fragt `[j/N]`. Standard ist Nein, weil der Spot neu startet. Ist die Tastenbelegung schon aktiv, lässt sie die Frage aus und stellt nur den Wake-Modus ein (Schritt 6), außer du startest sie mit `--force`.
+   Antwortest du mit Nein, gilt die Phase als übersprungen, nicht als erledigt: `Phase "button" übersprungen - nicht als erledigt markiert, der nächste ./install.sh-Lauf bietet sie wieder an.` Steht der Wake-Modus auf `alexa`, `hey_jarvis` oder `off`, warnt sie außerdem, dass sich der Assistent dann nur aus der App Spot Voice starten lässt.
+2. Braucht „Debugging als Root“. Fragt nach dem Wake-Modus und empfiehlt `alexa`; ein gespeichertes `assistant` wird noch einmal abgefragt, außer du hast es in diesem Lauf mit `--wake` gewählt.
+3. Kopiert `scripts/files/mtk-kpd.kl` nach `/data/local/tmp/mtk-kpd.kl` und dann als Root nach `/data/system/devices/keylayout/mtk-kpd.kl`, mit Besitzer `system:system`, Rechten 644 und `restorecon`.
+4. Warnt, dass sich adb über WLAN mit dem Neustart abschaltet, startet den Spot neu und wartet, bis Android hochgefahren ist (`sys.boot_completed`). Steck das USB-Kabel an, oder schalte **„ADB über Netzwerk“** in den Entwickleroptionen wieder ein. Kommt der Spot über USB zurück, obwohl eine WLAN-Adresse gespeichert ist, wartet der Installer nach dem Hochfahren bis zu 30 Sekunden auf das WLAN des Spot und fragt dann einmal, ob er adb über WLAN wieder einschalten soll. Danach schaltet er adb wieder auf Root, denn Root übersteht den Neustart nicht.
+5. Prüft, dass `dumpsys input` für `mtk-kpd` die Zeile `KeyLayoutFile: /data/system/devices/keylayout/mtk-kpd.kl` zeigt.
+6. Schickt den Wake-Modus: Der Installer startet den Zuhör-Dienst, wartet bis zu 30 Sekunden, bis er läuft, und schickt `SET_THRESHOLD` mit `--es wake_mode`, `--ef cmd_wake` und `--ei cmd_frames`, bis zu dreimal. `[ok] Wake-Modus …` meldet er erst, wenn die Logzeile von Spot Voice `wakeMode=<Modus>` bestätigt. Sonst warnt er: den Modus in der App Spot Voice einstellen (**„Wake-Word“**) oder `./install.sh voice` ausführen. Ist die Bedienungshilfe aus, warnt er ebenfalls, denn die Bedienungshilfe empfängt die Taste.
+
+Scheitert Schritt 3, 4 oder 5, bricht der Installer mit einem Fehler ab und stellt den Wake-Modus von vor Schritt 2 wieder her. So schaltet ein späteres `./install.sh voice` nicht auf einen Modus um, der die fehlende Taste braucht.
+
+Die ganze Datei:
+
+```text
+# Echo Spot (rook) top buttons, Echo Spot Second Life (./install.sh button).
+# The middle button (kernel: KEY_POWER) becomes F12, which Spot Voice uses as its talk button:
+# short press = start / end a conversation, hold 1 s = screen off.
+# Undo: ./install.sh button-off (deletes this file and reboots).
+key 114   VOLUME_DOWN
+key 116   F12               WAKE
+key 138   HELP
+```
+
+`./install.sh button-off` macht das rückgängig. Es braucht „Debugging als Root“ und geht in dieser Reihenfolge vor:
+
+1. Es liest den Wake-Modus, den Spot Voice hat (aus den Einstellungen der App, sonst aus ihrer letzten Logzeile `wakeMode=`), denn du kannst ihn in der App geändert haben. Steht dieser Modus oder der im Installer gespeicherte auf `alexa`, `hey_jarvis` oder `off`, bietet es an, auf `assistant` zurückzustellen (Standard Ja), weil sich Claude sonst nur noch aus der App starten ließe.
+2. Stimmst du zu, schickt es `assistant` sofort an Spot Voice, genauso wie in Schritt 6 oben, solange adb noch Root ist und der Dienst läuft. Die Einstellung übersteht den Neustart.
+3. Es löscht die Datei und markiert die Phase `button` als nicht erledigt. War die Tastenbelegung aktiv, startet es den Spot neu und prüft, dass sie weg ist: `[ok] Die mittlere Taste ist wieder die Ein/Aus-Taste.` Sonst ist kein Neustart nötig: `[ok] Die Tastenbelegung war nicht aktiv - kein Neustart nötig.`
 
 ---
 
@@ -520,7 +646,7 @@ Ein Probelauf schaltet nichts ein und zeigt deshalb `--ez duplex false`. Läuft 
 ./install.sh verify
 ```
 
-Der Selbsttest prüft alles, was für die Sprachsteuerung zählt. Jede Zeile sollte ein grünes ✓ zeigen. Ein ✗ kommt mit einem Lösungshinweis nach `->`. Die Prüfungen rund um die Sprache sind: `Spot Voice installiert`, `Claude installiert` (bzw. dein Assistent), `Bedienungshilfe aktiviert`, `Wake-Word-Modelle auf dem Spot`, `Vosk-Sprachmodell auf dem Spot`, `Echounterdrückung an` (oder `aus`, das ist nur ein Hinweis mit `?`, kein Fehler), `WakeWordService läuft` und `Claude vermutlich angemeldet`. Danach bietet er einen **Live-Test** an: Er öffnet den Sprachmodus, als hättest du das Wake-Word gesagt, und wartet bis zu 25 Sekunden auf das Antippen des Buttons. Klappt es, siehst du:
+Der Selbsttest prüft alles, was für die Sprachsteuerung zählt. Jede Zeile sollte ein grünes ✓ zeigen. Ein ✗ kommt mit einem Lösungshinweis nach `->`. Die Prüfungen rund um die Sprache sind: `Spot Voice installiert`, `Claude installiert` (bzw. dein Assistent), `Bedienungshilfe aktiviert`, `Wake-Word-Modelle auf dem Spot`, `Vosk-Sprachmodell auf dem Spot`, `Echounterdrückung an` (oder `aus`, das ist nur ein Hinweis mit `?`, kein Fehler), `WakeWordService läuft`, `Claude vermutlich angemeldet`, die Tastenbelegung der mittleren Taste (`?` ohne die Phase `button`, kein Fehler) und der Wake-Modus. Danach bietet er einen **Live-Test** an: Er öffnet den Sprachmodus, als hättest du das Wake-Word gesagt (oder, mit eingerichteter mittlerer Taste, als hättest du sie gedrückt), und wartet bis zu 25 Sekunden auf das Antippen des Buttons. Klappt es, siehst du:
 
 ```text
 ==> Live-Test
@@ -530,6 +656,8 @@ Spot Voice öffnet jetzt den Claude-Sprachmodus, als hättest du das Wake-Word g
    ✓ Sprachmodus-Button getippt - jetzt mit Claude sprechen oder zum Beenden das Stoppwort sagen
 ```
 
+Ist die mittlere Taste eingerichtet, lautet die erste Zeile `Spot Voice öffnet jetzt den Claude-Sprachmodus, als hättest du die mittlere Taste gedrückt.`
+
 ### Per Stimme
 
 1. Schau, ob die Uhr den orangen Mittelpunkt mit Lichtring zeigt.
@@ -537,6 +665,8 @@ Spot Voice öffnet jetzt den Claude-Sprachmodus, als hättest du das Wake-Word g
 3. Während Claude antwortet: Mit Echounterdrückung sag einfach etwas, Claude sollte aufhören und dir zuhören. Ohne Echounterdrückung achte auf den Stummschalt-Button: Er sollte auf stumm wechseln und danach zurück. Sag dann „Hey Claude“, Claude sollte aufhören.
 4. Sag 10 Sekunden lang nichts. Du hörst den tiefen Ton der Pause. Sag „Hey Claude“, und es geht weiter.
 5. Sag „Danke Claude“. Du hörst den fallenden Doppelton, und der Spot sollte zur Uhr zurückkehren.
+
+Mit der [mittleren Taste](#die-mittlere-taste): Drück sie in Schritt 2 kurz, statt „Hey Claude“ zu sagen, und in Schritt 5 noch einmal. Probier dann im Modus `alexa` das Befehlswort: Sag „Alexa“, warte auf den Piepton und sag „Timer eine Minute“. Der Timer startet, und Claude öffnet sich nicht.
 
 ### Im Log
 
@@ -547,7 +677,7 @@ adb logcat -s HeyClaude OpenWakeWord
 Diese Zeilen solltest du während eines Gesprächs sehen:
 
 ```text
-Wake word detected (score=…, threshold=0.6, frames=4)
+Wake word detected (word=…, score=…, threshold=0.6, frames=4)
 A11y: voice-mode button tapped
 EchoGuard on (claude, visualizer=true, duplex=full, idle=10s, park=60s)
 EchoGuard: parked (idle) -> mic muted
@@ -556,6 +686,8 @@ EchoGuard: wake word -> continue (unparked)
 Stop word during conversation (score=…) -> end it
 EchoGuard: end conversation (stop word) -> end button
 ```
+
+Mit der mittleren Taste gestartet, stehen am Anfang stattdessen `Center button -> start conversation` und `Manual trigger`. Ein Druck während des Gesprächs zeigt `Center button -> end conversation` und `EchoGuard: end conversation (button) -> end button`. Im Modus `alexa` zeigt „Alexa“ die Zeile `Wake word detected (word=alexa, score=…, threshold=0.5, frames=3)` und danach `Command heard: '…'`.
 
 `duplex=full` heißt: Die Echounterdrückung ist an, du kannst dazwischenreden. Bei `duplex=half` kommen diese Zeilen dazu:
 
@@ -573,6 +705,7 @@ Der Grund in Klammern bei `end conversation (…)` zeigt, was das Gespräch been
 |---|---|
 | `stop word` | das Stoppwort-Modell auf dem Spot, zum Beispiel „Danke Claude“ |
 | `stop phrase` | eine Verabschiedung im Transkript, auch Claudes „Okay, ich bin still.“ |
+| `button` | ein kurzer Druck auf die mittlere Taste |
 | `wake word` | „Hey Claude“, nur mit `wake_in_session end` |
 | `no answer in 10 s` | Claude hat in der Sitzung nie geantwortet, meist ein Fehlalarm |
 | `parked 60 s` | 60 Sekunden in der Pause |
@@ -592,7 +725,8 @@ Für Tests und Feinabstimmung von deinem Computer aus. Prüf zuerst, ob `adb` de
 | Wieder zuhören | `adb shell am broadcast -a ai.pocket.heyclaude.RESUME -p ai.pocket.heyclaude` | Beendet den Zustand „pausiert“ und hört wieder auf das Wake-Word. |
 | Assistent wechseln | `adb shell am broadcast -a ai.pocket.heyclaude.SET_ASSISTANT -p ai.pocket.heyclaude --es assistant chatgpt` | `claude` oder `chatgpt`. Lädt Wake- und Stoppwort-Modell neu. Schick den Broadcast noch einmal, nachdem du neue Modelldateien kopiert hast. |
 | Sprache der Sprachbefehle | `adb shell am broadcast -a ai.pocket.heyclaude.SET_LANG -p ai.pocket.heyclaude --es lang de` | `de` oder `en`; lädt `vosk-de` oder `vosk-en`. |
-| Empfindlichkeit | `adb shell am broadcast -a ai.pocket.heyclaude.SET_THRESHOLD -p ai.pocket.heyclaude --ef wake 0.6 --ef stop 0.5 --ei frames 4` | Siehe [Empfindlichkeit](#empfindlichkeit-weniger-fehlauslösungen-oder-besser-hören). |
+| Empfindlichkeit | `adb shell am broadcast -a ai.pocket.heyclaude.SET_THRESHOLD -p ai.pocket.heyclaude --ef wake 0.6 --ef stop 0.5 --ei frames 4` | Siehe [Empfindlichkeit](#empfindlichkeit-weniger-fehlauslösungen-oder-besser-hören). Das Befehlswort: `--ef cmd_wake 0.5 --ei cmd_frames 3`. |
+| Wake-Modus | `adb shell am broadcast -a ai.pocket.heyclaude.SET_THRESHOLD -p ai.pocket.heyclaude --es wake_mode alexa` | `alexa`, `hey_jarvis`, `assistant` oder `off`, siehe [Alexa für Befehle, Claude per Taste](#alexa-für-befehle-claude-per-taste). |
 | Sprachbefehl testen | `adb shell am broadcast -a ai.pocket.heyclaude.COMMAND -p ai.pocket.heyclaude --es text "timer fünf minuten"` | Wertet den Text aus und führt ihn aus, als wäre er gesprochen worden. Im Log steht `Test command 'timer fünf minuten' (de) -> Timer(300s)`. |
 | Bildschirm-Beschriftungen ausgeben | `adb shell am broadcast -a ai.pocket.heyclaude.DUMP_NODES -p ai.pocket.heyclaude` | Schreibt den Bedienungshilfe-Baum aller Fenster ins Log. Braucht die Bedienungshilfe. |
 | Pegel protokollieren | `adb shell am broadcast -a ai.pocket.heyclaude.LEVEL_LOG -p ai.pocket.heyclaude --ez on true` | Schreibt den Mikrofonpegel ins Log und während eines Gesprächs auch den Lautsprecherpegel, den EchoGuard misst. `--ez on false` schaltet das wieder ab. |
@@ -642,6 +776,8 @@ Scheitert das automatische Antippen, steht im Log außerdem `A11y: try 1/8: no n
 | „Stopp Claude“ wird ignoriert | [„Stopp Claude“ wird ignoriert](09-troubleshooting.md#stop-claude-is-ignored) |
 | Das Gespräch endet nicht | [Das Gespräch endet nicht](09-troubleshooting.md#conversation-does-not-end) |
 | ChatGPT-Buttons werden nicht angetippt | [ChatGPT-Buttons werden nicht gefunden](09-troubleshooting.md#chatgpt-buttons-are-not-found) |
+| Die mittlere Taste schaltet den Bildschirm aus, statt Claude zu starten | [Die mittlere Taste arbeitet wieder als Ein/Aus-Taste](09-troubleshooting.md#the-middle-button-acts-as-the-power-button-again) |
+| Ein anderer Echo im Raum antwortet auch auf „Alexa“ | [Andere Echo-Geräte antworten auch auf „Alexa“](09-troubleshooting.md#other-echo-devices-answer-alexa-too) |
 
 ---
 [← 4 · Android einrichten](04-setup.md) · [Übersicht](../../README.de.md) · [6 · Sprachbefehle →](06-voice-commands.md)

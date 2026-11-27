@@ -1,0 +1,7 @@
+# Echo Spot (rook) top buttons, Echo Spot Second Life (./install.sh button).
+# The middle button (kernel: KEY_POWER) becomes F12, which Spot Voice uses as its talk button:
+# short press = start / end a conversation, hold 1 s = screen off.
+# Undo: ./install.sh button-off (deletes this file and reboots).
+key 114   VOLUME_DOWN
+key 116   F12               WAKE
+key 138   HELP
