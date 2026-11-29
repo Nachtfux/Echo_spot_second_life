@@ -1,6 +1,7 @@
 package ai.pocket.heyclaude.speech
 
 import ai.pocket.heyclaude.command.Repeat
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -69,6 +70,53 @@ class SpeechUnitsTest {
             assertTrue("$k ends silent", abs(p.samples.last().toInt()) < 50)
         }
         assertTrue(Tones.sequence(listOf(660.0 to 110, 440.0 to 170)).ms in 300..400)
+    }
+
+    /** One family: the conversation tones share the synthesis and levels; listen up, ok up, error down, pause and end down. */
+    @Test
+    fun earconsAreOneFamily() {
+        assertArrayEquals(
+            "command LISTEN = conversation 'I hear you'",
+            Tones.listen().samples, Tones.earcon(Earcon.LISTEN).samples,
+        )
+        for ((name, p) in listOf("pause" to Tones.pause(), "end" to Tones.end())) {
+            assertEquals(Tones.RATE, p.rate)
+            assertTrue("$name ${p.ms} ms", p.ms in 200..600)
+            val peak = p.samples.maxOf { abs(it.toInt()) }
+            assertTrue("$name peak $peak", peak in 8000..12000)
+            assertTrue("$name ends silent", abs(p.samples.last().toInt()) < 50)
+        }
+        // First note -> last note of each sound.
+        val b4 = 493.88
+        val d5 = 587.33
+        val a5 = 880.0
+        val d6 = 1174.66
+        val notes = listOf(b4, d5, 739.99, a5, d6)
+        fun moves(p: Pcm) = dominant(p, 0, 55, notes) to dominant(p, p.ms - 100, p.ms, notes)
+        assertEquals("listen rises", d5 to a5, moves(Tones.earcon(Earcon.LISTEN)))
+        assertEquals("ok rises", a5 to d6, moves(Tones.earcon(Earcon.ACK)))
+        assertEquals("error falls", d5 to b4, moves(Tones.earcon(Earcon.NACK)))
+        assertEquals("pause = listen turned around", a5 to d5, moves(Tones.pause()))
+        assertEquals("end falls to the root", a5 to d5, moves(Tones.end()))
+        assertTrue("volume is a short tick", Tones.earcon(Earcon.VOLUME).ms <= 100)
+        // A bell, not a plain sine: the octave partial is there at the strike.
+        val ack = Tones.earcon(Earcon.ACK)
+        assertTrue("overtones", goertzel(ack, 0, 30, 2 * a5) > 0.005 * goertzel(ack, 0, 30, a5))
+    }
+
+    private fun dominant(p: Pcm, fromMs: Int, toMs: Int, freqs: List<Double>) = freqs.maxBy { goertzel(p, fromMs, toMs, it) }
+
+    /** Power of [freq] in [fromMs]..[toMs] of [p]. */
+    private fun goertzel(p: Pcm, fromMs: Int, toMs: Int, freq: Double): Double {
+        val k = 2 * Math.cos(2 * Math.PI * freq / p.rate)
+        var s1 = 0.0
+        var s2 = 0.0
+        for (i in p.rate * fromMs / 1000 until minOf(p.samples.size, p.rate * toMs / 1000)) {
+            val s0 = p.samples[i] + k * s1 - s2
+            s2 = s1
+            s1 = s0
+        }
+        return s1 * s1 + s2 * s2 - k * s1 * s2
     }
 
     @Test

@@ -4,6 +4,7 @@ import ai.pocket.heyclaude.Constants
 import ai.pocket.heyclaude.Evt
 import ai.pocket.heyclaude.Hooks
 import ai.pocket.heyclaude.clock.Clock
+import ai.pocket.heyclaude.clock.ClockMath
 import ai.pocket.heyclaude.clock.OverlayKind
 import ai.pocket.heyclaude.command.Action
 import ai.pocket.heyclaude.command.ActionTimeout
@@ -95,18 +96,18 @@ object MediaActions {
         ex.register(Action.VolumeSet::class) { ctx, a, _, done -> done(volumeResult(Volume.set(ctx, (a as Action.VolumeSet).level))) }
         ex.register(Action.Mute::class) { ctx, _, _, done ->
             Volume.mute(ctx)
-            done(CommandResult(resume = ResumePolicy.RESUME, overlay = text("Muted", "Stumm"), overlayKind = OverlayKind.VOLUME))
+            done(CommandResult(resume = ResumePolicy.RESUME, overlay = ClockMath.muteOverlay(lang()), overlayKind = OverlayKind.VOLUME))
         }
         ex.register(Action.Unmute::class) { ctx, _, _, done -> done(volumeResult(Volume.unmute(ctx))) }
 
         ex.register(Action.SleepTimer::class) { ctx, a, _, done ->
             val s = (a as Action.SleepTimer).seconds
             SleepTimer.set(ctx, s)
-            done(CommandResult(say = Utterance.SleepSet(s), resume = ResumePolicy.RESUME))
+            done(CommandResult(say = Utterance.SleepSet(s), resume = ResumePolicy.RESUME, overlay = ClockMath.sleepOverlay(s, lang())))
         }
         ex.register(Action.SleepTimerCancel::class) { ctx, _, _, done ->
             SleepTimer.cancel(ctx)
-            done(CommandResult(say = Utterance.SleepCancelled, resume = ResumePolicy.RESUME))
+            done(CommandResult(say = Utterance.SleepCancelled, resume = ResumePolicy.RESUME, overlay = ClockMath.sleepOffOverlay(lang())))
         }
     }
 
@@ -158,8 +159,7 @@ object MediaActions {
             return
         }
         RadioService.stop(app)
-        val overlay = "Spotify: $query"
-        Clock.client.overlay(overlay, OverlayKind.MUSIC, SPOTIFY_OVERLAY_MS)
+        Clock.client.overlay(ClockMath.spotifyOverlay(query), OverlayKind.MUSIC, SPOTIFY_OVERLAY_MS)
         val player = spotify ?: SpotifyPlayer(AndroidSpotifyEnv(app)).also { spotify = it }
         player.play(SpotifyPlayer.Request(query, kind, MediaPrefs.strategies(app))) { outcome ->
             when (outcome) {
@@ -167,7 +167,7 @@ object MediaActions {
                 SpotifyPlayer.Outcome.FAILED -> done(
                     CommandResult(
                         say = Utterance.Error(ErrorKind.SPOTIFY_FAILED), resume = ResumePolicy.KEEP_PAUSED,
-                        overlay = overlay, overlayKind = OverlayKind.ERROR, ok = false,
+                        overlay = ClockMath.spotifyFailedOverlay(query, lang()), overlayKind = OverlayKind.ERROR, ok = false,
                     ),
                 )
                 SpotifyPlayer.Outcome.CANCELLED -> done(CommandResult(resume = ResumePolicy.KEEP_PAUSED, ok = false))
@@ -223,7 +223,7 @@ object MediaActions {
         Evt.log("radio", "event" to "start", "station" to station.name, "stored" to fromStore)
         RadioService.play(app, station, counted)
         if (fromStore) refreshStation(app, station)
-        return ACK_PLAYING.copy(overlay = station.name, overlayKind = OverlayKind.MUSIC)
+        return ACK_PLAYING.copy(overlay = ClockMath.radioOverlay(station.name), overlayKind = OverlayKind.MUSIC)
     }
 
     /** Stream addresses change now and then: update a stored station if the directory has a new one. */
@@ -275,15 +275,17 @@ object MediaActions {
         return ACK_RESUME
     }
 
-    /** Title and artist on the clock, nothing spoken. */
+    /** Title and artist (and Spotify, when it plays) on the clock, nothing spoken. */
     private fun whatsPlaying(): CommandResult {
         val station = RadioService.current
         if (station != null && RadioService.isPlaying) {
-            return CommandResult(resume = ResumePolicy.RESUME, overlay = station.name, overlayKind = OverlayKind.MUSIC)
+            val overlay = ClockMath.radioOverlay(station.name)
+            return CommandResult(resume = ResumePolicy.RESUME, overlay = overlay, overlayKind = OverlayKind.MUSIC)
         }
         val np = NowPlaying.latest { it.pkg != OWN_PACKAGE && !it.title.isNullOrBlank() }
             ?: return CommandResult(say = Utterance.Error(ErrorKind.GENERIC), resume = ResumePolicy.RESUME, ok = false)
-        val text = listOfNotNull(np.title?.trim(), np.artist?.trim()?.takeIf { it.isNotEmpty() }).joinToString(" – ")
+        val source = if (np.pkg == SpotifyPlayer.SPOTIFY) "Spotify" else null
+        val text = ClockMath.nowPlayingOverlay(np.title.orEmpty(), np.artist, source)
         return CommandResult(resume = ResumePolicy.RESUME, overlay = text, overlayKind = OverlayKind.MUSIC)
     }
 
@@ -291,10 +293,11 @@ object MediaActions {
 
     private fun volumeResult(level: Int) = CommandResult(
         earcon = Earcon.VOLUME, resume = ResumePolicy.RESUME,
-        overlay = text("Volume $level", "Lautstärke $level"), overlayKind = OverlayKind.VOLUME,
+        overlay = ClockMath.volumeOverlay(level, lang()), overlayKind = OverlayKind.VOLUME,
     )
 
-    private fun text(en: String, de: String) = if (VoiceCommands.parser.lang == "de") de else en
+    /** Command language of the overlay texts. */
+    private fun lang() = VoiceCommands.parser.lang
 
     // ------------------------------------------------------------------ adb
 

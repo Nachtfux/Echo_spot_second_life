@@ -1,6 +1,8 @@
 package ai.pocket.heyclaude
 
 import ai.pocket.heyclaude.clock.Clock
+import ai.pocket.heyclaude.clock.ClockEnv
+import ai.pocket.heyclaude.clock.ClockMath
 import ai.pocket.heyclaude.clock.OverlayKind
 import ai.pocket.heyclaude.command.Action
 import ai.pocket.heyclaude.command.CommandContext
@@ -144,7 +146,7 @@ internal class CommandSession(
         )
         if (action != null) {
             CommandExecutor.run(ctx, action, CommandContext(text, source = "command")) { r ->
-                showResult(r)
+                showResult(r, text)
                 answerWith(0, r.say, r.earcon) {}
             }
         }
@@ -154,7 +156,7 @@ internal class CommandSession(
     // Steps
     // ------------------------------------------------------------------
 
-    /** Quiets the music, clock pulse, LISTEN tone, "…" overlay. Returns the new session number. */
+    /** Quiets the music, clock pulse, LISTEN tone, "Ich höre zu" overlay. Returns the new session number. */
     private fun begin(mode: String, source: String): Int {
         val id: Int
         val music: Boolean
@@ -177,7 +179,7 @@ internal class CommandSession(
         }
         safely("clock state") { clockActive() }
         safely("LISTEN earcon") { Speech.feedback.earcon(Earcon.LISTEN) }
-        overlay("…", OverlayKind.LISTENING)
+        overlay(ClockMath.listeningOverlay(ClockEnv.lang()), OverlayKind.LISTENING)
         Evt.log("capture_start", "sid" to id, "mode" to mode, "source" to source, "music" to music, "ducked" to duck, "paused" to paused)
         return id
     }
@@ -191,6 +193,7 @@ internal class CommandSession(
         }
     }
 
+    /** Texts per the clock's overlay protocol, built by [ClockMath]. */
     private fun overlay(text: String, kind: OverlayKind) = safely("overlay") { Clock.client.overlay(text, kind) }
 
     private fun duck(on: Boolean): Boolean = try {
@@ -211,7 +214,7 @@ internal class CommandSession(
         lastHeard = h.text
         Log.i(Constants.TAG, "Command heard: '${h.text}'")
         Evt.log("heard", "sid" to id, "text" to h.text, "alts" to h.alternatives.size)
-        if (h.text.isNotEmpty()) overlay(h.text, OverlayKind.HEARD)
+        if (h.text.isNotEmpty()) overlay(ClockMath.heardOverlay(h.text, ClockEnv.lang()), OverlayKind.HEARD)
         return h
     }
 
@@ -260,7 +263,7 @@ internal class CommandSession(
             WakeOutcome.RUN_COMMAND -> {
                 Log.i(Constants.TAG, "Voice command '$text' -> $action")
                 val cc = CommandContext(text, heard?.alternatives.orEmpty(), ccSource)
-                main.post { CommandExecutor.run(ctx, action!!, cc) { answer(id, it) } }
+                main.post { CommandExecutor.run(ctx, action!!, cc) { answer(id, it, text) } }
             }
             WakeOutcome.NOT_UNDERSTOOD -> {
                 Log.i(Constants.TAG, "'$text' sounds like a command, but none matched -> not understood")
@@ -283,19 +286,23 @@ internal class CommandSession(
     }
 
     /** Main thread: overlay, then speech or earcon; the music comes back after the answer. */
-    private fun answer(id: Int, r: CommandResult) {
-        showResult(r)
+    private fun answer(id: Int, r: CommandResult, heard: String) {
+        showResult(r, heard)
         answerWith(id, r.say, r.earcon) { finish(id, r.resume) }
     }
 
-    private fun showResult(r: CommandResult) {
+    /** The answer's card ([ClockMath.resultOverlay]): what was done, with what was [heard] below. */
+    private fun showResult(r: CommandResult, heard: String) {
         lastResult = r.say?.toString() ?: r.earcon?.name ?: "silent"
-        r.overlay?.let { overlay(it, r.overlayKind) }
+        safely("overlay") {
+            ClockMath.resultOverlay(r.overlay, r.overlayKind, r.say, heard, ClockEnv.lang())
+                ?.let { (text, kind) -> Clock.client.overlay(text, kind) }
+        }
     }
 
     private fun notUnderstood(id: Int, text: String) {
         lastResult = Utterance.NotUnderstood.toString()
-        overlay(text, OverlayKind.ERROR)
+        overlay(ClockMath.notUnderstoodOverlay(text, ClockEnv.lang()), OverlayKind.ERROR)
         answerWith(id, Utterance.NotUnderstood, null) { finish(id, ResumePolicy.RESUME) }
     }
 

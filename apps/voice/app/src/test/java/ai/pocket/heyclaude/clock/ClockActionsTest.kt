@@ -110,7 +110,7 @@ class ClockActionsTest {
 
     @Test
     fun timerSet() {
-        assertAnswer(ClockActions.timer(600), Utterance.TimerSet(600), "⏱ 10:00", OverlayKind.OK)
+        assertAnswer(ClockActions.timer(600), Utterance.TimerSet(600), ":timer: Timer · 10:00", OverlayKind.OK)
         assertEquals(listOf("setTimer(600)"), clock.calls)
     }
 
@@ -126,23 +126,23 @@ class ClockActionsTest {
     @Test
     fun timerQueryRoundsUp() {
         clock.st = clock.st!!.copy(timerEndMs = now + 252_400, timerTotalS = 300)
-        assertAnswer(ClockActions.timerQuery(), Utterance.TimerRemaining(253), "⏱ 4:13", OverlayKind.INFO)
+        assertAnswer(ClockActions.timerQuery(), Utterance.TimerRemaining(253), ":timer: Timer · 4:13", OverlayKind.INFO)
     }
 
     @Test
     fun timerQueryWithoutTimer() {
         clock.st = clock.st!!.copy(timerEndMs = now - 1)
-        assertAnswer(ClockActions.timerQuery(), Utterance.NoTimer, "Kein Timer", OverlayKind.INFO)
+        assertAnswer(ClockActions.timerQuery(), Utterance.NoTimer, ":timer: Kein Timer", OverlayKind.INFO)
         clock.st = null
         assertEquals(Utterance.Error(ErrorKind.CLOCK_MISSING), ClockActions.timerQuery().say)
     }
 
     @Test
     fun timerCancel() {
-        assertAnswer(ClockActions.timerCancel(), Utterance.NoTimer, "Kein Timer")
+        assertAnswer(ClockActions.timerCancel(), Utterance.NoTimer, ":timer: Kein Timer")
         assertTrue("nothing to cancel", clock.calls.isEmpty())
         clock.st = clock.st!!.copy(timerEndMs = now + 60_000)
-        assertAnswer(ClockActions.timerCancel(), Utterance.TimerCancelled, "⏱ Timer aus")
+        assertAnswer(ClockActions.timerCancel(), Utterance.TimerCancelled, ":timer: Timer aus")
         assertEquals(listOf("cancelTimer"), clock.calls)
     }
 
@@ -150,14 +150,14 @@ class ClockActionsTest {
     fun snoozedTimerCanBeCancelled() {
         // "Alexa, schlummern" while the timer rang: the clock keeps a timer snooze, timer_end is gone.
         clock.st = clock.st!!.copy(timerEndMs = 0, snoozeAtMs = now + 9 * 60_000, snoozeKind = "timer")
-        assertAnswer(ClockActions.timerCancel(), Utterance.TimerCancelled, "⏱ Timer aus")
+        assertAnswer(ClockActions.timerCancel(), Utterance.TimerCancelled, ":timer: Timer aus")
         assertEquals(listOf("cancelTimer"), clock.calls)
     }
 
     @Test
     fun snoozedTimerIsReported() {
         clock.st = clock.st!!.copy(timerEndMs = 0, snoozeAtMs = now + 8 * 60_000, snoozeKind = "timer")
-        assertAnswer(ClockActions.timerQuery(), Utterance.TimerRemaining(480), "⏱ 8:00", OverlayKind.INFO)
+        assertAnswer(ClockActions.timerQuery(), Utterance.TimerRemaining(480), ":timer: Timer · 8:00", OverlayKind.INFO)
     }
 
     @Test
@@ -179,15 +179,18 @@ class ClockActionsTest {
 
     @Test
     fun alarmTomorrowAndToday() {
-        assertAnswer(ClockActions.alarm(Action.Alarm(6, 30)), Utterance.AlarmSet(6, 30, 0, 1), "⏰ 06:30 morgen", OverlayKind.OK)
-        assertAnswer(ClockActions.alarm(Action.Alarm(23, 15)), Utterance.AlarmSet(23, 15, 0, 0), "⏰ 23:15")
+        assertAnswer(ClockActions.alarm(Action.Alarm(6, 30)), Utterance.AlarmSet(6, 30, 0, 1), ":alarm: Wecker · 06:30 morgen", OverlayKind.OK)
+        assertAnswer(ClockActions.alarm(Action.Alarm(23, 15)), Utterance.AlarmSet(23, 15, 0, 0), ":alarm: Wecker · 23:15")
     }
 
     @Test
     fun alarmRepeating() {
-        assertAnswer(ClockActions.alarm(Action.Alarm(6, 30, Repeat.WEEKDAYS)), Utterance.AlarmSet(6, 30, Repeat.WEEKDAYS, 0), "⏰ 06:30 Mo–Fr")
+        assertAnswer(
+            ClockActions.alarm(Action.Alarm(6, 30, Repeat.WEEKDAYS)), Utterance.AlarmSet(6, 30, Repeat.WEEKDAYS, 0),
+            ":alarm: Wecker · 06:30 Mo–Fr",
+        )
         lang = "en"
-        assertEquals("⏰ 07:00 daily", ClockActions.alarm(Action.Alarm(7, 0, Repeat.DAILY)).overlay)
+        assertEquals(":alarm: Alarm · 07:00 daily", ClockActions.alarm(Action.Alarm(7, 0, Repeat.DAILY)).overlay)
         assertEquals(listOf("setAlarm(6:30 r=31)", "setAlarm(7:0 r=127)"), clock.calls)
     }
 
@@ -200,7 +203,7 @@ class ClockActionsTest {
     @Test
     fun alarmQueryDayOffsets() {
         clock.setAlarm(6, 30, Repeat.WEEKDAYS)
-        assertAnswer(ClockActions.alarmQuery(), Utterance.AlarmNext(6, 30, Repeat.WEEKDAYS, 1), "⏰ 06:30 Mo–Fr", OverlayKind.INFO)
+        assertAnswer(ClockActions.alarmQuery(), Utterance.AlarmNext(6, 30, Repeat.WEEKDAYS, 1), ":alarm: Wecker · 06:30 Mo–Fr", OverlayKind.INFO)
         now = at("2026-11-27T22:00:00+01:00")   // Friday evening: next ring on Monday
         clock.setAlarm(6, 30, Repeat.WEEKDAYS)
         assertEquals(Utterance.AlarmNext(6, 30, Repeat.WEEKDAYS, 3), ClockActions.alarmQuery().say)
@@ -233,7 +236,7 @@ class ClockActionsTest {
 
     @Test
     fun alarmQueryNone() {
-        assertAnswer(ClockActions.alarmQuery(), Utterance.NoAlarm, "Kein Wecker", OverlayKind.INFO)
+        assertAnswer(ClockActions.alarmQuery(), Utterance.NoAlarm, ":alarm: Kein Wecker", OverlayKind.INFO)
     }
 
     @Test
@@ -241,7 +244,7 @@ class ClockActionsTest {
         assertEquals(Utterance.NoAlarm, ClockActions.alarmCancel().say)
         assertTrue(clock.calls.isEmpty())
         clock.setAlarm(6, 30, 0)
-        assertAnswer(ClockActions.alarmCancel(), Utterance.AlarmCancelled, "⏰ Wecker aus")
+        assertAnswer(ClockActions.alarmCancel(), Utterance.AlarmCancelled, ":alarm: Wecker aus")
         clock.st = clock.st!!.copy(alarmAtMs = 0, snoozeAtMs = now + 60_000)
         assertEquals("a pending snooze is cancelled too", Utterance.AlarmCancelled, ClockActions.alarmCancel().say)
     }
@@ -252,7 +255,7 @@ class ClockActionsTest {
         assertEquals(Utterance.NotUnderstood, r.say)
         assertFalse(r.ok)
         clock.snoozeOk = true
-        assertAnswer(ClockActions.snooze(Action.Snooze()), Utterance.Snoozed(9), "💤 9 Min.")
+        assertAnswer(ClockActions.snooze(Action.Snooze()), Utterance.Snoozed(9), ":snooze: Schlummern · 9 Min.")
         assertEquals(Utterance.Snoozed(5), ClockActions.snooze(Action.Snooze(5)).say)
         assertEquals(listOf("snooze(9)", "snooze(9)", "snooze(5)"), clock.calls)
     }
@@ -262,10 +265,10 @@ class ClockActionsTest {
     @Test
     fun timeAndDate() {
         assertAnswer(InfoActions.time(), Utterance.TimeNow(22, 0), "22:00", OverlayKind.INFO)
-        assertAnswer(InfoActions.date(0), Utterance.DateIs(0, 11, 29, 7), "So, 29.11.", OverlayKind.INFO)
-        assertAnswer(InfoActions.date(1), Utterance.DateIs(1, 11, 30, 1), "Mo, 30.11.")
+        assertAnswer(InfoActions.date(0), Utterance.DateIs(0, 11, 29, 7), ":date: So, 29.11.", OverlayKind.INFO)
+        assertAnswer(InfoActions.date(1), Utterance.DateIs(1, 11, 30, 1), ":date: Mo, 30.11.")
         lang = "en"
-        assertEquals("Mon, Nov 30", InfoActions.date(1).overlay)
+        assertEquals(":date: Mon, Nov 30", InfoActions.date(1).overlay)
     }
 
     private fun weather(ageMs: Long, vararg days: WeatherDay) =
@@ -276,7 +279,7 @@ class ClockActionsTest {
         clock.st = clock.st!!.copy(weather = weather(10 * 60_000, WeatherDay(14, 4, 61, 30), WeatherDay(9, -2, 3, 70)))
         assertAnswer(
             InfoActions.weather(0),
-            Utterance.Weather(0, 12, 14, 4, WeatherCondition.RAIN, true), "🌧 12° ↑14° ↓4°", OverlayKind.INFO,
+            Utterance.Weather(0, 12, 14, 4, WeatherCondition.RAIN, true), ":rain: 12° · Regen\n↑14° ↓4°", OverlayKind.INFO,
         )
         assertFalse("fresh data: no refresh", "refresh" in clock.calls)
     }
@@ -351,7 +354,7 @@ class ClockActionsTest {
                 listOf(Utterance.TimerSet(90), Utterance.TimeNow(22, 0), Utterance.Error(ErrorKind.NO_WEATHER)),
                 got.map { it.say },
             )
-            assertEquals("⏱ 1:30", got[0].overlay)
+            assertEquals(":timer: Timer · 1:30", got[0].overlay)
         } finally {
             CommandExecutor.main = oldMain
         }
