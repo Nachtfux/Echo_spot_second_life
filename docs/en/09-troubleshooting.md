@@ -333,7 +333,8 @@ listening service, the Aurora fallback and the login check.
 
 ### adb over Wi-Fi lost after reboot
 
-`adb tcpip 5555` only lasts until the Spot restarts. The Spot's IP address can also change.
+`adb tcpip 5555` only lasts until the Spot restarts, unless you made adb over Wi-Fi permanent (see below). The Spot's
+IP address can also change.
 The installer notices this: `The Spot does not answer at 192.168.x.y:5555.`
 
 1. Connect the USB cable (hidden port on the back).
@@ -349,17 +350,16 @@ adb connect 192.168.x.y:5555
 
 > [!TIP]
 > Give the Spot a fixed IP address in your router (DHCP reservation), so the saved address stays valid.
-> LineageOS also has an **"ADB over network"** switch in Developer options as an alternative.
+> LineageOS 18.1 has **no** "ADB over network" switch. To keep adb over Wi-Fi across reboots, answer `Y` to
+> `Keep adb over Wi-Fi on permanently, also after reboots?`, or set it by hand (as root): `adb root`, then
+> `adb shell setprop persist.adb.tcp.port 5555`. Undo with `adb shell setprop persist.adb.tcp.port ""`.
 
 **After `./install.sh button` or `button-off`.** Both restart the Spot, so adb over Wi-Fi is off afterwards, as after
 every reboot. The installer says so before the restart and then waits for the Spot. If it comes back over USB, the
 installer waits until Android has finished booting and the Spot's Wi-Fi has an address (up to 30 s), and only then
-asks once `Switch adb over Wi-Fi on again (cable can be removed afterwards)?`. Either plug in the USB cable, or
-switch it on again on the Spot without a cable:
-
-1. Settings > System > Advanced > Developer options.
-2. Switch on **"ADB over network"**.
-3. On your computer: `adb connect 192.168.x.y:5555`.
+asks once `Switch adb over Wi-Fi on again (cable can be removed afterwards)?`. Plug in the USB cable for that. If adb
+over Wi-Fi is permanent, you need no cable: the Spot is reachable at `192.168.x.y:5555` again by itself once it has
+booted, and the installer connects.
 
 ### More than one device
 

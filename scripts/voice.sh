@@ -372,11 +372,16 @@ button_layout_active() {
   return 1
 }
 
-# _button_wifi_warning: adb over Wi-Fi is off after the reboot.
+# _button_wifi_warning: adb over Wi-Fi is off after the reboot (unless made permanent).
 _button_wifi_warning() {
   is_network_target "$ADB_TARGET" || return 0
-  warn "$(L "adb over Wi-Fi switches off with the reboot. When the Spot is back, connect the USB cable, or switch on \"ADB over network\" again (Settings > System > Advanced > Developer options). The installer waits." \
-            "adb über WLAN schaltet sich mit dem Neustart ab. Wenn der Spot wieder da ist, das USB-Kabel anstecken oder \"ADB über Netzwerk\" wieder einschalten (Einstellungen > System > Erweitert > Entwickleroptionen). Das Skript wartet.")"
+  if ! is_dry && [ "$(adb_shq "" getprop persist.adb.tcp.port)" = 5555 ]; then
+    info "$(L "adb over Wi-Fi is permanent on this Spot: it comes back by itself after the reboot." \
+              "adb über WLAN ist auf diesem Spot dauerhaft an: Es kommt nach dem Neustart von selbst zurück.")"
+    return 0
+  fi
+  warn "$(L "adb over Wi-Fi switches off with the reboot unless you made it permanent. When the Spot is back, connect the USB cable. The installer waits." \
+            "adb über WLAN schaltet sich mit dem Neustart ab, außer du hast es dauerhaft eingeschaltet. Wenn der Spot wieder da ist, das USB-Kabel anstecken. Das Skript wartet.")"
 }
 
 # _button_restore_wake <CFG_WAKE before choose_wake_mode>: the button phase failed. The mode

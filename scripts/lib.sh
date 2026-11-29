@@ -426,8 +426,8 @@ adb_state() {
 }
 
 # wait_adb_state <device|recovery> <timeout secs> [ip:port]: polls; Enter re-checks at once.
-# With ip:port it also retries `adb connect` each round ("ADB over network" switched on again on
-# the Spot); when that answers, ADB_TARGET becomes ip:port.
+# With ip:port it also retries `adb connect` each round (adb over Wi-Fi made permanent, see
+# wifi_adb_permanent, comes back by itself after a reboot); when that answers, ADB_TARGET becomes ip:port.
 wait_adb_state() {
   local want="$1" limit="$2" net="${3:-}" start st last=0 told_unauth=0 told_multi=0
   if is_dry; then trace adb ${ADB_TARGET:+-s "$ADB_TARGET"} wait-for-"$want"; return 0; fi
@@ -523,8 +523,8 @@ ensure_device() {
     howto "$(L "Connect the micro-USB cable (hidden port on the back) to this computer." \
                "Das Micro-USB-Kabel (versteckter Anschluss hinten) mit diesem Computer verbinden.")" \
           "$(L "Wait until the Spot shows its clock or home screen." "Warten, bis der Spot Uhr oder Startbildschirm zeigt.")"
-    hint "$(L "(Or on the Spot: Settings > System > Advanced > Developer options > switch on \"ADB over network\" - the installer keeps trying $net.)" \
-              "(Oder auf dem Spot: Einstellungen > System > Erweitert > Entwickleroptionen > \"ADB über Netzwerk\" einschalten - das Skript probiert $net weiter.)")"
+    hint "$(L "(If adb over Wi-Fi is permanent on this Spot, it comes back by itself once the Spot has booted - the installer keeps trying $net.)" \
+              "(Ist adb über WLAN auf diesem Spot dauerhaft an, kommt es nach dem Hochfahren von selbst zurück - das Skript probiert $net weiter.)")"
     # A dropped Wi-Fi connection can stay listed as "offline"; next to the cable adb would then
     # see two devices.
     run_with_timeout 10 adb disconnect "$net" >/dev/null 2>&1
@@ -591,13 +591,39 @@ enable_wifi_adb() {
   config_save
   ok "$(L "adb over Wi-Fi: $ADB_TARGET (saved). You can unplug the USB cable now - keep the power plugged in." \
           "adb über WLAN: $ADB_TARGET (gespeichert). Das USB-Kabel kann jetzt ab - das Netzteil bleibt dran.")"
-  hint "$(L "After a reboot of the Spot this is off again; plug in the cable and run any ./install.sh command." \
-            "Nach einem Neustart des Spot ist das wieder aus; Kabel anstecken und einen beliebigen ./install.sh-Befehl starten.")"
+  wifi_adb_permanent
+}
+
+# wifi_adb_permanent: offer to keep adb over Wi-Fi on across reboots (root: persist.adb.tcp.port).
+# LineageOS 18.1 has no "ADB over network" switch; without this, adb over Wi-Fi ends with every
+# reboot (adb tcpip only sets the non-persistent service.adb.tcp.port). adbd falls back to
+# persist.adb.tcp.port whenever service.adb.tcp.port is empty. Undo (as root):
+# adb shell setprop persist.adb.tcp.port ""
+wifi_adb_permanent() {
+  if [ "$(adb_shq "" getprop persist.adb.tcp.port)" = 5555 ]; then
+    info "$(L "adb over Wi-Fi is permanent on this Spot (it comes back after every reboot)." \
+              "adb über WLAN ist auf diesem Spot dauerhaft an (es kommt nach jedem Neustart zurück).")"
+    return 0
+  fi
+  hint "$(L "After a reboot of the Spot adb over Wi-Fi is off again (then: plug in the cable once)." \
+            "Nach einem Neustart des Spot ist adb über WLAN wieder aus (dann einmal das Kabel anstecken).")"
+  if ! ask_yes_no "$(L "Keep adb over Wi-Fi on permanently, also after reboots? Port 5555 then stays open in your home network; only computers you allowed on the Spot's screen get in." \
+                       "adb über WLAN dauerhaft einschalten, auch nach Neustarts? Port 5555 bleibt dann im Heimnetz offen; rein kommen nur Computer, die du am Bildschirm des Spot erlaubt hast.")" N; then
+    return 0
+  fi
+  ensure_root || return 1
+  quiet adbx shell setprop persist.adb.tcp.port 5555 || true
+  if is_dry || [ "$(adb_shq "" getprop persist.adb.tcp.port)" = 5555 ]; then
+    ok "$(L "adb over Wi-Fi stays on after reboots. Undo: adb shell setprop persist.adb.tcp.port \"\" (as root)." \
+            "adb über WLAN bleibt nach Neustarts an. Rückgängig: adb shell setprop persist.adb.tcp.port \"\" (als root).")"
+  else
+    warn "$(L "Could not make adb over Wi-Fi permanent." "adb über WLAN konnte nicht dauerhaft eingeschaltet werden.")"
+  fi
 }
 
 # reboot_and_wait: reboot the Spot and wait until Android has booted again (sys.boot_completed=1).
-# adb over Wi-Fi is off after the reboot: ensure_device then waits for the USB cable (or for
-# "ADB over network" switched on again). adbd answers on USB long before Wi-Fi is up, so the
+# adb over Wi-Fi is off after the reboot unless it was made permanent (wifi_adb_permanent): ensure_device
+# then waits for the USB cable or for Wi-Fi coming back by itself. adbd answers on USB long before Wi-Fi is up, so the
 # question to switch adb over Wi-Fi on again comes only once Android has finished booting.
 # adb root does not survive the reboot: callers that need it run ensure_root again.
 reboot_and_wait() {

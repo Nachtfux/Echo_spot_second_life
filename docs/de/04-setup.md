@@ -52,8 +52,9 @@ Oberfläche von LineageOS 18.1; dein Spot sagt vielleicht „Über das Telefon�
 5. Schalt **Android-Debugging** ein. (Andere Android-Systeme nennen es „USB-Debugging“.) Bestätige mit **OK**.
 6. Schalt **Debugging als Root** ein (englisch „Rooted debugging“). Der Installer braucht es, um Sprache und
    Zeitzone einzustellen.
-7. Lass **ADB über Netzwerk** (englisch „ADB over network“) vorerst aus. Mehr dazu unter
-   [adb per WLAN](#adb-per-wlan).
+7. Für adb über WLAN gibt es in LineageOS 18.1 keinen eigenen Schalter. „Kabelloses Debugging“ ist etwas
+   anderes (Kopplungscode, wechselnder Port) und wird nicht gebraucht. Der Installer schaltet adb über WLAN
+   selbst ein, siehe [adb per WLAN](#adb-per-wlan).
 
 > [!NOTE]
 > Die deutschen Menünamen auf dem Spot können je nach Übersetzung leicht abweichen. Im Zweifel helfen die
@@ -147,7 +148,7 @@ Empfohlen - sonst kann das Wake-Word den Assistenten nicht öffnen, solange der 
 | Aurora Store | lädt `com.aurora.store_76.apk` von F-Droid, prüft SHA-256 `fd9c75d9…2c4d11` und, wenn `apksigner` vorhanden ist, das Signaturzertifikat `5c83c767…15f532`, und installiert die App dann | Aurora Store installiert Apps aus Google Play ohne Google-Konto und ohne Google-Dienste. Du brauchst ihn in [Kapitel 5](05-voice-assistant.md). |
 | Installationsrecht für Aurora | `appops set com.aurora.store REQUEST_INSTALL_PACKAGES allow` | Aurora kann Apps installieren, ohne dass erst der Bildschirm „Apps aus dieser Quelle zulassen“ kommt. |
 | Displaysperre | zeigt die Schritte unten | Das Wake-Word muss den Assistenten öffnen können. |
-| adb über WLAN | liest die WLAN-Adresse des Spot, `adb tcpip 5555`, `adb connect <ip>:5555`, speichert die Adresse als `DEVICE` in `.state/config.env` | Alle späteren Phasen laufen ohne Kabel. |
+| adb über WLAN | liest die WLAN-Adresse des Spot, `adb tcpip 5555`, `adb connect <ip>:5555`, speichert die Adresse als `DEVICE` in `.state/config.env`; fragt, ob es auch nach Neustarts an bleiben soll (`persist.adb.tcp.port`, Standard nein) | Alle späteren Phasen laufen ohne Kabel. |
 
 Ist `apksigner` nicht installiert (siehe [Kapitel 1](01-hardware.md#dein-computer)), entfällt die
 Signaturprüfung. Die SHA-256-Prüfung läuft immer.
@@ -181,8 +182,10 @@ neue Adresse gegeben hat.
 
 Zwei Wege, wie du ohne Kabel auskommst:
 
-- In den **Entwickleroptionen** hat LineageOS einen Schalter **ADB über Netzwerk**. Ist er an, wartet der Spot auch
-  ohne den Schritt `adb tcpip` im Netzwerk auf adb. Nutz das nur in einem Heimnetz, dem du vertraust.
+- Nach dem Einschalten fragt der Installer: `adb über WLAN dauerhaft einschalten, auch nach Neustarts?` Mit `J`
+  setzt er als root `persist.adb.tcp.port=5555`. Dann wartet der Spot auch nach jedem Neustart im Netzwerk auf adb.
+  Hinein kommen nur Computer, die du einmal am Bildschirm des Spot erlaubt hast. Nutz das nur in einem Heimnetz, dem
+  du vertraust. Rückgängig: `adb root`, dann `adb shell setprop persist.adb.tcp.port ""`.
 - Gib dem Spot in deinem Router eine feste Adresse (oft „DHCP-Reservierung“ oder „immer dieselbe IP-Adresse
   zuweisen“ genannt). Dann bleibt die gespeicherte Adresse gültig.
 

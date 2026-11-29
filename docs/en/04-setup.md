@@ -48,7 +48,9 @@ LineageOS 18.1; your Spot may say "About phone" instead of "About tablet".
 4. Go back to **Settings → System → Advanced → Developer options**. ("Advanced" may be folded; tap it to open.)
 5. Switch on **Android debugging**. (Other Android systems call it "USB debugging".) Confirm with **OK**.
 6. Switch on **Rooted debugging**. The installer needs it to set the language and the time zone.
-7. Leave **ADB over network** off for now. See [adb over Wi-Fi](#adb-over-wi-fi) below.
+7. LineageOS 18.1 has no switch of its own for adb over Wi-Fi. "Wireless debugging" is something else (pairing
+   code, changing port) and is not needed. The installer switches adb over Wi-Fi on itself, see
+   [adb over Wi-Fi](#adb-over-wi-fi) below.
 
 ## Step 3: Allow your computer
 
@@ -137,7 +139,7 @@ Recommended - otherwise the wake word cannot open the assistant while the Spot i
 | Aurora Store | downloads `com.aurora.store_76.apk` from F-Droid, checks SHA-256 `fd9c75d9…2c4d11` and, if `apksigner` is available, the signing certificate `5c83c767…15f532`, then installs it | Aurora Store installs apps from Google Play without a Google account or Google services. You use it in [chapter 5](05-voice-assistant.md). |
 | Install permission for Aurora | `appops set com.aurora.store REQUEST_INSTALL_PACKAGES allow` | Aurora can install apps without the extra "allow this source" screen. |
 | Screen lock | shows the steps below | The wake word must be able to open the assistant. |
-| adb over Wi-Fi | reads the Spot's Wi-Fi address, `adb tcpip 5555`, `adb connect <ip>:5555`, saves the address as `DEVICE` in `.state/config.env` | All later phases work without the cable. |
+| adb over Wi-Fi | reads the Spot's Wi-Fi address, `adb tcpip 5555`, `adb connect <ip>:5555`, saves the address as `DEVICE` in `.state/config.env`; asks whether to keep it on after reboots (`persist.adb.tcp.port`, default no) | All later phases work without the cable. |
 
 If `apksigner` is not installed (see [chapter 1](01-hardware.md#your-computer)), the signature check is skipped. The
 SHA-256 check always runs.
@@ -170,8 +172,10 @@ offers to switch adb over Wi-Fi back on. The same happens if your router gave th
 
 Two ways to avoid the cable:
 
-- In **Developer options**, LineageOS has a switch **ADB over network**. With it on, the Spot listens for adb on the
-  network without the `adb tcpip` step. Only use it on a home network you trust.
+- After switching it on, the installer asks: `Keep adb over Wi-Fi on permanently, also after reboots?` With `Y` it
+  sets `persist.adb.tcp.port=5555` as root. The Spot then listens for adb on the network after every reboot too.
+  Only computers you allowed once on the Spot's screen get in. Only use it on a home network you trust. Undo:
+  `adb root`, then `adb shell setprop persist.adb.tcp.port ""`.
 - Give the Spot a fixed address in your router (often called "DHCP reservation"), so the saved address stays valid.
 
 To connect by hand, for example for your own `adb` commands:

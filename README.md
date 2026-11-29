@@ -178,7 +178,8 @@ Useful commands later on:
 - **Voice commands use small offline models** for German or English. They know a fixed set of commands.
 - **No Google services.** Apps come from Google Play through Aurora Store. "Sign in with Google" does not work.
 - **adb over Wi-Fi switches off when the Spot restarts**, also after `./install.sh button`. The installer notices
-  and asks for the cable once, or you switch "ADB over network" on again in the developer options.
+  and asks for the cable once. Answer `Y` to its question to keep adb over Wi-Fi on permanently, then it survives
+  restarts.
 
 More: [9 · Troubleshooting and FAQ](docs/en/09-troubleshooting.md).
 

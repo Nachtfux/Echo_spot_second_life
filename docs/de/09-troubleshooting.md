@@ -367,7 +367,8 @@ des Zuhör-Dienstes, der Aurora-Notweg und die Anmelde-Prüfung.
 
 ### adb per WLAN nach einem Neustart weg
 
-`adb tcpip 5555` hält nur bis zum nächsten Neustart des Spot. Außerdem kann sich die IP-Adresse des Spot ändern.
+`adb tcpip 5555` hält nur bis zum nächsten Neustart des Spot, außer du hast adb über WLAN dauerhaft eingeschaltet
+(siehe unten). Außerdem kann sich die IP-Adresse des Spot ändern.
 Der Installer merkt das: `Der Spot antwortet nicht unter 192.168.x.y:5555.`
 
 1. Das USB-Kabel anschließen (versteckter Anschluss auf der Rückseite).
@@ -383,17 +384,16 @@ adb connect 192.168.x.y:5555
 
 > [!TIP]
 > Gib dem Spot in deinem Router eine feste IP-Adresse (DHCP-Reservierung), dann bleibt die gespeicherte Adresse gültig.
-> Als Alternative hat LineageOS in den Entwickleroptionen den Schalter **„ADB über Netzwerk“** (englisch „ADB over network“).
+> LineageOS 18.1 hat **keinen** Schalter „ADB über Netzwerk“. Damit adb über WLAN Neustarts übersteht, beantworte die
+> Frage `adb über WLAN dauerhaft einschalten, auch nach Neustarts?` mit `J`, oder setz es von Hand (als root):
+> `adb root`, dann `adb shell setprop persist.adb.tcp.port 5555`. Rückgängig mit `adb shell setprop persist.adb.tcp.port ""`.
 
 **Nach `./install.sh button` oder `button-off`.** Beide starten den Spot neu, danach ist adb über WLAN aus, wie nach
 jedem Neustart. Der Installer sagt das vor dem Neustart und wartet dann auf den Spot. Kommt er über USB zurück, wartet
 der Installer, bis Android fertig hochgefahren ist und das WLAN des Spot eine Adresse hat (bis zu 30 s), und fragt erst
-dann einmal `adb über WLAN wieder einschalten (danach kann das Kabel ab)?`. Steck entweder das USB-Kabel an,
-oder schalte es auf dem Spot ohne Kabel wieder ein:
-
-1. Einstellungen > System > Erweitert > Entwickleroptionen.
-2. **„ADB über Netzwerk“** einschalten.
-3. Am Computer: `adb connect 192.168.x.y:5555`.
+dann einmal `adb über WLAN wieder einschalten (danach kann das Kabel ab)?`. Steck dafür das USB-Kabel an. Ist adb
+über WLAN dauerhaft eingeschaltet, brauchst du kein Kabel: Der Spot ist nach dem Hochfahren von selbst wieder unter
+`192.168.x.y:5555` erreichbar, und der Installer verbindet sich.
 
 <a id="more-than-one-device"></a>
 

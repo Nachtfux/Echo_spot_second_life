@@ -222,7 +222,7 @@ Without the installer: in the Spot Voice app choose **Wake word** → Alexa, Hey
 When the screen is off, a short press switches it on again. The button needs the accessibility service ("Spot Voice Auto-Tap"); without it the button does nothing. [Phase `button`](#phase-button) lists what the installer does. `./install.sh button-off` deletes the file and restarts the Spot; the button is the power button again.
 
 > [!NOTE]
-> The `button` phase needs "Rooted debugging" (chapter 4) and restarts the Spot. adb over Wi-Fi switches off with the restart: the installer waits until the Spot is back over USB, or you switch **"ADB over network"** on again in the developer options.
+> The `button` phase needs "Rooted debugging" (chapter 4) and restarts the Spot. adb over Wi-Fi switches off with the restart unless you made it permanent (chapter 4, "adb over Wi-Fi"): the installer waits until the Spot is back over USB.
 
 ### During a conversation
 
@@ -612,7 +612,7 @@ A dry run switches nothing on, so it shows `--ez duplex false`. When echo cancel
    If you answer No, the phase counts as skipped, not as done: it prints `Phase "button" skipped - not marked done, the next ./install.sh offers it again.` With the wake mode `alexa`, `hey_jarvis` or `off` it also warns that the assistant can then only be started from the Spot Voice app.
 2. Needs "Rooted debugging". Asks for the wake mode and recommends `alexa`; a saved `assistant` is asked again, unless you chose it with `--wake` on this run.
 3. Pushes `scripts/files/mtk-kpd.kl` to `/data/local/tmp/mtk-kpd.kl`, then, as root, copies it to `/data/system/devices/keylayout/mtk-kpd.kl` with owner `system:system`, mode 644 and `restorecon`.
-4. Warns that adb over Wi-Fi switches off with the restart, restarts the Spot and waits until Android has booted (`sys.boot_completed`). Plug in the USB cable, or switch **"ADB over network"** on again in the developer options. If the Spot came back over USB although a Wi-Fi address is saved, the installer waits up to 30 seconds for the Spot's Wi-Fi once Android has booted, and then asks once whether to switch adb over Wi-Fi on again. Then it switches adb to root again, because root does not survive the restart.
+4. Warns that adb over Wi-Fi switches off with the restart, restarts the Spot and waits until Android has booted (`sys.boot_completed`). Plug in the USB cable; if adb over Wi-Fi is permanent, the Spot comes back over Wi-Fi by itself. If the Spot came back over USB although a Wi-Fi address is saved, the installer waits up to 30 seconds for the Spot's Wi-Fi once Android has booted, and then asks once whether to switch adb over Wi-Fi on again. Then it switches adb to root again, because root does not survive the restart.
 5. Checks that `dumpsys input` shows `KeyLayoutFile: /data/system/devices/keylayout/mtk-kpd.kl` for `mtk-kpd`.
 6. Sends the wake mode: the installer starts the listening service, waits up to 30 seconds until it runs and sends `SET_THRESHOLD` with `--es wake_mode`, `--ef cmd_wake` and `--ei cmd_frames`, up to 3 times. It prints `[ok] Wake mode …` only when Spot Voice's log line confirms `wakeMode=<mode>`. Otherwise it warns: set the mode in the Spot Voice app (**Wake word**) or run `./install.sh voice`. It also warns if the accessibility service is off, because that service receives the button.
 

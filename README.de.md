@@ -190,7 +190,8 @@ Nützliche Befehle für später:
   Befehlen.
 - **Keine Google-Dienste.** Apps kommen über Aurora Store aus Google Play. „Mit Google anmelden“ funktioniert nicht.
 - **adb über WLAN schaltet sich bei jedem Neustart des Spot ab**, auch nach `./install.sh button`. Der Installer merkt
-  das und bittet dich einmal ums Kabel, oder du schaltest „ADB über Netzwerk“ in den Entwickleroptionen wieder ein.
+  das und bittet dich einmal ums Kabel. Beantworte seine Frage nach „dauerhaft“ mit `J`, dann übersteht adb über WLAN
+  auch Neustarts.
 
 Mehr dazu: [9 · Fehlerbehebung und FAQ](docs/de/09-troubleshooting.md).
 
