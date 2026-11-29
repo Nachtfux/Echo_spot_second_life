@@ -151,8 +151,11 @@ options: --assistant claude|chatgpt   --lang de|en   --place "<city>"   --device
   Command-word values: pref `command_word_threshold` (Float, default 0.5, 0.05–0.99) and `command_word_frames`
   (Int, default 3, 1–10). `threshold` / `trigger_frames` stay the assistant wake word's values (also used during a
   session). The worker re-reads the mode every 25 frames (~2 s). A command-word model that cannot be attached →
-  mic closed like `off` (`<model> (missing)`), no error state. The app's "Wake word" choice writes the pref; the
-  threshold slider edits the active word's threshold.
+  mic closed like `off` (`<model> (missing)`), no error state. The app's "Activation word" / "Aktivierungswort" choice
+  writes the pref. Since v1.1 the app has no threshold slider: Advanced offers three sensitivity levels
+  (`Prefs.Sensitivity` LOW / NORMAL / HIGH = command-word frames 4 / 3 / 2 and assistant frames 5 / 4 / 3, thresholds
+  fixed at 0.5 / 0.6, both words at once, the same values as the installer's `--sensitivity`); values set by broadcast
+  that match no level show "Own values – pick a level".
 * **Decision after a trigger** (`WakeDecision.kt`, plain Kotlin, tested by `WakeDecisionTest.kt`):
   `decide(mode, source: WAKE_WORD|BUTTON, cmd, hasAction, looksLikeCommand)` → `RUN_COMMAND` | `NOT_UNDERSTOOD` |
   `FALSE_ALARM` | `QUIET` | `LAUNCH`. `looksLikeCommand` = `CommandParser.looksLikeCommand(cmd)` (§5a). Rules in order:
@@ -169,24 +172,44 @@ options: --assistant claude|chatgpt   --lang de|en   --place "<city>"   --device
   which consumes only `F12`: released before 1 s → a timer or alarm rings (clock state `ringing`, else the last
   `CLOCK_EVENT ringing`): `Clock.client.stopRinging()` and nothing else (log
   `Center button -> stop the ringing <timer|alarm> (ok=…)`); otherwise state `PAUSED`: end the session (reason
-  `button`), otherwise high earcon + `WakeWordService.triggerNow` (source `BUTTON`); held ≥ 1 s →
+  `button`), otherwise the listen earcon (rising pair) + `WakeWordService.triggerNow` (source `BUTTON`); held ≥ 1 s →
   `GLOBAL_ACTION_LOCK_SCREEN`.
-* Notification / app status while listening (`wakeStatus`): "Voice commands: %1$s · %2$s: middle button" /
-  "Sprachbefehle: %1$s · %2$s: mittlere Taste", "Wake word: Hey %1$s" / "Wake-Word: Hey %1$s",
-  "Wake word off · %1$s: middle button" / "Wake-Word aus · %1$s: mittlere Taste".
+* Notification / Diagnostics line while listening (`wakeStatus`): "Listening for “%1$s” · %2$s: middle button" /
+  "Hört auf „%1$s“ · %2$s: mittlere Taste", "Listening for “Hey %1$s”" / "Hört auf „Hey %1$s“",
+  "Activation word off · %1$s: middle button" / "Aktivierungswort aus · %1$s: mittlere Taste". Notification action
+  "Turn off" / "Ausschalten" (stops listening and remembers it).
 * Session behaviour (EchoGuard): every session is a new chat; hands-free until it ends. The wake word during a session
   means "listen to me" (continue a parked session, barge-in in half duplex), not "end". Nobody talks to the assistant
-  for `idle_sec` (or it says it was not addressed) → parked: its mic muted, low tone; wake word or tapping its mic
+  for `idle_sec` (or it says it was not addressed) → parked: its mic muted, pause earcon; wake word or tapping its mic
   continues; `park_sec` parked → end. Never answered → end after `idle_sec`. Ends: stop-word model (always), transcript
   stop phrases (while the assistant hears the user), the middle button (short press after phase `button`; without it the
   power button turns the screen off), end button, leaving the app, 30 min cap, safety net
-  (no `RESUME` for 31 min → end voice mode). Tones: high = listening, low = parked, falling double = ended.
+  (no `RESUME` for 31 min → end voice mode). Tones (one family, `speech/Tones.kt`, synthesized soft bell notes in
+  D major, about 10 dB below the prompts): listen = rising pair D5→A5 (the same sound as the command word's
+  `Earcon.LISTEN`), pause = the same pair falling, end = three falling notes A5–F♯5–D5; command earcons ACK = A5 up to
+  D6, NACK = D5 softly down to B4, VOLUME = one short A5 tick. `Earcons` (listen / pause / end) obey the `earcons` pref
+  (app: Advanced → Chimes / Signaltöne); the command `LISTEN` earcon always plays while voice commands are on.
 * `STATE` broadcast to the clock additionally carries `--es assistant <display name>` and (since v1.1) `--es wake
   <command word>` (see §5a).
-* Unit tests (JVM, `app/src/test`): `WakeDecisionTest` (all modes × sources × command / "" / null / chatter /
-  1–2 words), German and English parser tables, duration/clock parsing, profile regexes
+* **App UI (v1.1)**, round full-screen pages on the 480 × 480 display (`MainActivity`, `ui/`): start page with a status
+  orb (`StatusOrb`: breathing Clay ring = listening, still = conversation, red = problem, none = nothing listens; still
+  when "Remove animations" is on), a headline and a hint from `StatusModel` (tapping the status starts, restarts or
+  opens Setup), and the rows Activation word, Spoken answers (switch), Language, Assistant, then "Advanced ⌄".
+  `AdvancedActivity`: sensitivity Low / Normal / High, Start Spotify automatically (`spotify_a11y`), Chimes
+  (`earcons`), Answer at volume 0 (`speech_mode` `alarm` vs `assistant`), Test the microphone (`MicTestActivity`:
+  level ring, "Detected" counted with the listener's threshold and frames; offers "Pause and test" while listening),
+  Diagnostics (`DiagnosisActivity`: state, live and peak score, wake status, model, threshold · frames, permissions,
+  assistant app, Vosk model, last error, version; the Listening switch (`service_enabled`, survives reboots) and
+  "Open <assistant> now" (= `triggerNow`, source `BUTTON`)). `SetupActivity` asks for the missing permissions in order
+  (microphone, accessibility service, display over other apps) with "Open settings" / "Later" (skips until the
+  process restarts). Opening the app starts the listener when `service_enabled` (from the foreground). After boot
+  `BootReceiver` starts the listener through the invisible, non-touchable `BootStartActivity` (no flash). Launcher
+  icon: microphone on a dark disc with a Clay ring. Every text in `values/strings.xml` and `values-de/strings.xml`.
+* Unit tests (JVM, `app/src/test`, 312 tests, 1 skipped, on 2026-11-29): `WakeDecisionTest` (all modes × sources ×
+  command / "" / null / chatter / 1–2 words), German and English parser tables, duration/clock parsing, profile regexes
   (Claude labels: "Mikrofon stummschalten", "Mikrofon-Stummschaltung aufheben", "Beenden", dictation "Spracheingabe
-  starten" must NOT match the voice button).
+  starten" must NOT match the voice button), `StatusModelTest`, `SensitivityTest`, `TriggerCounterTest`,
+  `GrammarClientTest`.
 * Versions: versionCode 11, versionName "1.1.0". Release signing from env (`ESL_KEYSTORE`, `ESL_KEYSTORE_PASS`,
   `ESL_KEY_ALIAS`, `ESL_KEY_PASS`), fallback = debug key.
 
@@ -218,6 +241,16 @@ the `ClockClient` interface and data classes, `Evt.kt`) change only together wit
   name (never `PlaySearch` / `Radio(station)`), has at most one word more and re-reads the first pass (one word:
   always; 2–3 words: a shared key word; 4+: at least half the words incl. a content key word, or three quarters).
   Log `Grammar pass: '<first>' -> '<second>' (accepted|rejected: <reason>) N ms for M ms of audio`.
+  **Grammar helper process**: the second pass runs in `command/GrammarService` (`android:process=":grammar"`, not
+  exported, bound only by `GrammarClient`), because libvosk now and then segfaults natively in openfst's lookahead
+  composition on the Spot's 32-bit build; a crash there ends only the helper. The helper loads its own copy of the
+  model of the requested language (~100 MB) once the main model is loaded (`prewarm`), decodes one request at a time
+  (PCM over Binder, memory only, zeroed after use), ends a decode stuck for 15 s (watchdog), and after 30 min without
+  a message releases the model and lets the client unbind. `GrammarClient.decode` waits at most 2.5 s and returns null
+  (first pass kept) when the helper is not bound, still loading, times out or dies; it rebinds after a crash (1 s,
+  growing backoff). One log line per decode: `Grammar pass via helper: N ms (decode N ms)` or
+  `Grammar helper <unavailable (…)|crashed (…)> after N ms -> first pass kept`. Two processes in `ps`
+  (`ai.pocket.heyclaude`, `ai.pocket.heyclaude:grammar`) are normal.
 * **Actions** (`command/Action.kt`, sealed): music `PlaySearch(query, kind: SearchKind = ANY)` (`ANY`, `ARTIST`,
   `ALBUM`, `SONG`, `PLAYLIST`), `Play`, `Pause`, `Next`, `Previous`, `WhatsPlaying`; radio `Radio(station)`,
   `RadioResume`, `RadioStop`, `RadioNext`; volume `Volume(steps)` (relative ±2/±4), `VolumeSet(level 0..10)`, `Mute`,
@@ -273,6 +306,15 @@ the `ClockClient` interface and data classes, `Evt.kt`) change only together wit
   `ai.pocket.heyclaude.CLOCK_EVENT` (`evt` = `now_playing` | `ringing` | `alarm_changed`) into `ClockEvents`. The
   voice → clock `STATE` broadcast carries `wake` (command word for the ringing hint: "Alexa", "Hey Jarvis", "" when
   off/assistant).
+* **Overlay protocol** (voice → clock `overlay(text, kind, ms)`, texts built by `clock/ClockMath.kt`): `text` = line 1,
+  optionally `\n` + line 2. Line 1 may start with an icon token `:<icon>: ` from `timer`, `alarm`, `snooze`, `sleep`,
+  `time`, `date`, `weather`, `rain`, `music`, `radio`, `volume`, `mute`, `help`, `question`, `error`, `check`, `mic`;
+  without one the kind's icon is used. No emoji (the clock maps a leading emoji of older versions to its icon and drops
+  others). Line 2 is usually what was heard, in quotes („…“ in German, “…” in English). Kinds: `LISTENING` ("Ich höre
+  zu" / "Listening" pill, breathing ring), `HEARD` (the heard quote while deciding, circling ring), `OK` / `MUSIC` /
+  `INFO` (info card, short ring run), `VOLUME` (dial "<n> VON 10" / "<n> OF 10" when the text has a level, no ring),
+  `ERROR` (red outline and icon, one red pulse; "Nicht verstanden" / "Didn't catch that" + quote). The text is never
+  logged.
 * **Media** (`media/`): `PlayRouter` (`RADIO`, `RADIO_OR_SPOTIFY`, `SPOTIFY`, `RADIO_RESUME`; log
   `Play '<q>' -> ROUTE (N ms)`); `ArtistMatcher` (phonetic, against `ArtistStore`: ~1500 seed artists in
   `assets/artists/seed.txt` from Wikidata CC0 via `tools/artists/fetch_seed.py`, up to 300 learned from now-playing
@@ -322,8 +364,8 @@ the `ClockClient` interface and data classes, `Evt.kt`) change only together wit
   play/pause, timer and alarm), `scripts/test/render-utterances.sh` (test speech with macOS `say` or Piper, local
   only), `scripts/spike-spotify.sh` (Spotify strategy measurements). Measured on the Spot 2026-11-29 (Spotify 9.2,
   small German Vosk model, macOS voice "Anna" for the WAVs): heard DE 90/90, EN 76/76, clock DE 32/32, prompts 34/34,
-  wav DE 81/89, wav_wake DE 82/89 (misses: English artist and song names spoken by a German voice), Spotify starts
-  6–13 s.
+  wav + wav_wake DE 170/178 (remaining misses from the small German Vosk model, e.g. "Queen" → "wen", "Ed Sheeran" →
+  "engagieren"), unit 312 (1 skipped), Spotify starts 6–13 s.
 * **Prefs**: `Prefs.sp(ctx)` is `internal`; each package keeps its own prefs object on top of it. Speech: `speech_on`,
   `speech_mode`, `speech_gain`. Media (`MediaPrefs`): `spotify_strategies`, `spotify_a11y`, `artist_favourites`,
   `media_stations`, `media_premute_index`. Audio prompts (`.opus`) are stored uncompressed in the APK like the `.onnx`
@@ -335,21 +377,34 @@ the `ClockClient` interface and data classes, `Evt.kt`) change only together wit
   includes complication labels (SUNRISE/AUFGANG, RAIN/REGEN, ALARM/WECKER …), weather descriptions, weekday/month
   formatting via `Locale.getDefault()`, apps screen button ("Back to clock"/"Zur Uhr").
 * No personal default location anywhere (comments/examples use Berlin 52.52/13.40).
-* Centre cap keeps showing assistant state; optional small assistant name from `STATE` extra.
+* UI 1.1 (tokens in `Theme.java`; design and code map in `apps/clock/README.md`): the **light ring** at the rim shows
+  what Spot Voice does (overlay kinds above; `STATE active` without an overlay = slow Clay pulse; otherwise no ring, so
+  the clock no longer shows whether Spot Voice is idle-listening; that is the Spot Voice start page's job). Cards: info
+  card at the bottom, "Listening" pill, volume dial; never over the ringing face. Ringing face: big Stop, hints from
+  `wake`, alarms with greeting + weather and "Snooze · 9 min"; its notification moves to a low-importance channel
+  while the face is in front (no heads-up over Stop). Now playing: round cover, tap shows previous / play-pause / next
+  for 4 s, a swipe is not a tap, paused = dimmed cover + play icon + "Paused", a failed tap shows the error card
+  "Music isn't responding". Night face: Clay on black, tap shows the time for 3 s. "Remove animations" stops breathing,
+  spinning and pulses; TalkBack reads "It is <time>" / "Ringing – double-tap to stop".
+* adb test hook `ai.pocket.spotclock.DEBUG_LUX --ef lux <float>` (receiver registered with `android.permission.DUMP`):
+  replaces the light sensor until `-1` or an app restart (`0` = night face; only on a device with a light sensor).
+* Host tests: `apps/clock/test.sh` runs `AlarmMathTest` (42 checks) and `UiLogicTest` (86 checks) without a device.
 * Same signing env vars as voice; versionCode 11, versionName "1.1.0" (`build.sh` reads `VERSION_CODE`/`VERSION_NAME`).
 * Java 8 syntax, **no lambdas/method references** (android.jar lacks LambdaMetafactory with this toolchain).
 
 ## 7. Images (`docs/images/`)
 
-Screenshots (480×480 PNG, round-masked, made with `adb exec-out screencap -p`): `shot-clock-day.png`,
-`shot-clock-night.png`, `shot-now-playing.png`, `shot-timer.png`, `shot-apps.png`, `shot-claude-voice.png`,
-`shot-chatgpt-voice.png`, `shot-voice-app.png`.
+Screenshots (480×480 PNG, round-masked RGBA, made with `adb exec-out screencap -p`, German UI, shown at `width="300"`):
+clock `shot-clock-day.png`, `shot-timer.png`, `shot-ringing.png`, `shot-alarm.png`, `shot-night.png`, `shot-volume.png`,
+`shot-music.png`, `shot-apps.png`; voice feedback on the clock `shot-listening.png`, `shot-answer.png`,
+`shot-not-understood.png`; Spot Voice app `shot-voice-app.png`, `shot-voice-advanced.png`, `shot-voice-setup.png`;
+assistant `shot-claude-voice.png` (transcript blurred).
 Illustrations (SVG, palette below, `*.en.svg` + `*.de.svg` when they contain words): `hero`, `spot-back-port`
 (back view, hidden micro-USB between power and audio jack, cover removed), `fastboot-buttons` (3 top buttons held
 while plugging power), `wiring` (computer ↔ USB ↔ Spot + power), `install-flow` (the 10 phases incl. the optional `button`, which need hands),
 `architecture` (mic → SilenceGate → openWakeWord (mel → embedding → classifiers) → Accessibility → Claude/ChatGPT
 voice mode; EchoGuard; Vosk → Spotify/Radio/Timer/Alarm; Clock via STATE broadcast), `voice-session`
-(timeline: wake word + beep → new chat, voice mode → Claude talks, user may talk over it (echo cancellation) → user talks → 10 s nobody talks: pause → stop word / "Stopp" / 1 min paused → home).
+(timeline: wake word + rising chime → new chat, voice mode → Claude talks, user may talk over it (echo cancellation) → user talks → 10 s nobody talks: pause → stop word / "Stopp" / 1 min paused → home; footer: what the clock's light ring shows). `hero` draws the 1.1 day face (four complications, Ivory centre ring, Clay second hand, a soft Clay light ring) with neutral example values.
 Palette: ivory `#FAF9F5`, dark `#141413`, accent `#D97757`, gray `#B0AEA5`; rounded, calm, lots of whitespace;
 system-ui sans + a serif for headings. Must stay legible on GitHub light and dark backgrounds (use a filled
 background card).

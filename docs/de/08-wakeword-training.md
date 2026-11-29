@@ -490,16 +490,12 @@ Es kopiert die Modelle **nicht** nach `models/` und nicht auf den Spot. Das ents
 
 1. Nach `./install.sh voice` zeigt die Prüftabelle von `./install.sh verify`
    `✓ Wake-Word-Modelle auf dem Spot (hey_claude.onnx, danke_claude.onnx)`.
-2. Öffne **Spot Voice** auf dem Spot. Im Wake-Modus `assistant` zeigt der Status `Modell: hey_claude (external)`.
+2. Öffne **Spot Voice** auf dem Spot und tippe auf **Erweitert** → **Diagnose**. Im Wake-Modus `assistant` steht unter **Modell** `hey_claude (external)`.
    „external“ heißt: Die Datei, die du aufgespielt hast, wird benutzt. `alexa_v0.1 (fallback)` heißt: Es wurde kein
-   brauchbares Modell gefunden, und „Alexa“ öffnet den Assistenten. In den Modi `alexa` und `hey_jarvis` zeigt der
-   Status stattdessen das Befehlswort, zum Beispiel `alexa_v0.1 (commands)`: „Alexa“ ist dann kein Ersatz, sondern das
+   brauchbares Modell gefunden, und „Alexa“ öffnet den Assistenten. In den Modi `alexa` und `hey_jarvis` steht dort
+   stattdessen das Befehlswort, zum Beispiel `alexa_v0.1 (commands)`: „Alexa“ ist dann kein Ersatz, sondern das
    Wort für die [Sprachbefehle](05-voice-assistant.md#alexa-für-befehle-claude-per-taste), und dein trainiertes Modell
    arbeitet nur während eines Gesprächs (weitermachen, unterbrechen). Schritt 3 zeigt es in jedem Modus.
-
-   <p align="center">
-     <img src="../images/shot-voice-app.png" alt="Die App Spot Voice auf dem runden Display, deutsche Oberfläche: Statuszeilen mit Modell: hey_claude (external), der Button Zuhören stoppen und die Auswahl des Assistenten, Claude oder ChatGPT" width="260">
-   </p>
 
 3. Oder schau ins Log:
 
@@ -509,10 +505,10 @@ Es kopiert die Modelle **nicht** nach `models/` und nicht auf den Spot. Das ents
 
    Dort sollte `Detector ready for claude, model=hey_claude (external)` stehen. Das Stoppwort wird beim ersten
    Gespräch geladen: `extra model: danke_claude (external) …`.
-4. Im Wake-Modus `assistant`: Sag dein Wake-Word in Richtung Spot. Die Mitte der Uhr pulsiert, und wenn die
-   Offline-Sprachbefehle installiert sind, hörst du einen kurzen Piepton. In den Modi `alexa`, `hey_jarvis` und `off`
-   startet dein Wake-Word kein Gespräch: Drück die mittlere Taste, sei still, bis das Gespräch pausiert (tiefer Ton
-   nach 10 s), und sag dann dein Wake-Word. Das Gespräch geht mit einem hohen Piepton weiter.
+4. Im Wake-Modus `assistant`: Sag dein Wake-Word in Richtung Spot. Der Lichtring der Uhr atmet orange, und wenn die
+   Offline-Sprachbefehle installiert sind, hörst du zwei kurze, steigende Töne. In den Modi `alexa`, `hey_jarvis` und `off`
+   startet dein Wake-Word kein Gespräch: Drück die mittlere Taste, sei still, bis das Gespräch pausiert (zwei fallende
+   Töne nach 10 s), und sag dann dein Wake-Word. Das Gespräch geht mit zwei steigenden Tönen weiter.
 
 <a id="if-something-goes-wrong"></a>
 

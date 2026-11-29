@@ -11,12 +11,12 @@ Not every request needs Claude or ChatGPT. "Set a timer for ten minutes" or "pla
 ## How a command works
 
 1. Say the wake word. Which one depends on the [wake mode](05-voice-assistant.md#alexa-for-commands-claude-via-the-button): "Alexa" in mode `alexa`, "Hey Jarvis" in mode `hey_jarvis`, "Hey Claude" (or "Hey ChatGPT") in mode `assistant`.
-2. You hear a short **beep**. The Spot pauses its own music, if any is playing (its internet radio only turns down), and the clock's centre starts to pulse.
+2. You hear a short **chime** (two rising notes). The Spot pauses its own music, if any is playing (its internet radio only turns down). The light ring at the clock's rim breathes orange, and the "Listening" card appears.
 3. Say your command within about **2 seconds**, for example "set a timer for five minutes". The Spot listens until you stop talking, for at most about 8 seconds in total. If you stop after an unfinished phrase such as "play …" or "set a timer for …", it waits up to 4 more seconds for the rest.
 4. Vosk turns what you said into text **on the Spot**, with up to three readings, and the command parser checks them against the tables below. If none of them is a command, the Spot listens to the same recording once more, this time only for command words (see [Tips for good recognition](#tips-for-good-recognition)).
-5. The Spot **answers**: a short spoken sentence, or for music and volume a tone or the music itself ([Spoken answers](#spoken-answers)). A band in the middle of the clock shows what it heard and did. Then paused music comes back.
+5. The Spot **answers**: a short spoken sentence, or for music and volume a tone or the music itself ([Spoken answers](#spoken-answers)). A card at the bottom of the clock shows what it did and what it heard ([chapter 7](07-clock.md#the-info-card-what-spot-voice-heard)). Then paused music comes back.
 
-For example: "Alexa … set a timer for five minutes", "Alexa … play radio BBC one", "Alexa … louder", "Alexa … wake me up at seven", "Alexa … what's the weather tomorrow". Make a short pause after "Alexa" and wait for the beep.
+For example: "Alexa … set a timer for five minutes", "Alexa … play radio BBC one", "Alexa … louder", "Alexa … wake me up at seven", "Alexa … what's the weather tomorrow". Make a short pause after "Alexa" and wait for the chime.
 
 What happens next depends on what the Spot heard and on the wake mode:
 
@@ -32,10 +32,10 @@ The outcomes without a command differ on purpose. **Nothing to do** means the wo
 Music after a command: paused music continues after the answer, after every command except "pause", "stop", "radio off" and commands that start new music. If "play …" fails, the music stays paused.
 
 > [!TIP]
-> Wait for the beep, then say the command in one go. Use the phrases from the tables below. The parser understands many variants, but it does not understand free sentences.
+> Wait for the chime, then say the command in one go. Use the phrases from the tables below. The parser understands many variants, but it does not understand free sentences.
 
 > [!NOTE]
-> Without a Vosk model on the Spot, voice commands are off. In mode `assistant` the wake word then opens the assistant right away, after a short high beep. In the modes `alexa` and `hey_jarvis` the word then does nothing at all, not even a beep (the log shows `Word without a command -> nothing to do`), so these modes need the Vosk model.
+> Without a Vosk model on the Spot, voice commands are off. In mode `assistant` the wake word then opens the assistant right away, after the two rising notes. In the modes `alexa` and `hey_jarvis` the word then does nothing at all, not even a chime (the log shows `Word without a command -> nothing to do`), so these modes need the Vosk model.
 
 ---
 
@@ -60,19 +60,19 @@ The Spot answers in the command language, in short sentences like a smart speake
 | something that did not work | "I couldn't play that on Spotify.", "Sorry, I couldn't find that station.", "I'm not connected to the internet right now.", "I don't have any weather data right now." |
 | words that sound like a command but are none | "Sorry, I didn't catch that." |
 
-Music, radio, volume, "pause" and "stop" get no sentence: a short tone, or the music itself, is the answer. "What's playing" shows title and artist (or the station) in the band on the clock. Room talk after a false "Alexa" gets no answer at all.
+Music, radio, volume, "pause" and "stop" get no sentence: a short tone, or the music itself, is the answer. "What's playing" shows title and artist (or the station) on a card on the clock. Room talk after a false "Alexa" gets no answer at all.
 
 **The voice.** The answers are short recordings that ship inside the app: about 610 German and 660 English clips, about 2 MB per language (Ogg Opus). Nothing is synthesized on the Spot and nothing is sent anywhere for it. Spot Voice puts each answer together from these clips ("It's" + "seven" + "thirty p.m."); the first sound comes about 160–220 ms after it starts an answer (measured on the Spot). The voice is a female voice made with [KugelAudio](https://huggingface.co/kugelaudio/kugelaudio-0-open) (`kugelaudio-0-open`, MIT licence; voice "clear" for German, "english_female" for English). It was rendered once on a Mac when the app was built, with a "smart speaker" sound preset (less bass, clearer highs, light compression, 7 % faster). KugelAudio puts an inaudible AudioSeal watermark into its output. How the clips are made: [chapter 10](10-architecture.md#spoken-answers-speech).
 
-**How loud.** The answers follow the music volume, like on an Echo: "volume five", "louder" or the volume keys change both. The volume keys on top move the music volume (0 to 15), and the volume panel shows the music slider. With the music muted ("mute") you do not hear the answers either. In the Spot Voice app, **Speech output via** chooses the audio channel:
+**How loud.** The answers follow the music volume, like on an Echo: "volume five", "louder" or the volume keys change both. The volume keys on top move the music volume (0 to 15), and the volume panel shows the music slider. With the music muted ("mute") you do not hear the answers either. In the Spot Voice app, **Advanced** → **Answer at volume 0** sets the audio channel:
 
-| Speech output via | `mode` | Volume |
+| Answer at volume 0 | `mode` | Volume |
 |---|---|---|
-| Assistant (default) | `assistant` | follows the music volume |
-| Alarm | `alarm` | the alarm volume, scaled with the music volume but never below 30 %, so answers stay audible at music volume 0 |
-| Accessibility | `a11y` | the accessibility channel; on this ROM it also follows the music volume |
+| Off (default) | `assistant` | follows the music volume |
+| On | `alarm` | the alarm volume, scaled with the music volume but never below 30 %, so answers stay audible at music volume 0 |
+| by broadcast only | `a11y` | the accessibility channel; on this ROM it also follows the music volume |
 
-**Switching it off.** In the Spot Voice app, switch off **Spoken confirmations**: then you only hear the tones (a short confirmation tone, a low error tone). By adb (the listening service must be running):
+**Switching it off.** In the Spot Voice app, switch off **Spoken answers**: then you only hear the tones (a short note up for "done", a soft note down for an error). By adb (the listening service must be running):
 
 ```bash
 adb shell am broadcast -a ai.pocket.heyclaude.SET_SPEECH -p ai.pocket.heyclaude --ez on false
@@ -94,7 +94,7 @@ Each language needs its own Vosk model on the Spot (`vosk-en` or `vosk-de`). The
 | Way | Command or step | Notes |
 |---|---|---|
 | Installer (recommended) | `./install.sh voice --lang en` | Downloads and copies the English model, then switches. `--lang` is saved and also sets the installer's language and, the next time `setup` runs, the Spot's system language. |
-| Spot Voice app | **Command language** → Deutsch / English | Only works if the model of that language is already on the Spot. The status line `Voice commands (vosk-en): yes` tells you. |
+| Spot Voice app | **Language** → Deutsch / English | Only works if the model of that language is already on the Spot. **Advanced** → **Diagnostics** tells you: **Voice commands (vosk-en)** shows `present`. |
 | Broadcast | `adb shell am broadcast -a ai.pocket.heyclaude.SET_LANG -p ai.pocket.heyclaude --es lang en` | Same as the app picker. |
 
 ---
@@ -350,7 +350,7 @@ Measured on the Spot: artists, albums, songs and playlists start in 6 to 13 seco
 
 Pause, resume, next, previous and volume work through the normal media controls, for Spotify as well as for the radio.
 
-**Without the taps in Spotify.** In the Spot Voice app, switch off **Operate Spotify automatically**, or send:
+**Without the taps in Spotify.** In the Spot Voice app, under **Advanced**, switch off **Start Spotify automatically**, or send:
 
 ```bash
 adb shell am broadcast -a ai.pocket.heyclaude.SET_MEDIA -p ai.pocket.heyclaude --ez spotify_a11y false
@@ -367,13 +367,13 @@ If Spotify is not installed, the Spot says "I couldn't play that on Spotify." as
 Timers and alarms live in Spot Clock. As soon as one is set, the clock shows it:
 
 <p align="center">
-  <img src="../images/shot-timer.png" alt="Clock face with an orange timer arc along the rim, 4:53 remaining at the top and the alarm time WECKER 06:30 at the bottom (German UI)" width="280">
+  <img src="../images/shot-timer.png" alt="Clock face with an orange timer arc along the rim and a capsule with a timer icon and 9:58 remaining at the top (German UI)" width="300">
 </p>
-<p align="center"><sub>A timer with 4:53 left (arc along the rim, time at the top) and an alarm at 06:30 (bottom). German UI: "WECKER" = "ALARM".</sub></p>
+<p align="center"><sub>A timer with 9:58 left (arc along the rim, time at the top). An alarm shows at the bottom, for example 06:30 · ALARM.</sub></p>
 
-- **One timer and one alarm** at a time. A new timer replaces the old one, and the same goes for the alarm. A repeating alarm shows its days, for example **ALARM 06:30 Mon–Fri**.
+- **One timer and one alarm** at a time. A new timer replaces the old one, and the same goes for the alarm. A repeating alarm shows its days, for example **06:30 · MON–FRI**.
 - They work even when the clock is not on screen, for example during a conversation, because Android's alarm service wakes the Spot. They survive a restart of the Spot, an app update and a change of the clock time.
-- When a timer or alarm goes off, the clock comes to the front with **pulsing orange rings**, the word **TIMER** or **ALARM**, a **Stop** button and, for alarms, **Snooze**. Music pauses and comes back afterwards. The alarm sound starts quietly and gets louder, and it turns down while the Spot listens to a command. An alarm rings for at most 10 minutes, a timer for at most 3 minutes.
+- When a timer or alarm goes off, the ringing face comes to the front: **TIMER** with its length or **ALARM**, a big orange **Stop** button between pulsing rings and, for alarms, **Snooze · 9 min** ([chapter 7](07-clock.md#timer-and-alarm-on-the-face)). Music pauses and comes back afterwards. The alarm sound starts quietly and gets louder, and it turns down while the Spot listens to a command. An alarm rings for at most 10 minutes, a timer for at most 3 minutes.
 
 **Stopping a ringing timer or alarm:**
 
@@ -389,7 +389,7 @@ Chapter 7 explains the [timer arc and alarm line](07-clock.md#timer-and-alarm-on
 
 ## Tips for good recognition
 
-- **Wait for the beep**, then speak. Words said before the beep can be cut off.
+- **Wait for the chime**, then speak. Words said before the chime can be cut off.
 - **Use the phrases from the tables.** The parser understands many variants, but not free sentences.
 - **Speak towards the Spot** at a normal volume. The Spot pauses its own music while it listens, but a loud TV next to it still makes recognition harder.
 - **Spell abbreviations** letter by letter (radio stations).
@@ -450,14 +450,14 @@ The spoken answers need no installer step: the clips are part of the app. Spotif
    ```
 
    The line `Vosk speech model on the Spot (vosk-en)` (or `vosk-de`) must show ✓.
-2. In the Spot Voice app the status line reads `Voice commands (vosk-en): yes`.
-3. Say "Alexa" (in mode `assistant`: "Hey Claude"), wait for the beep, and say "set a timer for one minute". You hear "Okay, timer for one minute.", and an orange arc appears on the clock's rim. After a minute it rings; tap Stop.
+2. In the Spot Voice app, **Advanced** → **Diagnostics** shows `present` for **Voice commands (vosk-en)**.
+3. Say "Alexa" (in mode `assistant`: "Hey Claude"), wait for the chime, and say "set a timer for one minute". You hear "Okay, timer for one minute.", the card `Timer · 1:00` appears, and an orange arc runs along the clock's rim. After a minute it rings; tap Stop.
 4. Without speaking, use the `COMMAND` broadcast from the tips above and read the log.
 
 **Tested on a real Spot** (2026-11-29, with [`scripts/test-voice.sh`](10-architecture.md#testing-on-the-spot), Spotify 9.2):
 
 - **Text cases** (they skip the microphone and the speech recognition): German 90 of 90, English 76 of 76. The German timer and alarm cases 32 of 32, every kind of spoken answer 34 of 34.
-- **Synthetic speech** (the German cases spoken by the macOS voice "Anna", through the small German Vosk model): 81 of 89, and 82 of 89 with the wake word "Alexa" in front. The misses are English artist and song names spoken by a German voice, for example "Ed Sheeran" → „engagieren" and "Bohemian Rhapsody" → „buslinien rhapsodie".
+- **Synthetic speech** (the German cases spoken by the macOS voice "Anna", through the small German Vosk model, once without and once with the wake word "Alexa" in front): 170 of 178 together. The remaining misses come from the small German Vosk model, for example "Queen" → "wen" and "Ed Sheeran" → "engagieren".
 - **Spotify** started artists, albums, songs and playlists in 6–13 s.
 
 ---
@@ -466,7 +466,7 @@ The spoken answers need no installer step: the clips are part of the app. Spotif
 
 | Symptom | See |
 |---|---|
-| No beep after the wake word, or commands are never recognised | [Voice commands are not recognised](09-troubleshooting.md#voice-commands-are-not-recognised) |
+| No chime after the wake word, or commands are never recognised | [Voice commands are not recognised](09-troubleshooting.md#voice-commands-are-not-recognised) |
 | The answers are too quiet, too loud or silent | [Spoken answers are too quiet or missing](09-troubleshooting.md#spoken-answers-are-too-quiet-or-missing) |
 | A station is not found or the wrong one plays | [Radio station not found](09-troubleshooting.md#radio-station-not-found) |
 | "Play …" does nothing or Spotify does not start | [Spotify does not play](09-troubleshooting.md#spotify-does-not-play) |

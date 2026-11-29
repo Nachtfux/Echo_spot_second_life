@@ -11,12 +11,12 @@ Nicht jede Bitte braucht Claude oder ChatGPT. „Stell einen Timer auf zehn Minu
 ## So funktioniert ein Befehl
 
 1. Sag das Wake-Word. Welches, hängt vom [Wake-Modus](05-voice-assistant.md#alexa-für-befehle-claude-per-taste) ab: „Alexa“ im Modus `alexa`, „Hey Jarvis“ im Modus `hey_jarvis`, „Hey Claude“ (oder „Hey ChatGPT“) im Modus `assistant`.
-2. Du hörst einen kurzen **Piepton**. Läuft auf dem Spot gerade Musik, hält er sie an (sein eigenes Internetradio wird nur leiser), und die Mitte der Uhr beginnt zu pulsieren.
+2. Du hörst einen kurzen **Signalton** (zwei steigende Töne). Läuft auf dem Spot gerade Musik, hält er sie an (sein eigenes Internetradio wird nur leiser). Der Lichtring am Rand der Uhr atmet orange, und die Karte „Ich höre zu“ erscheint.
 3. Sag deinen Befehl innerhalb von etwa **2 Sekunden**, zum Beispiel „stell einen Timer auf fünf Minuten“. Der Spot hört zu, bis du aufhörst zu sprechen, insgesamt aber höchstens etwa 8 Sekunden. Hörst du nach einem unvollständigen Satz wie „spiel …“ oder „stell einen Timer auf …“ auf, wartet er bis zu 4 Sekunden länger auf den Rest.
 4. Vosk macht aus dem Gesagten Text, und zwar **auf dem Spot**, mit bis zu drei Lesarten. Der Befehls-Parser gleicht sie mit den Tabellen unten ab. Ist keine davon ein Befehl, hört der Spot dieselbe Aufnahme noch einmal an, diesmal nur auf Befehlswörter (siehe [Tipps für gute Erkennung](#tipps-für-gute-erkennung)).
-5. Der Spot **antwortet**: mit einem kurzen gesprochenen Satz, bei Musik und Lautstärke mit einem Ton oder mit der Musik selbst ([Gesprochene Antworten](#gesprochene-antworten)). Ein Band in der Mitte der Uhr zeigt, was er gehört und getan hat. Danach spielt angehaltene Musik weiter.
+5. Der Spot **antwortet**: mit einem kurzen gesprochenen Satz, bei Musik und Lautstärke mit einem Ton oder mit der Musik selbst ([Gesprochene Antworten](#gesprochene-antworten)). Eine Karte unten auf der Uhr zeigt, was er getan und was er gehört hat ([Kapitel 7](07-clock.md#die-infokarte-was-spot-voice-gehört-hat)). Danach spielt angehaltene Musik weiter.
 
-Zum Beispiel: „Alexa … stell einen Timer auf fünf Minuten“, „Alexa … Radio SWR drei“, „Alexa … lauter“, „Alexa … weck mich um halb sieben“, „Alexa … wie wird das Wetter morgen“. Mach nach „Alexa“ eine kurze Pause und warte auf den Piepton.
+Zum Beispiel: „Alexa … stell einen Timer auf fünf Minuten“, „Alexa … Radio SWR drei“, „Alexa … lauter“, „Alexa … weck mich um halb sieben“, „Alexa … wie wird das Wetter morgen“. Mach nach „Alexa“ eine kurze Pause und warte auf den Signalton.
 
 Was danach passiert, hängt davon ab, was der Spot gehört hat, und vom Wake-Modus:
 
@@ -32,10 +32,10 @@ Die Ergebnisse ohne Befehl unterscheiden sich mit Absicht. **Nichts zu tun** hei
 Musik nach einem Befehl: Angehaltene Musik spielt nach der Antwort weiter, nach jedem Befehl außer „Pause“, „stopp“, „Radio aus“ und Befehlen, die neue Musik starten. Scheitert „spiel …“, bleibt die Musik pausiert.
 
 > [!TIP]
-> Warte auf den Piepton und sag den Befehl dann in einem Zug. Nimm die Formulierungen aus den Tabellen unten. Der Parser versteht viele Varianten, aber keine freien Sätze.
+> Warte auf den Signalton und sag den Befehl dann in einem Zug. Nimm die Formulierungen aus den Tabellen unten. Der Parser versteht viele Varianten, aber keine freien Sätze.
 
 > [!NOTE]
-> Ohne Vosk-Modell auf dem Spot sind die Sprachbefehle aus. Im Modus `assistant` öffnet das Wake-Word den Assistenten dann sofort, nach einem kurzen, hohen Piepton. In den Modi `alexa` und `hey_jarvis` tut das Wort dann gar nichts, nicht einmal ein Piepton kommt (das Log zeigt `Word without a command -> nothing to do`). Diese Modi brauchen also das Vosk-Modell.
+> Ohne Vosk-Modell auf dem Spot sind die Sprachbefehle aus. Im Modus `assistant` öffnet das Wake-Word den Assistenten dann sofort, nach den zwei steigenden Tönen. In den Modi `alexa` und `hey_jarvis` tut das Wort dann gar nichts, nicht einmal ein Signalton kommt (das Log zeigt `Word without a command -> nothing to do`). Diese Modi brauchen also das Vosk-Modell.
 
 ---
 
@@ -60,19 +60,19 @@ Der Spot antwortet in der Sprache der Sprachbefehle, in kurzen Sätzen wie ein s
 | etwas, das nicht geklappt hat | „Das konnte ich auf Spotify nicht abspielen.“, „Diesen Sender habe ich leider nicht gefunden.“, „Ich habe gerade keine Verbindung zum Internet.“, „Ich habe gerade keine Wetterdaten.“ |
 | Wörtern, die wie ein Befehl klingen, aber keiner sind | „Das habe ich leider nicht verstanden.“ |
 
-Musik, Radio, Lautstärke, „Pause“ und „stopp“ bekommen keinen Satz: Ein kurzer Ton oder die Musik selbst ist die Antwort. „Was läuft gerade“ zeigt Titel und Interpret (oder den Sender) im Band auf der Uhr. Ein Gespräch im Raum nach einem falschen „Alexa“ bekommt gar keine Antwort.
+Musik, Radio, Lautstärke, „Pause“ und „stopp“ bekommen keinen Satz: Ein kurzer Ton oder die Musik selbst ist die Antwort. „Was läuft gerade“ zeigt Titel und Interpret (oder den Sender) auf einer Karte auf der Uhr. Ein Gespräch im Raum nach einem falschen „Alexa“ bekommt gar keine Antwort.
 
 **Die Stimme.** Die Antworten sind kurze Aufnahmen, die in der App mitkommen: etwa 610 deutsche und 660 englische Clips, rund 2 MB pro Sprache (Ogg Opus). Auf dem Spot wird nichts synthetisiert, und dafür wird nichts irgendwohin geschickt. Spot Voice setzt jede Antwort aus diesen Clips zusammen („Es ist“ + „neunzehn Uhr“ + „dreißig.“). Der erste Ton kommt etwa 160–220 ms, nachdem es eine Antwort beginnt (auf dem Spot gemessen). Die Stimme ist eine Frauenstimme, erzeugt mit [KugelAudio](https://huggingface.co/kugelaudio/kugelaudio-0-open) (`kugelaudio-0-open`, MIT-Lizenz; Stimme „clear“ für Deutsch, „english_female“ für Englisch). Sie wurde einmal beim Bauen der App auf einem Mac gerendert, mit einer Klangeinstellung „smarter Lautsprecher“ (weniger Bass, klarere Höhen, leichte Kompression, 7 % schneller). KugelAudio versieht seine Ausgabe mit einem unhörbaren AudioSeal-Wasserzeichen. Wie die Clips entstehen: [Kapitel 10](10-architecture.md#spoken-answers-speech).
 
-**Wie laut.** Die Antworten folgen der Musiklautstärke, wie bei einem Echo: „Lautstärke fünf“, „lauter“ oder die Lautstärketasten ändern beides. Die Lautstärketasten oben verstellen die Musiklautstärke (0 bis 15), und das Lautstärkefenster zeigt den Musik-Regler. Ist die Musik stumm („Ton aus“), hörst du auch die Antworten nicht. In der App Spot Voice wählst du unter **Sprachausgabe über** den Audiokanal:
+**Wie laut.** Die Antworten folgen der Musiklautstärke, wie bei einem Echo: „Lautstärke fünf“, „lauter“ oder die Lautstärketasten ändern beides. Die Lautstärketasten oben verstellen die Musiklautstärke (0 bis 15), und das Lautstärkefenster zeigt den Musik-Regler. Ist die Musik stumm („Ton aus“), hörst du auch die Antworten nicht. In der App Spot Voice legt **Erweitert** → **Antworten bei Lautstärke 0** den Audiokanal fest:
 
-| Sprachausgabe über | `mode` | Lautstärke |
+| Antworten bei Lautstärke 0 | `mode` | Lautstärke |
 |---|---|---|
-| Assistent (Standard) | `assistant` | folgt der Musiklautstärke |
-| Wecker | `alarm` | die Weckerlautstärke, mit der Musiklautstärke skaliert, aber nie unter 30 %; so bleiben Antworten auch bei Musiklautstärke 0 hörbar |
-| Bedienungshilfe | `a11y` | der Kanal der Bedienungshilfen; auf diesem ROM folgt er ebenfalls der Musiklautstärke |
+| Aus (Standard) | `assistant` | folgt der Musiklautstärke |
+| An | `alarm` | die Weckerlautstärke, mit der Musiklautstärke skaliert, aber nie unter 30 %; so bleiben Antworten auch bei Musiklautstärke 0 hörbar |
+| nur per Broadcast | `a11y` | der Kanal der Bedienungshilfen; auf diesem ROM folgt er ebenfalls der Musiklautstärke |
 
-**Abschalten.** Schalte in der App Spot Voice **Gesprochene Bestätigungen** aus. Dann hörst du nur noch die Töne (einen kurzen Bestätigungston, einen tiefen Fehlerton). Per adb (der Zuhör-Dienst muss laufen):
+**Abschalten.** Schalte in der App Spot Voice **Gesprochene Antworten** aus. Dann hörst du nur noch die Töne (einen kurzen Ton nach oben für „erledigt“, einen leisen Ton nach unten bei einem Fehler). Per adb (der Zuhör-Dienst muss laufen):
 
 ```bash
 adb shell am broadcast -a ai.pocket.heyclaude.SET_SPEECH -p ai.pocket.heyclaude --ez on false
@@ -94,7 +94,7 @@ Jede Sprache braucht ihr eigenes Vosk-Modell auf dem Spot (`vosk-de` oder `vosk-
 | Weg | Befehl oder Schritt | Hinweise |
 |---|---|---|
 | Installer (empfohlen) | `./install.sh voice --lang de` (oder `--lang en`) | Lädt das Modell der Sprache, kopiert es auf den Spot und schaltet um. `--lang` wird gespeichert und legt auch die Sprache des Installers fest und, beim nächsten Lauf von `setup`, die Systemsprache des Spot. |
-| App Spot Voice | **„Sprache der Sprachbefehle“** → Deutsch / English | Klappt nur, wenn das Modell dieser Sprache schon auf dem Spot liegt. Das verrät dir die Statuszeile `Sprachbefehle (vosk-de): ja`. |
+| App Spot Voice | **Sprache** → Deutsch / English | Klappt nur, wenn das Modell dieser Sprache schon auf dem Spot liegt. Das verrät dir **Erweitert** → **Diagnose**: **Sprachbefehle (vosk-de)** zeigt `vorhanden`. |
 | Broadcast | `adb shell am broadcast -a ai.pocket.heyclaude.SET_LANG -p ai.pocket.heyclaude --es lang de` | Wie die Auswahl in der App. |
 
 ---
@@ -350,7 +350,7 @@ Gemessen auf dem Spot: Künstler, Alben, Lieder und Playlists starten in 6 bis 1
 
 Pause, weiter, nächster und vorheriger Titel und die Lautstärke laufen über die normale Mediensteuerung, für Spotify genauso wie fürs Radio.
 
-**Ohne das Tippen in Spotify.** Schalte in der App Spot Voice **Spotify automatisch bedienen** aus, oder schick:
+**Ohne das Tippen in Spotify.** Schalte in der App Spot Voice unter **Erweitert** **Spotify automatisch starten** aus, oder schick:
 
 ```bash
 adb shell am broadcast -a ai.pocket.heyclaude.SET_MEDIA -p ai.pocket.heyclaude --ez spotify_a11y false
@@ -367,13 +367,13 @@ Ist Spotify nicht installiert, sagt der Spot ebenfalls „Das konnte ich auf Spo
 Timer und Wecker wohnen in Spot Clock. Sobald einer gestellt ist, zeigt ihn die Uhr:
 
 <p align="center">
-  <img src="../images/shot-timer.png" alt="Zifferblatt mit einem orangen Timer-Bogen am Rand, oben 4:53 Restzeit und unten die Weckzeit WECKER 06:30 (deutsche Oberfläche)" width="280">
+  <img src="../images/shot-timer.png" alt="Zifferblatt mit einem orangen Timer-Bogen am Rand und oben einer Kapsel mit Timer-Symbol und 9:58 Restzeit (deutsche Oberfläche)" width="300">
 </p>
-<p align="center"><sub>Ein Timer mit 4:53 Restzeit (Bogen am Rand, Zeit oben) und ein Wecker um 06:30 (unten).</sub></p>
+<p align="center"><sub>Ein Timer mit 9:58 Restzeit (Bogen am Rand, Zeit oben). Ein Wecker steht unten, zum Beispiel 06:30 · WECKER.</sub></p>
 
-- Es gibt immer **einen Timer und einen Wecker**. Ein neuer Timer ersetzt den alten, und genauso ist es beim Wecker. Ein Wecker, der sich wiederholt, zeigt seine Tage, zum Beispiel **WECKER 06:30 Mo–Fr**.
+- Es gibt immer **einen Timer und einen Wecker**. Ein neuer Timer ersetzt den alten, und genauso ist es beim Wecker. Ein Wecker, der sich wiederholt, zeigt seine Tage, zum Beispiel **06:30 · MO–FR**.
 - Beide funktionieren auch, wenn die Uhr gerade nicht zu sehen ist, zum Beispiel während eines Gesprächs. Der Alarmdienst von Android weckt den Spot. Sie überstehen einen Neustart des Spot, ein App-Update und das Umstellen der Uhrzeit.
-- Läuft ein Timer oder Wecker ab, kommt die Uhr mit **pulsierenden orangen Ringen** nach vorn und zeigt **TIMER** oder **WECKER**, einen Button **Stopp** und bei Weckern **Schlummern**. Musik pausiert und spielt danach weiter. Der Weckton beginnt leise und wird lauter, und er wird leiser, während der Spot auf einen Befehl hört. Ein Wecker klingelt höchstens 10 Minuten, ein Timer höchstens 3 Minuten.
+- Läuft ein Timer oder Wecker ab, kommt die Klingel-Ansicht nach vorn: **TIMER** mit seiner Länge oder **WECKER**, ein großer oranger Button **Stopp** zwischen pulsierenden Ringen und bei Weckern **Schlummern · 9 Min** ([Kapitel 7](07-clock.md#timer-und-wecker-auf-dem-zifferblatt)). Musik pausiert und spielt danach weiter. Der Weckton beginnt leise und wird lauter, und er wird leiser, während der Spot auf einen Befehl hört. Ein Wecker klingelt höchstens 10 Minuten, ein Timer höchstens 3 Minuten.
 
 **Einen klingelnden Timer oder Wecker stoppen:**
 
@@ -389,7 +389,7 @@ Kapitel 7 erklärt den [Timer-Bogen und die Weckerzeile](07-clock.md#timer-und-w
 
 ## Tipps für gute Erkennung
 
-- **Warte auf den Piepton**, dann sprich. Was du vor dem Piepton sagst, kann abgeschnitten werden.
+- **Warte auf den Signalton**, dann sprich. Was du vor dem Signalton sagst, kann abgeschnitten werden.
 - **Nimm die Formulierungen aus den Tabellen.** Der Parser versteht viele Varianten, aber keine freien Sätze.
 - **Sprich in normaler Lautstärke in Richtung Spot.** Der Spot hält seine eigene Musik an, während er zuhört. Ein lauter Fernseher daneben erschwert die Erkennung trotzdem.
 - **Buchstabiere Abkürzungen** (bei Radiosendern).
@@ -450,14 +450,14 @@ Die gesprochenen Antworten brauchen keinen eigenen Schritt: Die Clips gehören z
    ```
 
    Die Zeile `Vosk-Sprachmodell auf dem Spot (vosk-de)` (oder `vosk-en`) muss ein ✓ zeigen.
-2. In der App Spot Voice steht in der Statuszeile `Sprachbefehle (vosk-de): ja`.
-3. Sag „Alexa“ (im Modus `assistant`: „Hey Claude“), warte auf den Piepton und sag „Timer eine Minute“. Du hörst „Okay, Timer für eine Minute.“, und am Rand der Uhr erscheint ein oranger Bogen. Nach einer Minute klingelt es. Tippe auf Stopp.
+2. In der App Spot Voice zeigt **Erweitert** → **Diagnose** bei **Sprachbefehle (vosk-de)** `vorhanden`.
+3. Sag „Alexa“ (im Modus `assistant`: „Hey Claude“), warte auf den Signalton und sag „Timer eine Minute“. Du hörst „Okay, Timer für eine Minute.“, die Karte `Timer · 1:00` erscheint, und am Rand der Uhr läuft ein oranger Bogen. Nach einer Minute klingelt es. Tippe auf Stopp.
 4. Ohne Sprechen: Nimm den Broadcast `COMMAND` aus den Tipps oben und lies das Log.
 
 **Auf einem echten Spot getestet** (29.11.2026, mit [`scripts/test-voice.sh`](10-architecture.md#testing-on-the-spot), Spotify 9.2):
 
 - **Textfälle** (sie umgehen Mikrofon und Spracherkennung): Deutsch 90 von 90, Englisch 76 von 76. Die deutschen Timer- und Wecker-Fälle 32 von 32, jede Art gesprochener Antwort 34 von 34.
-- **Synthetische Sprache** (die deutschen Fälle, gesprochen von der macOS-Stimme „Anna“, durch das kleine deutsche Vosk-Modell): 81 von 89, mit dem Wake-Word „Alexa“ davor 82 von 89. Die Fehlschläge sind englische Künstler- und Liednamen, von einer deutschen Stimme gesprochen, zum Beispiel „Ed Sheeran“ → „engagieren“ und „Bohemian Rhapsody“ → „buslinien rhapsodie“.
+- **Synthetische Sprache** (die deutschen Fälle, gesprochen von der macOS-Stimme „Anna“, durch das kleine deutsche Vosk-Modell, einmal ohne und einmal mit dem Wake-Word „Alexa“ davor): zusammen 170 von 178. Die restlichen Fehlschläge liegen am kleinen deutschen Vosk-Modell, zum Beispiel „Queen“ → „wen“ und „Ed Sheeran“ → „engagieren“.
 - **Spotify** startete Künstler, Alben, Lieder und Playlists in 6–13 s.
 
 ---
@@ -466,7 +466,7 @@ Die gesprochenen Antworten brauchen keinen eigenen Schritt: Die Clips gehören z
 
 | Problem | Siehe |
 |---|---|
-| Kein Piepton nach dem Wake-Word, oder Befehle werden nie erkannt | [Sprachbefehle werden falsch verstanden](09-troubleshooting.md#voice-commands-are-not-recognised) |
+| Kein Signalton nach dem Wake-Word, oder Befehle werden nie erkannt | [Sprachbefehle werden falsch verstanden](09-troubleshooting.md#voice-commands-are-not-recognised) |
 | Die Antworten sind zu leise, zu laut oder fehlen | [Gesprochene Antworten zu leise oder stumm](09-troubleshooting.md#spoken-answers-are-too-quiet-or-missing) |
 | Ein Sender wird nicht gefunden, oder der falsche spielt | [Radiosender nicht gefunden](09-troubleshooting.md#radio-station-not-found) |
 | „spiel …“ tut nichts, oder Spotify startet nicht | [Spotify spielt nicht](09-troubleshooting.md#spotify-does-not-play) |

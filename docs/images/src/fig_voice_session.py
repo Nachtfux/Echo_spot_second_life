@@ -4,12 +4,13 @@ from common import *  # noqa: F401,F403
 STRINGS = {
     "en": {
         "title": "Timeline of one voice conversation",
-        "desc": "Timeline: you say Hey Claude and hear a high beep. The Spot wakes up, a new chat opens and "
+        "desc": "Timeline: you say Hey Claude and hear two rising notes. The Spot wakes up, a new chat opens and "
                 "voice mode starts within about 3 seconds. Claude speaks, you speak, and thanks to echo "
                 "cancellation you can talk over Claude at any time. If nobody talks to Claude for 10 seconds, "
-                "the conversation pauses with a low beep until you say Hey Claude again. It ends with Danke "
-                "Claude, Stopp, one minute in pause or the middle button on top. Then the Spot returns to the clock "
-                "and listens again. ChatGPT works the same way.",
+                "the conversation pauses with two falling notes until you say Hey Claude again. It ends with "
+                "Danke Claude, Stopp, one minute in pause or the middle button on top, and three falling notes. "
+                "Then the Spot returns to the clock and listens again. The light ring at the rim of the clock "
+                "shows the state. ChatGPT works the same way.",
         "h": "One conversation",
         "sub": "Example with Claude – ChatGPT works the same way.",
         "bubble": "“Hey Claude”",
@@ -22,17 +23,18 @@ STRINGS = {
         "g": "Ends with", "g2": ["“Danke Claude”", "or “Stopp”", "or 1 min paused",
                                 "or the middle button"],
         "h_": "Back to the clock", "h2": ["listening again"],
-        "foot": "The centre of the clock shows the state: orange with a halo = listening, pulsing = in a "
-                "conversation, gray = off.",
+        "foot": "The light ring at the rim shows the state: breathing = listening, running = understood, "
+                "red = not understood; it pulses slowly during a conversation.",
     },
     "de": {
         "title": "Ablauf eines Sprachgesprächs",
-        "desc": "Zeitleiste: Du sagst Hey Claude und hörst einen hohen Ton. Der Spot wacht auf, ein neuer "
+        "desc": "Zeitleiste: Du sagst Hey Claude und hörst zwei steigende Töne. Der Spot wacht auf, ein neuer "
                 "Chat öffnet sich und der Sprachmodus startet in etwa 3 Sekunden. Claude spricht, du sprichst, "
                 "und dank Echounterdrückung kannst du Claude jederzeit ins Wort fallen. Redet 10 Sekunden "
-                "niemand mit Claude, pausiert das Gespräch mit einem tiefen Ton, bis du wieder Hey Claude "
-                "sagst. Es endet mit Danke Claude, Stopp, einer Minute Pause oder der mittleren Taste. Danach "
-                "zeigt der Spot wieder die Uhr und hört zu. Mit ChatGPT genauso.",
+                "niemand mit Claude, pausiert das Gespräch mit zwei fallenden Tönen, bis du wieder Hey Claude "
+                "sagst. Es endet mit Danke Claude, Stopp, einer Minute Pause oder der mittleren Taste, dazu "
+                "drei fallende Töne. Danach zeigt der Spot wieder die Uhr und hört zu. Der Lichtring am Rand "
+                "der Uhr zeigt den Zustand. Mit ChatGPT genauso.",
         "h": "Ein Gespräch",
         "sub": "Beispiel mit Claude – mit ChatGPT läuft es genauso.",
         "bubble": "„Hey Claude“",
@@ -45,8 +47,8 @@ STRINGS = {
         "g": "Ende durch", "g2": ["„Danke Claude“", "oder „Stopp“", "oder 1 min Pause",
                                  "oder mittlere Taste"],
         "h_": "Zurück zur Uhr", "h2": ["hört wieder zu"],
-        "foot": "Die Mitte der Uhr zeigt den Zustand: orange mit Ring = hört zu, pulsierend = im "
-                "Gespräch, grau = aus.",
+        "foot": "Der Lichtring am Rand zeigt den Zustand: atmet = hört zu, läuft = verstanden, "
+                "rot = nicht verstanden; im Gespräch pulsiert er langsam.",
     },
 }
 
@@ -59,12 +61,12 @@ def mini_clock(cx, cy, r):
         o.append('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-width="2" stroke-linecap="round"/>'
                  % (f(cx + math.sin(a) * r0), f(cy - math.cos(a) * r0), f(cx + math.sin(a) * r1),
                     f(cy - math.cos(a) * r1), IVORY))
-    for deg, ln, w in ((305, 0.45, 3.5), (55, 0.68, 3)):
+    for deg, ln, w, col in ((305, 0.45, 3.5, IVORY), (55, 0.68, 3, IVORY), (190, 0.8, 1.2, ACCENT)):
         a = math.radians(deg)
         o.append('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-width="%s" stroke-linecap="round"/>'
-                 % (f(cx), f(cy), f(cx + math.sin(a) * r * ln), f(cy - math.cos(a) * r * ln), IVORY, w))
-    o.append(circle(cx, cy, 9, stroke=ACCENT, sw=1.5, extra='stroke-opacity="0.6"'))
-    o.append(circle(cx, cy, 4.5, fill=ACCENT))
+                 % (f(cx), f(cy), f(cx + math.sin(a) * r * ln), f(cy - math.cos(a) * r * ln), col, w))
+    # Spot Clock 1.1: Ivory centre ring around a Slate dot (Clay only for the second hand)
+    o.append(circle(cx, cy, 4.5, fill=DARK, stroke=IVORY, sw=2))
     return "\n".join(o)
 
 
@@ -148,9 +150,9 @@ def build(lang):
     s.add(text(hx, cy1, L["h_"], size=18, weight="700", anchor="middle", box=(1206, cy1 - 19, 164, 26)))
     s.add(text(hx, cy2, L["h2"], size=17, fill=INK2, anchor="middle", box=(1206, cy2 - 17, 164, 26)))
 
-    # footer: what the clock's centre shows
+    # footer: what the clock's light ring shows
     s.add(line([(56, 432), (1344, 432)], color=LINE, sw=2))
-    s.add(circle(68, 462, 7, fill=ACCENT))
-    s.add(circle(68, 462, 12, stroke=ACCENT, sw=1.5, extra='stroke-opacity="0.5"'))
+    s.add(circle(68, 462, 14, stroke=ACCENT, sw=4, extra='stroke-opacity="0.35"'))
+    s.add(circle(68, 462, 11, fill=DARK, stroke=ACCENT, sw=2.5))
     s.add(text(92, 468, L["foot"], size=17, fill=INK2, box=(92, 450, 1250, 26)))
     return s.render()

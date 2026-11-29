@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1400" height="500" viewBox="0 0 1400 500" role="img" aria-labelledby="voice-session-title voice-session-desc" xml:lang="en">
   <title id="voice-session-title">Timeline of one voice conversation</title>
-  <desc id="voice-session-desc">Timeline: you say Hey Claude and hear a high beep. The Spot wakes up, a new chat opens and voice mode starts within about 3 seconds. Claude speaks, you speak, and thanks to echo cancellation you can talk over Claude at any time. If nobody talks to Claude for 10 seconds, the conversation pauses with a low beep until you say Hey Claude again. It ends with Danke Claude, Stopp, one minute in pause or the middle button on top. Then the Spot returns to the clock and listens again. ChatGPT works the same way.</desc>
+  <desc id="voice-session-desc">Timeline: you say Hey Claude and hear two rising notes. The Spot wakes up, a new chat opens and voice mode starts within about 3 seconds. Claude speaks, you speak, and thanks to echo cancellation you can talk over Claude at any time. If nobody talks to Claude for 10 seconds, the conversation pauses with two falling notes until you say Hey Claude again. It ends with Danke Claude, Stopp, one minute in pause or the middle button on top, and three falling notes. Then the Spot returns to the clock and listens again. The light ring at the rim of the clock shows the state. ChatGPT works the same way.</desc>
   <style>
     .sans { font-family: -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
     .serif { font-family: Georgia, 'Times New Roman', serif; }
@@ -63,12 +63,12 @@
   <line x1="1274.74" y1="227.03" x2="1272.36" y2="222.91" stroke="#FAF9F5" stroke-width="2" stroke-linecap="round"/>
   <line x1="1288" y1="250" x2="1275.47" y2="241.22" stroke="#FAF9F5" stroke-width="3.5" stroke-linecap="round"/>
   <line x1="1288" y1="250" x2="1306.94" y2="236.74" stroke="#FAF9F5" stroke-width="3" stroke-linecap="round"/>
-  <circle cx="1288" cy="250" r="9" fill="none" stroke="#D97757" stroke-width="1.5" stroke-opacity="0.6"/>
-  <circle cx="1288" cy="250" r="4.5" fill="#D97757"/>
+  <line x1="1288" y1="250" x2="1283.28" y2="276.79" stroke="#D97757" stroke-width="1.2" stroke-linecap="round"/>
+  <circle cx="1288" cy="250" r="4.5" fill="#141413" stroke="#FAF9F5" stroke-width="2"/>
   <text x="1288" y="314" class="sans" font-size="18" fill="#141413" font-weight="700" text-anchor="middle">Back to the clock</text>
   <text x="1288" y="340" class="sans" font-size="17" fill="#5E5D59" text-anchor="middle">listening again</text>
   <path d="M56 432 L1344 432" fill="none" stroke="#DEDBD0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="68" cy="462" r="7" fill="#D97757"/>
-  <circle cx="68" cy="462" r="12" fill="none" stroke="#D97757" stroke-width="1.5" stroke-opacity="0.5"/>
-  <text x="92" y="468" class="sans" font-size="17" fill="#5E5D59">The centre of the clock shows the state: orange with a halo = listening, pulsing = in a conversation, gray = off.</text>
+  <circle cx="68" cy="462" r="14" fill="none" stroke="#D97757" stroke-width="4" stroke-opacity="0.35"/>
+  <circle cx="68" cy="462" r="11" fill="#141413" stroke="#D97757" stroke-width="2.5"/>
+  <text x="92" y="468" class="sans" font-size="17" fill="#5E5D59">The light ring at the rim shows the state: breathing = listening, running = understood, red = not understood; it pulses slowly during a conversation.</text>
 </svg>

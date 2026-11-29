@@ -242,8 +242,8 @@ _tv_preflight() {
   if ! _tv_state_now "$TV_LOGS/start.log"; then
     err "$(L "Spot Voice does not answer DUMP_STATE: its service is not running, or the installed build is older than these tests." \
              "Spot Voice antwortet nicht auf DUMP_STATE: der Dienst läuft nicht, oder die installierte Version ist älter als diese Tests.")"
-    hint "$(L "Open Spot Voice on the Spot, tap \"Start listening\", or install the current build: ./install.sh voice --from-source" \
-              "Spot Voice auf dem Spot öffnen und \"Zuhören starten\" tippen, oder die aktuelle Version installieren: ./install.sh voice --from-source")"
+    hint "$(L "Open Spot Voice on the Spot (it starts listening by itself; otherwise tap the status circle), or install the current build: ./install.sh voice --from-source" \
+              "Spot Voice auf dem Spot öffnen (hört von selbst zu; sonst auf den Status-Kreis tippen), oder die aktuelle Version installieren: ./install.sh voice --from-source")"
     exit 1
   fi
   if is_dry; then

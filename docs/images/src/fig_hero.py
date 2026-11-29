@@ -4,31 +4,35 @@ from device import spot_front
 STRINGS = {
     "en": {
         "title": "Echo Spot Second Life",
-        "desc": "An Amazon Echo Spot (1st gen) showing the Spot Clock face: hour ticks, sunrise 07:46, "
-                "weather minus 6 degrees, rain 0 percent, date Tuesday 24 November with a full moon, and an "
-                "orange centre cap that shows the voice assistant is listening. Next to it the project name "
-                "and tagline.",
+        "desc": "An Amazon Echo Spot (1st gen) showing the Spot Clock day face: hour ticks, four round "
+                "complications with sunrise 07:54 at the top, weather 3 degrees and overcast on the left, a "
+                "rain ring at 30 percent on the right and the date Tuesday 24 November at the bottom, light "
+                "hands with a thin orange second hand, and a soft orange light ring at the rim that shows the "
+                "voice assistant is listening. Next to it the project name and tagline.",
         "eyebrow": "OPEN SOURCE · AMAZON ECHO SPOT, 1ST GEN",
         "tag": ["Your Echo Spot, reborn: wake word →",
                 "Claude or ChatGPT voice mode, offline",
                 "voice commands, a beautiful clock."],
         "chips": ["LineageOS 18.1", "Claude · ChatGPT", "one install script"],
         "bubble": "“Hey Claude”",
-        "c_sunrise": "SUNRISE", "c_clear": "CLEAR", "c_rain": "RAIN", "c_weekday": "TUE",
+        "c_sunrise": "SUNRISE", "c_weather": "OVERCAST", "c_rain": "RAIN", "c_rain_v": "30%",
+        "c_weekday": "TUE", "c_month": "NOV",
     },
     "de": {
         "title": "Echo Spot Second Life",
-        "desc": "Ein Amazon Echo Spot (1. Generation) mit dem Zifferblatt der Spot-Uhr: Stundenstriche, "
-                "Sonnenaufgang 07:46, Wetter minus 6 Grad, Regen 0 Prozent, Datum Dienstag 24. November mit "
-                "Vollmond und eine orange Mitte, die zeigt, dass der Sprachassistent zuhört. Daneben "
-                "Projektname und Slogan.",
+        "desc": "Ein Amazon Echo Spot (1. Generation) mit dem Tages-Zifferblatt der Spot-Uhr: Stundenstriche, "
+                "vier runde Anzeigen mit Sonnenaufgang 07:54 oben, Wetter 3 Grad und bedeckt links, einem "
+                "Regenring mit 30 Prozent rechts und dem Datum Dienstag 24. November unten, helle Zeiger mit "
+                "einem dünnen orangen Sekundenzeiger und ein dezenter oranger Lichtring am Rand, der zeigt, "
+                "dass der Sprachassistent zuhört. Daneben Projektname und Slogan.",
         "eyebrow": "OPEN SOURCE · AMAZON ECHO SPOT, 1. GENERATION",
         "tag": ["Dein Echo Spot, neu geboren: Wakeword →",
                 "Sprachmodus von Claude oder ChatGPT,",
                 "Offline-Sprachbefehle, eine schöne Uhr."],
         "chips": ["LineageOS 18.1", "Claude · ChatGPT", "ein Installationsskript"],
         "bubble": "„Hey Claude“",
-        "c_sunrise": "AUFGANG", "c_clear": "KLAR", "c_rain": "REGEN", "c_weekday": "DI",
+        "c_sunrise": "AUFGANG", "c_weather": "BEDECKT", "c_rain": "REGEN", "c_rain_v": "30 %",
+        "c_weekday": "DI", "c_month": "NOV",
     },
 }
 

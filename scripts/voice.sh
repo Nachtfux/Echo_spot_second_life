@@ -63,8 +63,8 @@ _voice_a11y() {
   fi
   msg "Spot Voice needs its accessibility service to tap the voice-mode button inside the $name app for you, and to press play in Spotify for \"play ...\"." \
       "Spot Voice braucht seine Bedienungshilfe, um in der $name-App für dich auf den Sprachmodus-Button zu tippen und für \"spiel ...\" in Spotify auf Abspielen zu drücken."
-  hint "$(L "An accessibility service can read the screen and tap. Spot Voice only acts inside the assistant app and Spotify; the Spotify taps can be switched off in the Spot Voice app (\"Operate Spotify automatically\"). The code is open (apps/voice/.../launch/VoiceModeA11yService.kt)." \
-            "Eine Bedienungshilfe kann den Bildschirm lesen und tippen. Spot Voice handelt nur in der Assistenten-App und in Spotify; das Tippen in Spotify lässt sich in der App Spot Voice abschalten (\"Spotify automatisch bedienen\"). Der Code ist offen (apps/voice/.../launch/VoiceModeA11yService.kt).")"
+  hint "$(L "An accessibility service can read the screen and tap. Spot Voice only acts inside the assistant app and Spotify; the Spotify taps can be switched off in the Spot Voice app (Advanced: \"Start Spotify automatically\"). The code is open (apps/voice/.../launch/VoiceModeA11yService.kt)." \
+            "Eine Bedienungshilfe kann den Bildschirm lesen und tippen. Spot Voice handelt nur in der Assistenten-App und in Spotify; das Tippen in Spotify lässt sich in der App Spot Voice abschalten (Erweitert: \"Spotify automatisch starten\"). Der Code ist offen (apps/voice/.../launch/VoiceModeA11yService.kt).")"
   if ask_yes_no "$(L "Enable the accessibility service for Spot Voice now via adb?" \
                      "Bedienungshilfe für Spot Voice jetzt per adb aktivieren?")" N; then
     cur="$(adb_shq "null" settings get secure enabled_accessibility_services)"
@@ -296,8 +296,8 @@ _voice_send_wake_mode() {
     if _voice_wake_logged "$mode" "$t0"; then _voice_wake_ok; return 0; fi
     info "$(L "No answer from Spot Voice yet (try $try/3) ..." "Noch keine Antwort von Spot Voice (Versuch $try/3) ...")"
   done
-  warn "$(L "Spot Voice did not confirm the wake mode \"$mode\" (no \"wakeMode=$mode\" in its log). Set it in the Spot Voice app (\"Wake word\") or run ./install.sh voice; ./install.sh verify shows the current mode." \
-            "Spot Voice hat den Wake-Modus \"$mode\" nicht bestätigt (kein \"wakeMode=$mode\" im Log). In der Spot-Voice-App einstellen (\"Wake-Word\") oder ./install.sh voice ausführen; ./install.sh verify zeigt den aktuellen Modus.")"
+  warn "$(L "Spot Voice did not confirm the wake mode \"$mode\" (no \"wakeMode=$mode\" in its log). Set it in the Spot Voice app (\"Activation word\") or run ./install.sh voice; ./install.sh verify shows the current mode." \
+            "Spot Voice hat den Wake-Modus \"$mode\" nicht bestätigt (kein \"wakeMode=$mode\" im Log). In der Spot-Voice-App einstellen (\"Aktivierungswort\") oder ./install.sh voice ausführen; ./install.sh verify zeigt den aktuellen Modus.")"
   return 1
 }
 

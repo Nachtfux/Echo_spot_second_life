@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1400" height="500" viewBox="0 0 1400 500" role="img" aria-labelledby="voice-session-title voice-session-desc" xml:lang="de">
   <title id="voice-session-title">Ablauf eines Sprachgesprächs</title>
-  <desc id="voice-session-desc">Zeitleiste: Du sagst Hey Claude und hörst einen hohen Ton. Der Spot wacht auf, ein neuer Chat öffnet sich und der Sprachmodus startet in etwa 3 Sekunden. Claude spricht, du sprichst, und dank Echounterdrückung kannst du Claude jederzeit ins Wort fallen. Redet 10 Sekunden niemand mit Claude, pausiert das Gespräch mit einem tiefen Ton, bis du wieder Hey Claude sagst. Es endet mit Danke Claude, Stopp, einer Minute Pause oder der mittleren Taste. Danach zeigt der Spot wieder die Uhr und hört zu. Mit ChatGPT genauso.</desc>
+  <desc id="voice-session-desc">Zeitleiste: Du sagst Hey Claude und hörst zwei steigende Töne. Der Spot wacht auf, ein neuer Chat öffnet sich und der Sprachmodus startet in etwa 3 Sekunden. Claude spricht, du sprichst, und dank Echounterdrückung kannst du Claude jederzeit ins Wort fallen. Redet 10 Sekunden niemand mit Claude, pausiert das Gespräch mit zwei fallenden Tönen, bis du wieder Hey Claude sagst. Es endet mit Danke Claude, Stopp, einer Minute Pause oder der mittleren Taste, dazu drei fallende Töne. Danach zeigt der Spot wieder die Uhr und hört zu. Der Lichtring am Rand der Uhr zeigt den Zustand. Mit ChatGPT genauso.</desc>
   <style>
     .sans { font-family: -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
     .serif { font-family: Georgia, 'Times New Roman', serif; }
@@ -63,12 +63,12 @@
   <line x1="1274.74" y1="227.03" x2="1272.36" y2="222.91" stroke="#FAF9F5" stroke-width="2" stroke-linecap="round"/>
   <line x1="1288" y1="250" x2="1275.47" y2="241.22" stroke="#FAF9F5" stroke-width="3.5" stroke-linecap="round"/>
   <line x1="1288" y1="250" x2="1306.94" y2="236.74" stroke="#FAF9F5" stroke-width="3" stroke-linecap="round"/>
-  <circle cx="1288" cy="250" r="9" fill="none" stroke="#D97757" stroke-width="1.5" stroke-opacity="0.6"/>
-  <circle cx="1288" cy="250" r="4.5" fill="#D97757"/>
+  <line x1="1288" y1="250" x2="1283.28" y2="276.79" stroke="#D97757" stroke-width="1.2" stroke-linecap="round"/>
+  <circle cx="1288" cy="250" r="4.5" fill="#141413" stroke="#FAF9F5" stroke-width="2"/>
   <text x="1288" y="314" class="sans" font-size="18" fill="#141413" font-weight="700" text-anchor="middle">Zurück zur Uhr</text>
   <text x="1288" y="340" class="sans" font-size="17" fill="#5E5D59" text-anchor="middle">hört wieder zu</text>
   <path d="M56 432 L1344 432" fill="none" stroke="#DEDBD0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="68" cy="462" r="7" fill="#D97757"/>
-  <circle cx="68" cy="462" r="12" fill="none" stroke="#D97757" stroke-width="1.5" stroke-opacity="0.5"/>
-  <text x="92" y="468" class="sans" font-size="17" fill="#5E5D59">Die Mitte der Uhr zeigt den Zustand: orange mit Ring = hört zu, pulsierend = im Gespräch, grau = aus.</text>
+  <circle cx="68" cy="462" r="14" fill="none" stroke="#D97757" stroke-width="4" stroke-opacity="0.35"/>
+  <circle cx="68" cy="462" r="11" fill="#141413" stroke="#D97757" stroke-width="2.5"/>
+  <text x="92" y="468" class="sans" font-size="17" fill="#5E5D59">Der Lichtring am Rand zeigt den Zustand: atmet = hört zu, läuft = verstanden, rot = nicht verstanden; im Gespräch pulsiert er langsam.</text>
 </svg>

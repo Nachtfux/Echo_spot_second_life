@@ -23,22 +23,22 @@ oder Linux-Rechner.
 <table>
   <tr>
     <td align="center" width="33%">
-      <img src="docs/images/shot-clock-day.png" alt="Rundes Zifferblatt mit Sonnenuntergang, Wetter, Regenwahrscheinlichkeit, Datum und Mondphase (deutsche Oberfläche)" width="240"><br>
-      <sub><b>Uhr</b>: Sonnenuntergang, Wetter, Regenwahrscheinlichkeit, Datum und Mondphase</sub>
+      <img src="docs/images/shot-clock-day.png" alt="Rundes Zifferblatt mit Sonnenaufgang, Wetter, Regenwahrscheinlichkeit und Datum (deutsche Oberfläche)" width="240"><br>
+      <sub><b>Uhr</b>: Sonnenauf- oder -untergang, Wetter, Regenwahrscheinlichkeit, Datum</sub>
     </td>
     <td align="center" width="33%">
-      <img src="docs/images/shot-timer.png" alt="Zifferblatt mit orangem Timer-Ring, noch 4:53 übrig, und einem Wecker um 06:30 (deutsche Oberfläche)" width="240"><br>
-      <sub><b>Timer und Wecker</b>: Der Ring zählt herunter, unten steht die Weckzeit</sub>
+      <img src="docs/images/shot-timer.png" alt="Zifferblatt mit orangem Timer-Bogen am Rand und oben einer Kapsel mit noch 9:58 Restzeit (deutsche Oberfläche)" width="240"><br>
+      <sub><b>Timer und Wecker</b>: Der Bogen zählt herunter, ein Wecker steht unten</sub>
     </td>
     <td align="center" width="33%">
-      <img src="docs/images/shot-apps.png" alt="Runde App-Übersicht mit Claude, ChatGPT, Spotify, Spot Voice, Aurora Store und Einstellungen, dazu ein Button zurück zur Uhr (deutsche Oberfläche)" width="240"><br>
+      <img src="docs/images/shot-apps.png" alt="Runde App-Übersicht mit Claude, Spotify, Spot Voice, ChatGPT, Aurora Store, Einstellungen und weiteren Apps, dazu ein Button zurück zur Uhr (deutsche Oberfläche)" width="240"><br>
       <sub><b>App-Übersicht</b>: Ein Tipp auf die Uhr bringt dich zu deinen Apps</sub>
     </td>
   </tr>
   <tr>
     <td align="center">
-      <img src="docs/images/shot-voice-app.png" alt="Die App Spot Voice mit Status, einem Button zum Beenden des Zuhörens und der Wahl zwischen Claude und ChatGPT (deutsche Oberfläche)" width="240"><br>
-      <sub><b>Spot Voice</b>: Status, Zuhören an/aus, Claude oder ChatGPT</sub>
+      <img src="docs/images/shot-voice-app.png" alt="Startseite der App Spot Voice mit dem Status Hört auf „Alexa“ und Claude auf der mittleren Taste, darunter die Zeilen Aktivierungswort, Gesprochene Antworten, Sprache und Assistent (deutsche Oberfläche)" width="240"><br>
+      <sub><b>Spot Voice</b>: Status, Aktivierungswort, Sprache, Claude oder ChatGPT</sub>
     </td>
     <td align="center">
       <img src="docs/images/shot-claude-voice.png" alt="Der Sprachmodus von Claude auf dem runden Display des Echo Spot; der Gesprächstext ist unkenntlich gemacht" width="240"><br>
@@ -63,7 +63,7 @@ oder Linux-Rechner.
   Echounterdrückung schaltet Spot Voice das Mikrofon des Assistenten stumm, solange er spricht, und „Hey Claude“
   unterbricht ihn.
 - **Jedes Mal ein neuer Chat, leicht zu beenden.** Jede Sitzung beginnt in einem neuen Chat. Redet 10 Sekunden niemand
-  mit dem Assistenten, geht das Gespräch in die Pause (tiefer Ton); „Hey Claude“ macht weiter. Sag „Danke Claude“
+  mit dem Assistenten, geht das Gespräch in die Pause (zwei fallende Töne); „Hey Claude“ macht weiter. Sag „Danke Claude“
   oder „Stopp Claude“, warte eine Minute in der Pause oder drück die mittlere Taste oben. Der Spot kehrt zur Uhr
   zurück und hört wieder zu.
 - **Offline-Sprachbefehle auf Deutsch oder Englisch, mit gesprochenen Antworten.** Sag „Alexa“ (oder das Wake-Word)
@@ -73,8 +73,8 @@ oder Linux-Rechner.
   aufgenommenen Sätzen („Okay, Timer für fünf Minuten.“); nichts davon wird in der Cloud erzeugt. Nur die Radiosuche,
   Spotify und das Wetter brauchen das Internet.
 - **Eine Uhr für das runde Display.** Wetter und Regenwahrscheinlichkeit (Open-Meteo, ohne Konto), Sonnenauf- und
-  -untergang, Datum und Mondphase, der laufende Titel mit Cover und Bedienung per Tippen, Ringe für Timer und Wecker,
-  wiederholte Wecker und Schlummern. Ein gedimmtes
+  -untergang und Datum, ein Lichtring und eine Karte, die zeigen, was der Assistent gehört und getan hat, der laufende
+  Titel mit Cover und Bedienung per Tippen, Timer, wiederholte Wecker und Schlummern. Ein gedimmtes
   Nachtzifferblatt und die Displayhelligkeit richten sich nach dem Licht im Raum (Lichtsensor). Die Uhr ist
   Startbildschirm und Bildschirmschoner zugleich.
 - **Ein Installationsskript.** `./install.sh` prüft deinen Computer, entsperrt, sichert, flasht und richtet den Spot

@@ -3,9 +3,6 @@ import math
 from common import *  # noqa: F401,F403
 
 SUN_HORIZON = "M3 17h18M6 13.5a6 6 0 0 1 12 0M12 3.5v3M4.9 6.9l1.4 1.4M19.1 6.9l-1.4 1.4M9.5 20.5h5"
-SUN = ("M16 12a4 4 0 1 1 -8 0a4 4 0 1 1 8 0zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4"
-       "M17.3 17.3l1.4 1.4M5.3 18.7l1.4 -1.4M17.3 6.7l1.4 -1.4")
-DROP = "M12 3.5C12 3.5 6 10.1 6 14.1a6 6 0 0 0 12 0C18 10.1 12 3.5 12 3.5z"
 
 
 def _icon480(d, cx, cy, size, color, sw):
@@ -15,74 +12,77 @@ def _icon480(d, cx, cy, size, color, sw):
             % (f(cx - size / 2.0), f(cy - size / 2.0), f(round(k, 4)), d, color, f(sw)))
 
 
-def clock_face(L, uid):
-    """The Spot Clock day face in its native 480-unit space, centred on (0, 0).
+def clock_face(L, uid, ring=True):
+    """The Spot Clock 1.1 day face in its native 480-unit space, centred on (0, 0).
 
-    Mirrors apps/clock ClockView.drawDay(): ticks, four complications, hands, centre cap.
+    Mirrors apps/clock FacePainter (ticks, four complications r 58 at 100 from the middle, 92 % Ivory
+    hands, Clay second hand, Ivory centre ring around a Slate dot) and, with ring=True, RingPainter's
+    light ring at the rim (Clay glow from r 190, "listening"). Clay is used only for the second hand
+    and the ring. Values are neutral examples.
     """
     o = []
     o.append(circle(0, 0, 240, fill=DARK))
+    # ticks: major r 200-218 (5 wide, Ivory), minor r 210-218 (2 wide, Ivory 40 %)
     for i in range(60):
         a = math.radians(i * 6)
         sx, cx_ = math.sin(a), -math.cos(a)
         if i % 5 == 0:
-            r0, r1, w, op = 211.5, 228.5, 5, None
+            r0, r1, w, op = 202.5, 215.5, 5, None
         else:
-            r0, r1, w, op = 222, 230, 2, 0.3
+            r0, r1, w, op = 211, 217, 2, 0.4
         o.append('<line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-width="%s" stroke-linecap="round"%s/>'
                  % (f(sx * r0), f(cx_ * r0), f(sx * r1), f(cx_ * r1), IVORY, w,
                     ' stroke-opacity="%s"' % op if op else ""))
 
     def comp(cx, cy):
-        return circle(cx, cy, 68, fill=IVORY, extra='fill-opacity="0.05" stroke="%s" stroke-opacity="0.15" '
-                                                     'stroke-width="1"' % IVORY)
+        return circle(cx, cy, 58, fill=IVORY, extra='fill-opacity="0.05"')
 
     def lab(x, y, s, size, color=IVORY, op=None, weight="500", family="sans", spacing=None):
         return text(x, y, s, size=size, cls=family, fill=color, weight=weight, anchor="middle",
                     opacity=op, spacing=spacing)
 
-    # sun (top)
-    o.append(comp(0, -110))
-    o.append(_icon480(SUN_HORIZON, 0, -136, 32, ACCENT, 1.7))
-    o.append(lab(0, -94, "07:46", 24))
-    o.append(lab(0, -74, L["c_sunrise"], 10.5, op=0.62, spacing=1.8))
-    # weather (left)
-    o.append(comp(-110, 0))
-    o.append(_icon480(SUN, -143, -19, 32, ACCENT, 1.7))
-    o.append(text(-122, -6, "−6°", size=36, cls="serif", fill=IVORY))
-    o.append(lab(-110, 17, "↑−2°  ↓−9°", 13, op=0.78, weight="400"))
-    o.append(lab(-110, 35, L["c_clear"], 10.5, op=0.62, spacing=1.8))
-    # rain (right)
-    o.append(comp(110, 0))
-    o.append(circle(110, 0, 56, stroke=IVORY, sw=8, extra='stroke-opacity="0.12"'))
-    o.append(_icon480(DROP, 110, -24, 20, ACCENT, 2))
-    o.append(lab(110, 9, "0 %", 24))
-    o.append(lab(110, 29, L["c_rain"], 10.5, op=0.62, spacing=1.8))
-    # date (bottom) with full moon (24 Nov 2026 is a full moon)
-    o.append(comp(0, 110))
-    o.append(lab(0, 84, L["c_weekday"], 12, color=ACCENT, spacing=2))
-    o.append(text(0, 126, "24", size=44, cls="serif", fill=IVORY, anchor="middle"))
-    o.append(circle(-17, 144, 7, fill=IVORY))
-    o.append(text(-4, 148, "NOV", size=12, cls="sans", fill=IVORY, weight="500", opacity=0.62, spacing=2))
+    gray = GRAY
+    # sun (top): Ivory icon, value, label
+    o.append(comp(0, -100))
+    o.append(_icon480(SUN_HORIZON, 0, -122.8, 26, IVORY, 1.9))
+    o.append(lab(0, -86.1, "07:54", 24))
+    o.append(lab(0, -67.2, L["c_sunrise"], 13, color=gray, spacing=1.5))
+    # weather (left): temperature (serif), high/low, description
+    o.append(comp(-100, 0))
+    o.append(text(-100, -5.9, "3°", size=32, cls="serif", fill=IVORY, anchor="middle"))
+    o.append(lab(-100, 13, "↑5°  ↓−1°", 14, color=gray))
+    o.append(lab(-100, 30.2, L["c_weather"], 13, color=gray, spacing=1.5))
+    # rain (right): track r 49 (Ivory 12 %), arc for today's maximum (Ivory 70 %)
+    o.append(comp(100, 0))
+    o.append(circle(100, 0, 49, stroke=IVORY, sw=6, extra='stroke-opacity="0.12"'))
+    pct = 0.30
+    a = math.radians(360 * pct)
+    o.append('<path d="M100 -49 A49 49 0 %d 1 %s %s" fill="none" stroke="%s" stroke-opacity="0.7" '
+             'stroke-width="6" stroke-linecap="round"/>'
+             % (1 if pct > 0.5 else 0, f(100 + 49 * math.sin(a)), f(-49 * math.cos(a)), IVORY))
+    o.append(lab(100, -0.1, L["c_rain_v"], 24))
+    o.append(lab(100, 18.8, L["c_rain"], 13, color=gray, spacing=1.5))
+    # date (bottom): weekday, day (serif), month
+    o.append(comp(0, 100))
+    o.append(lab(0, 73.9, L["c_weekday"], 13, color=gray, spacing=1.5))
+    o.append(text(0, 115.6, "24", size=44, cls="serif", fill=IVORY, anchor="middle"))
+    o.append(lab(0, 135.3, L["c_month"], 13, color=gray, spacing=1.5))
 
-    # hands at 10:09:38
-    def hand(deg, w, ln, tail, color, outline):
-        g = ['<g transform="rotate(%s)">' % f(deg)]
-        if outline:
-            g.append(rrect(-w / 2 - 2, -ln - 2, w + 4, ln + tail + 4, w / 2 + 2, fill=DARK))
-        g.append(rrect(-w / 2, -ln, w, ln + tail, w / 2, fill=color))
-        g.append("</g>")
-        return "\n".join(g)
+    # hands at 10:09:38 (no outline, as in 1.1)
+    def hand(deg, w, ln, tail, color, op=None):
+        return ('<g transform="rotate(%s)">%s</g>'
+                % (f(deg), rrect(-w / 2, -ln, w, ln + tail, w / 2, fill=color,
+                                 extra='fill-opacity="%s"' % f(op) if op else "")))
 
-    o.append(hand((10 + 9 / 60.0) * 30, 10, 140, 6, IVORY, True))
-    o.append(hand((9 + 38 / 60.0) * 6, 8, 210, 6, IVORY, True))
-    o.append(hand(38 * 6, 2, 218, 38, ACCENT, False))
-    # centre cap, "listening" state: orange with a halo
-    o.append(circle(0, 0, 16, stroke=ACCENT, sw=2, extra='stroke-opacity="0.55"'))
-    o.append(circle(0, 0, 24, stroke=ACCENT, sw=1.5, extra='stroke-opacity="0.22"'))
-    o.append(circle(0, 0, 11, fill=DARK))
-    o.append(circle(0, 0, 9, fill=ACCENT))
-    o.append(circle(0, 0, 3, fill=DARK))
+    o.append(hand((10 + 9 / 60.0) * 30, 8, 112, 12, IVORY, 0.92))
+    o.append(hand((9 + 38 / 60.0) * 6, 6, 190, 12, IVORY, 0.92))
+    o.append(hand(38 * 6, 2, 200, 36, ACCENT))
+    # centre: Ivory ring around a Slate dot
+    o.append(circle(0, 0, 6.5, fill=DARK, stroke=IVORY, sw=3))
+    if ring:
+        # light ring, kept soft for the hero: Clay glow from r 190 to the rim, a thin band at the edge
+        o.append(circle(0, 0, 240, fill="url(#%s-glow)" % uid))
+        o.append(circle(0, 0, 237.5, stroke=ACCENT, sw=5, extra='stroke-opacity="0.5"'))
     return "\n".join(o)
 
 
@@ -127,6 +127,11 @@ def spot_front(svg, L, cx, cy, rx, uid="spot"):
              '</mask>' % (uid, svg.w, svg.h, f(cx), f(cy), f(rx - 16), f(ry - 16), f(cx), f(gcy), f(gr + 14),
                           svg.w, f(gcy + gr * 0.55)))
     svg.defn('<clipPath id="%s-screen"><circle cx="0" cy="0" r="240"/></clipPath>' % uid)
+    svg.defn('<radialGradient id="%s-glow" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="240">\n'
+             '  <stop offset="0.79" stop-color="%s" stop-opacity="0"/>\n'
+             '  <stop offset="0.94" stop-color="%s" stop-opacity="0.16"/>\n'
+             '  <stop offset="1" stop-color="%s" stop-opacity="0.16"/>\n'
+             '</radialGradient>' % (uid, ACCENT, ACCENT, ACCENT))
     o = [ball(cx, cy, rx, ry, uid)]
     o.append('<rect x="%s" y="%s" width="%s" height="%s" fill="url(#%s-dots)" mask="url(#%s-grille)"/>'
              % (f(cx - rx), f(cy - ry), f(2 * rx), f(2 * ry), uid, uid))

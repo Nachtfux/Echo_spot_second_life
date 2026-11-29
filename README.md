@@ -23,22 +23,22 @@ cable and a Mac or Linux computer.
 <table>
   <tr>
     <td align="center" width="33%">
-      <img src="docs/images/shot-clock-day.png" alt="Round clock face with sunset time, weather, chance of rain, date and moon phase (German UI)" width="240"><br>
-      <sub><b>Clock</b>: sunset, weather, rain chance, date and moon phase</sub>
+      <img src="docs/images/shot-clock-day.png" alt="Round clock face with sunrise time, weather, chance of rain and date (German UI)" width="240"><br>
+      <sub><b>Clock</b>: sunrise or sunset, weather, rain chance, date</sub>
     </td>
     <td align="center" width="33%">
-      <img src="docs/images/shot-timer.png" alt="Clock face with an orange timer ring showing 4:53 left and an alarm at 06:30 (German UI)" width="240"><br>
-      <sub><b>Timer and alarm</b>: the ring counts down, the alarm time sits at the bottom</sub>
+      <img src="docs/images/shot-timer.png" alt="Clock face with an orange timer arc along the rim and 9:58 left in a capsule at the top (German UI)" width="240"><br>
+      <sub><b>Timer and alarm</b>: the arc counts down, an alarm sits at the bottom</sub>
     </td>
     <td align="center" width="33%">
-      <img src="docs/images/shot-apps.png" alt="Round apps screen with Claude, ChatGPT, Spotify, Spot Voice, Aurora Store and Settings, plus a button back to the clock (German UI)" width="240"><br>
+      <img src="docs/images/shot-apps.png" alt="Round apps screen with Claude, Spotify, Spot Voice, ChatGPT, Aurora Store, Settings and more apps, plus a button back to the clock (German UI)" width="240"><br>
       <sub><b>Apps screen</b>: tap the clock to reach your apps</sub>
     </td>
   </tr>
   <tr>
     <td align="center">
-      <img src="docs/images/shot-voice-app.png" alt="Spot Voice app showing its status, a stop listening button and the assistant choice Claude or ChatGPT (German UI)" width="240"><br>
-      <sub><b>Spot Voice</b>: status, listening on/off, Claude or ChatGPT</sub>
+      <img src="docs/images/shot-voice-app.png" alt="Spot Voice start page with its status, listening for Alexa with Claude on the middle button, and the rows activation word, spoken answers, language and assistant (German UI)" width="240"><br>
+      <sub><b>Spot Voice</b>: status, activation word, language, Claude or ChatGPT</sub>
     </td>
     <td align="center">
       <img src="docs/images/shot-claude-voice.png" alt="Claude voice mode running on the round screen of the Echo Spot; the conversation text is blurred" width="240"><br>
@@ -60,7 +60,7 @@ cable and a Mac or Linux computer.
   The installer switches it on, and then you can interrupt the assistant at any time, as on a phone. Without it,
   Spot Voice mutes the assistant's microphone while it speaks, and "Hey Claude" interrupts it.
 - **A new chat every time, and easy to end.** Every session starts in a new chat. When nobody talks to the
-  assistant for 10 seconds, it is parked (low tone); "Hey Claude" continues. Say "Danke Claude" or "Stopp Claude",
+  assistant for 10 seconds, it is parked (two falling notes); "Hey Claude" continues. Say "Danke Claude" or "Stopp Claude",
   wait a minute while parked, or press the middle button on top. The Spot goes back to the clock and listens again.
 - **Offline voice commands in German or English, with spoken answers.** Say "Alexa" (or the wake word), then a short
   command: "set a timer for 5 minutes", "wake me up on weekdays at half past six", "play radio SWR3", "play the album
@@ -68,8 +68,8 @@ cable and a Mac or Linux computer.
   Spot itself (Vosk), and the Spot answers with short recorded sentences ("Okay, timer for five minutes."); nothing is
   synthesized in the cloud. Only the radio search, Spotify and the weather use the internet.
 - **A clock made for the round screen.** Weather and rain chance (Open-Meteo, no account needed), sunrise and
-  sunset, date and moon phase, now playing with cover art and touch controls, timer and alarm rings, repeating alarms
-  and snooze. A dim night face and the screen
+  sunset and date, a light ring and a card that show what the assistant heard and did, now playing with cover art and
+  touch controls, timers, repeating alarms and snooze. A dim night face and the screen
   brightness follow the room light (light sensor). The clock is the home screen and the screensaver.
 - **One install script.** `./install.sh` checks your computer, unlocks, backs up, flashes and sets up the Spot.
   It shows numbered instructions for every step you do by hand, checks every download with SHA-256, has a dry-run

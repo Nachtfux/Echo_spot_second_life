@@ -17,7 +17,7 @@ how to restore a backup and how to uninstall.
 | [Android setup](#android-setup) | [adb unauthorized](#adb-unauthorized) · [Rooted debugging is off](#rooted-debugging-is-off) · [adb over Wi-Fi lost after reboot](#adb-over-wi-fi-lost-after-reboot) · [More than one device](#more-than-one-device) |
 | [Apps and login](#apps-and-login) | [Aurora install hangs](#aurora-install-hangs) · [Login problems](#login-problems) · [The app release cannot be downloaded](#the-app-release-cannot-be-downloaded) |
 | [Voice assistant](#voice-assistant) | [Accessibility service turned off by Android](#accessibility-service-turned-off-by-android) · [Voice button not found](#voice-button-not-found) · [The Spot wakes up by itself](#the-spot-wakes-up-by-itself) · [Wake word not recognised](#wake-word-not-recognised) · [The Spot beeps but nothing opens](#the-spot-beeps-but-nothing-opens) · [Assistant interrupts itself](#assistant-interrupts-itself) · [Conversation does not end](#conversation-does-not-end) · [Claude answers although nobody talks to it](#claude-answers-although-nobody-talks-to-it) · ["Stop Claude" is ignored](#stop-claude-is-ignored) · [Spot Voice stopped listening](#spot-voice-stopped-listening) · [The middle button acts as the power button again](#the-middle-button-acts-as-the-power-button-again) · [Other Echo devices answer "Alexa" too](#other-echo-devices-answer-alexa-too) |
-| [Voice commands](#voice-commands) | [Voice commands misunderstood](#voice-commands-misunderstood) · [Radio station not found](#radio-station-not-found) · [Spotify does not play](#spotify-does-not-play) · [Spoken answers are too quiet or missing](#spoken-answers-are-too-quiet-or-missing) |
+| [Voice commands](#voice-commands) | [Voice commands misunderstood](#voice-commands-misunderstood) · [Spot Voice runs as two processes](#spot-voice-runs-as-two-processes) · [Radio station not found](#radio-station-not-found) · [Spotify does not play](#spotify-does-not-play) · [Spoken answers are too quiet or missing](#spoken-answers-are-too-quiet-or-missing) |
 | [Clock](#clock) | [Weather missing](#weather-missing) · [Clock not shown after wake](#clock-not-shown-after-wake) · [Now playing is not shown](#now-playing-is-not-shown) |
 | [Wake-word training](#wake-word-training) · [FAQ](#faq) · [Restore from backup](#restore-from-backup) · [Uninstall and back to stock](#uninstall-and-back-to-stock) | |
 
@@ -38,6 +38,10 @@ how to restore a backup and how to uninstall.
 3. If a phase failed, fix the cause shown above the error and run that phase again, for example
    `./install.sh voice`. Every phase can be run again safely. `./install.sh` alone continues with the
    first phase that is not done yet.
+4. Is Spot Voice listening? Open **Spot Voice** on the Spot (tap the clock, then the app). The big line on the start
+   page says what is going on, for example **Listening for “Alexa”** with an orange breathing ring. If the ring is red
+   or it says **Listening is off**, tap the status. **Advanced** → **Diagnostics** shows the details. When you then say
+   the wake word, the light ring at the clock's rim breathes orange.
 
 ## Collect logs
 
@@ -74,6 +78,7 @@ Useful lines:
 | `Center button -> stop the ringing timer (ok=true)` | The middle button stopped a ringing timer (or `alarm`); no conversation starts. |
 | `Command heard: '…'` | What the offline speech recognition understood after the wake word. |
 | `Grammar pass: '…' -> '…' (accepted: …)` | The second recognition pass with the command words re-read a misheard command (`rejected: …` = the first reading stays). |
+| `Grammar helper crashed (…) after … ms -> first pass kept` / `Grammar helper unavailable (…) -> first pass kept` | The helper process for the second pass crashed or is still loading; the command is handled with the first reading. See [Spot Voice runs as two processes](#spot-voice-runs-as-two-processes). |
 | `Word without a command -> nothing to do` | Modes `alexa` and `hey_jarvis`: the word fired, but nothing was said after it (or there is no Vosk model). No tone, nothing opens. |
 | `No command in '…' -> probably a false alarm, ignored` | Room talk after the wake word: ignored, no tone. |
 | `'…' sounds like a command, but none matched -> not understood` | The words sounded like a command but made none: the Spot says "Sorry, I didn't catch that." |
@@ -85,7 +90,7 @@ Useful lines:
 | `A11y: voice-mode button tapped` | The auto-tap worked. |
 | `EchoGuard on (claude, visualizer=true, duplex=full, idle=10s, park=60s)` | The echo guard watches the conversation. `duplex=full` = echo cancellation on, you can talk over the assistant. `duplex=half` = half duplex. |
 | `EchoGuard: Claude speaks -> mic muted` / `EchoGuard: Claude done -> mic open` | Half duplex at work. |
-| `EchoGuard: parked (idle) -> mic muted` | Nobody talked to the assistant for 10 s: parked, low tone. `(not_addressed)` = the assistant said it was not addressed. |
+| `EchoGuard: parked (idle) -> mic muted` | Nobody talked to the assistant for 10 s: parked, two falling notes. `(not_addressed)` = the assistant said it was not addressed. |
 | `Wake word during conversation (score=…) -> listen` | "Hey Claude" during a conversation. `-> end it` only with `wake_in_session end`. |
 | `EchoGuard: wake word -> continue (unparked)` / `EchoGuard: wake word -> barge-in, mic open` | "Hey Claude" continued a parked conversation, or interrupted the assistant in half duplex. |
 | `EchoGuard: late answer -> unparked` / `EchoGuard: mic unmuted by hand -> unparked` | A parked conversation continued: the assistant answered after all, or you tapped its mic button. |
@@ -128,7 +133,7 @@ it stops with `N check(s) failed - see the hints (->) above.` and skips the live
 | Wake-word models on the Spot (hey_claude.onnx, danke_claude.onnx) | the wake model is in the app's files folder | `./install.sh voice`. Shows `?` with `No trained hey_chatgpt.onnx - the wake word is "Alexa"` when `models/` has no model for your assistant: [chapter 8](08-wakeword-training.md). |
 | Vosk speech model on the Spot (vosk-de or vosk-en) | the speech model for voice commands is there | `./install.sh voice --force` |
 | Echo cancellation on (you can talk over the assistant) | the audio service has loaded the echo canceller (`dumpsys media.audio_flinger` lists "Acoustic Echo Canceler") | Never fails. `?` with `Echo cancellation off - say "Hey Claude" to interrupt the assistant`: run `./install.sh voice` and answer `y` (needs Rooted debugging), see [chapter 5](05-voice-assistant.md#echo-cancellation-talking-over-the-assistant). |
-| WakeWordService running | the listening service runs | `./install.sh voice`, or open Spot Voice and tap "Start listening" |
+| WakeWordService running | the listening service runs | `./install.sh voice`, or open Spot Voice (it then listens by itself; otherwise tap the status), see [Spot Voice stopped listening](#spot-voice-stopped-listening) |
 | Middle button key layout active | `dumpsys input` shows `KeyLayoutFile: /data/system/devices/keylayout/mtk-kpd.kl` for `mtk-kpd` | Never fails. `?` with `Middle button key layout not active (optional)` = the `button` phase has not run, or the file is gone: `./install.sh button`, see [The middle button acts as the power button again](#the-middle-button-acts-as-the-power-button-again). |
 | Wake mode, for example `Wake mode alexa: Alexa → commands · Claude: middle button` | the [wake mode](05-voice-assistant.md#alexa-for-commands-claude-via-the-button), read from the app's settings file or its `wakeMode=` log line | Never fails. `?` with `but the middle button is not set up, Claude only starts from the app`: `./install.sh button`, or `./install.sh voice --wake assistant`. `?` with `(installer settings: assistant)` = the mode was changed in the app; to keep it for later installer runs: `./install.sh voice --wake <mode>`. `Wake mode unknown`: open Spot Voice on the Spot, or set it with `./install.sh voice --wake <mode>`. |
 | Claude logged in (heuristic) | the app keeps at least 10 MB of data (needs Rooted debugging) | Never fails. `?` = open the app on the Spot and look. Claude: `./install.sh open-link`. |
@@ -603,7 +608,7 @@ the wake word opens the assistant.
 **What already protects you:**
 
 - In the wake modes `alexa` and `hey_jarvis` no word can open the assistant; only the middle button does. A false
-  "Alexa" costs a beep; room talk after it gets no answer. This is the most reliable fix:
+  "Alexa" costs a chime; room talk after it gets no answer. This is the most reliable fix:
   [Alexa for commands, Claude via the button](05-voice-assistant.md#alexa-for-commands-claude-via-the-button).
 - The score must stay above the threshold for **4 frames in a row** (320 ms, setting "normal").
 - After the wake word, the offline speech recognition listens briefly. If it hears **more than two words that
@@ -611,7 +616,7 @@ the wake word opens the assistant.
   open. This needs the Vosk speech model ([check](#verify-output-explained)).
 - If the assistant opens anyway and nobody talks to it, the session ends by itself after 10 s, because the assistant
   never answered. If it answers room talk, the conversation is parked after 10 s without anyone talking to it
-  (low tone) and ends 60 s later. Every session starts in a new chat, so nothing carries over. See also
+  (two falling notes) and ends 60 s later. Every session starts in a new chat, so nothing carries over. See also
   [Claude answers although nobody talks to it](#claude-answers-although-nobody-talks-to-it).
 
 **What you can do:**
@@ -637,7 +642,8 @@ the wake word opens the assistant.
    ./install.sh voice --sensitivity low
    ```
 
-   Or change it right away without the installer (the listening service must be running):
+   Or change it right away without the installer: choose the sensitivity **Low** under **Advanced** in Spot Voice, or by
+   broadcast (the listening service must be running):
 
    ```bash
    adb shell am broadcast -a ai.pocket.heyclaude.SET_THRESHOLD -p ai.pocket.heyclaude --ef wake 0.6 --ef stop 0.5 --ei frames 5
@@ -650,8 +656,9 @@ the wake word opens the assistant.
    (`alexa_v0.1 (commands)` is the command word of mode `alexa` and opens nothing.)
 6. A word in your home keeps triggering it? Add it as a negative phrase and train your own model
    ([chapter 8](08-wakeword-training.md#negative-phrases)).
-7. To stop listening for a while: open Spot Voice and tap **"Stop listening"**, or tap **"Stop"** in its
-   notification. Tap "Start listening" to turn it on again. With the middle button set up, the wake mode `off` keeps
+7. To stop listening for a while: in Spot Voice, switch off **Listening** under **Advanced** → **Diagnostics**, or tap
+   **"Turn off"** in the Spot Voice notification. To turn it on again: the same switch, or tap **Listening is off** on
+   the start page. With the middle button set up, the wake mode `off` keeps
    the microphone closed outside conversations: `--es wake_mode off`.
 
 Measured for "Hey Claude" and "Hey ChatGPT" (false wakes on 10.7 h of real-world audio; recall on synthetic clips):
@@ -669,14 +676,17 @@ The numbers for "Alexa" and "Hey Jarvis" are in [chapter 5](05-voice-assistant.m
 
 ### Wake word not recognised
 
-1. Is Spot Voice listening? The centre of the clock is **orange with a halo**, and the Spot Voice notification
-   shows the wake mode, for example "Wake word: Hey Claude" or "Voice commands: Alexa · Claude: middle button". Gray = off, see [Spot Voice stopped listening](#spot-voice-stopped-listening).
+1. Is Spot Voice listening? Open Spot Voice: the start page shows **Listening for “Alexa”** (or "Hey Claude") with an
+   orange breathing ring, and the Spot Voice notification shows the same, for example
+   `Listening for “Alexa” · Claude: middle button`. If it says **Listening is off**, or the ring is red, see
+   [Spot Voice stopped listening](#spot-voice-stopped-listening). When the word gets through, the light ring at the
+   clock's rim breathes orange; if it stays off, Spot Voice did not recognise the word.
 2. Which word does it expect? That depends on the [wake mode](05-voice-assistant.md#alexa-for-commands-claude-via-the-button).
-   The Spot Voice app shows it: `Voice commands: Alexa · Claude: middle button` (mode `alexa`, model
-   `alexa_v0.1 (commands)`), `Wake word: Hey Claude` (mode `assistant`, model `hey_claude (external)`) or
-   `Wake word off · Claude: middle button` (mode `off`: the microphone is closed, only the middle button works).
-   If mode `assistant` shows `alexa_v0.1 (fallback)`, the wake word is "Alexa": run `./install.sh voice` (and for
-   ChatGPT see [chapter 8](08-wakeword-training.md)).
+   The Spot Voice start page shows it: **Listening for “Alexa”** (modes `alexa` and `hey_jarvis`), **Listening for “Hey Claude”**
+   (mode `assistant`) or **Activation word off** (mode `off`: the microphone is closed, only the middle button works).
+   The loaded model is under **Advanced** → **Diagnostics** → **Model**: `alexa_v0.1 (commands)` in mode `alexa`,
+   `hey_claude (external)` in mode `assistant`. If mode `assistant` shows `alexa_v0.1 (fallback)`, the wake word is
+   "Alexa": run `./install.sh voice` (and for ChatGPT see [chapter 8](08-wakeword-training.md)).
 3. Speak towards the Spot, from a normal distance, and make a short pause after the word. "Alexa" on its own works
    best; "Hey Alexa" is missed more often. How well "Alexa" hears you on a real Spot is still being tested.
 4. Make it more sensitive (more false wakes, see the table above). This also lowers the command word to 0.5 / 2 frames:
@@ -685,27 +695,30 @@ The numbers for "Alexa" and "Hey Jarvis" are in [chapter 5](05-voice-assistant.m
    ./install.sh voice --sensitivity high
    ```
 
-   "Alexa" alone, by broadcast: `--ef cmd_wake 0.5 --ei cmd_frames 2`.
+   Or choose the sensitivity **High** under **Advanced** in Spot Voice. "Alexa" alone, by broadcast:
+   `--ef cmd_wake 0.5 --ei cmd_frames 2`.
 
-5. Test the microphone: open Spot Voice, tap "Stop listening", then use **Mic test** > "Start test". It shows the
-   level and the wake score while you speak. Tap "Start listening" afterwards.
-6. Spot Voice says "Mic delivers only silence – open the app once and restart listening": do exactly that.
+5. Test the microphone: in Spot Voice open **Advanced** → **Test the microphone**. If Spot Voice is listening right now,
+   tap **Pause and test**; listening starts again by itself afterwards. The ring shows how loud it is, and **Detected**
+   appears when the word gets through. The exact values (detection now, highest so far) are in **Diagnostics**.
+6. The start page shows **The microphone hears only silence** (in Diagnostics: "hears only silence – restart listening"):
+   tap the status, which restarts listening.
 7. Still bad with your voice? Train your own model and test it with recordings of your voice
    ([chapter 8](08-wakeword-training.md#test-with-your-own-voice)).
 
 ### The Spot beeps but nothing opens
 
-After the wake word Spot Voice listens about two seconds for an offline voice command. What happens next:
+After the wake word Spot Voice listens about two seconds for an offline voice command. The card on the clock shows what it heard ([chapter 7](07-clock.md#the-info-card-what-spot-voice-heard)). What happens next:
 
 | You hear | Meaning |
 |---|---|
-| a short high beep, then the assistant opens | Mode `assistant`: nothing was said or only a short reply, so voice mode starts. |
-| only the beep, then nothing | Modes `alexa` and `hey_jarvis`: nothing was said after the word. "Alexa" never opens the assistant; press the middle button for that. |
+| two short rising notes, then the assistant opens | Mode `assistant`: nothing was said or only a short reply, so voice mode starts. |
+| only the chime, then nothing | Modes `alexa` and `hey_jarvis`: nothing was said after the word. "Alexa" never opens the assistant; press the middle button for that. |
 | nothing at all after "Alexa" | Modes `alexa` and `hey_jarvis` without the Vosk speech model: the word fired (log `Word without a command -> nothing to do`), but no voice command can follow, so Spot Voice stays silent. Run `./install.sh voice --force` to copy the model ([verify](#verify-output-explained) row `Vosk speech model on the Spot`). |
-| the beep, you talk, then silence | Words without a command (modes `alexa` and `hey_jarvis`: any words; mode `assistant`: more than two), treated as room talk and ignored. |
-| a short sentence ("Okay, timer for five minutes.") or a short confirmation tone | A voice command was understood and done. |
+| the chime, you talk, then silence | Words without a command (modes `alexa` and `hey_jarvis`: any words; mode `assistant`: more than two), treated as room talk and ignored. |
+| a short sentence ("Okay, timer for five minutes.") or a short note up | A voice command was understood and done. |
 | "Sorry, I didn't catch that." | The words sounded like a command but made none. Use a phrase from [chapter 6](06-voice-commands.md). |
-| an error sentence ("Sorry, I couldn't find that station.") or a low error tone | A command failed (station not found, Spotify missing, no internet). With spoken answers off you only hear the tone. |
+| an error sentence ("Sorry, I couldn't find that station.") or a soft note down | A command failed (station not found, Spotify missing, no internet). With spoken answers off you only hear the tone. |
 
 So: in mode `alexa`, start the assistant with the middle button. In mode `assistant`, say **"Hey Claude"**, wait for voice mode, then talk to Claude. If you say "Hey Claude, how far away is the moon?" in one
 breath, Spot Voice hears a sentence that is not a command and ignores it. A sentence that happens to be a voice
@@ -765,8 +778,8 @@ A conversation ends when one of these happens:
 |---|---|
 | Stop-word model | "Danke Claude", "Claude stopp", "Stopp Claude", "Tschüss Claude", "Sei still Claude" ("Danke ChatGPT", "ChatGPT stopp", "thanks ChatGPT"). It runs on the Spot's own microphone and always works, also while the assistant talks and while the conversation is parked. |
 | Transcript | a goodbye with the name ("Thank you Claude", "Bye ChatGPT"), a whole sentence that only says "Stopp." or "Sei still!", or the assistant saying "Okay, I'll be quiet." or "Bye!". It only works while the assistant hears you: always with echo cancellation, in half duplex only while the assistant is silent. |
-| Parked for 60 s | When nobody talks to the assistant for 10 s, the conversation is parked (low tone) and ends 60 s later. "Nobody talks to it" means: the assistant does not speak, no new text appears in the transcript, nobody says "Hey Claude". It does not mean silence in the room. If the assistant never answered, it ends after 10 s. |
-| Middle button | after `./install.sh button`: a short press ends the conversation (falling double beep), holding it for 1 s turns the screen off. Without the `button` phase it is the power button: the screen goes off and the conversation ends. |
+| Parked for 60 s | When nobody talks to the assistant for 10 s, the conversation is parked (two falling notes) and ends 60 s later. "Nobody talks to it" means: the assistant does not speak, no new text appears in the transcript, nobody says "Hey Claude". It does not mean silence in the room. If the assistant never answered, it ends after 10 s. |
+| Middle button | after `./install.sh button`: a short press ends the conversation (three falling notes), holding it for 1 s turns the screen off. Without the `button` phase it is the power button: the screen goes off and the conversation ends. |
 | The assistant's own End button, or going home | the Spot goes back to the clock. |
 | 30 minutes | the limit for one session. |
 
@@ -799,7 +812,7 @@ hears everything while Claude's microphone is open, just like on a phone.
 
 **What the Spot already does:**
 
-- When nobody talks to Claude for 10 s, the conversation is parked: low tone, Claude's microphone is muted. Sound in
+- When nobody talks to Claude for 10 s, the conversation is parked: two falling notes, Claude's microphone is muted. Sound in
   the room alone does not keep it open.
 - When Claude says it was not addressed ("Sounds like you're talking to …", "Klingt, als würdest du gerade mit …
   reden"), the conversation is parked at once. The log shows `EchoGuard: parked (not_addressed) -> mic muted`.
@@ -852,17 +865,24 @@ Two things can end a conversation: the stop-word model on the Spot and the trans
 
 ### Spot Voice stopped listening
 
-The centre of the clock is gray, or verify shows `✗ WakeWordService running`.
+The Spot Voice start page shows **Listening is off** or a red ring, no light ring appears on the clock when you say
+the wake word, or verify shows `✗ WakeWordService running`.
 
-1. Open **Spot Voice** on the Spot (tap the clock, then the app) and tap **"Start listening"**.
+1. Open **Spot Voice** on the Spot (tap the clock, then the app). If listening should be on, the app starts it by
+   itself when it opens. Otherwise tap the status: with **Listening is off** the tap turns it on, after an error
+   ("Tap here to restart") it restarts listening, and **Microphone not allowed** opens Setup.
 2. Or from the computer (needs Rooted debugging):
 
    ```bash
    adb shell am start-foreground-service -n ai.pocket.heyclaude/.WakeWordService
    ```
 
-3. After a reboot Spot Voice starts by itself, **unless** you stopped it with "Stop" in its notification or
-   "Stop listening". That choice is remembered; tap "Start listening" once.
+3. After a reboot Spot Voice starts by itself, **unless** you switched it off with "Turn off" in its notification or
+   with the **Listening** switch in Diagnostics. That choice is remembered; tap **Listening is off** once, or switch
+   **Listening** on again.
+4. **Advanced** → **Diagnostics** shows what exactly is missing: **State**, **Microphone**, **Accessibility service**,
+   **Display over other apps** and **Last error**. If a permission is missing, Setup leads you to it
+   ([chapter 5](05-voice-assistant.md#the-spot-voice-app)).
 
 ### The middle button acts as the power button again
 
@@ -921,7 +941,7 @@ misses you on a real Spot has not been measured.
 ### Voice commands misunderstood
 
 Voice commands are recognised offline on the Spot with a small Vosk model (German or English). They are short:
-wait for the beep after the wake word, start within about 2 seconds, and keep them under about 8 seconds.
+wait for the chime after the wake word, start within about 2 seconds, and keep them under about 8 seconds.
 All commands: [chapter 6](06-voice-commands.md).
 
 1. See what was understood:
@@ -933,8 +953,8 @@ All commands: [chapter 6](06-voice-commands.md).
    `Grammar pass: … (accepted: …)` means the second pass with the command words corrected a misheard command;
    `rejected` means it found nothing better. Artist, song and station names never come from that pass.
 
-2. Check the command language. Spot Voice shows "Command language", and the status line
-   "Voice commands (vosk-de): yes". To switch the Spot and the commands to English:
+2. Check the command language. The Spot Voice start page shows the **Language**, and under **Advanced** →
+   **Diagnostics** **Voice commands (vosk-de)** shows `present`. To switch the Spot and the commands to English:
 
    ```bash
    ./install.sh setup voice --lang en
@@ -948,7 +968,7 @@ All commands: [chapter 6](06-voice-commands.md).
 
    The Vosk model of that language must be on the Spot (`./install.sh voice` puts it there).
 3. `Voice commands off: no Vosk model in …`: run `./install.sh voice --force`. Without the model, "Alexa" and "Hey Jarvis"
-   give no beep at all, because no command could follow.
+   give no chime at all, because no command could follow.
 4. Test the text parser without speaking. This really runs the command (here: a 5-minute timer):
 
    ```bash
@@ -960,6 +980,22 @@ All commands: [chapter 6](06-voice-commands.md).
 5. Speak clearly and simply. Spelled letters are joined: "s w r drei" becomes "swr3".
 6. An unfinished phrase ("play …", "set a timer for …") waits up to 4 more seconds for the rest. Say it in one go,
    or finish it within those seconds.
+
+### Spot Voice runs as two processes
+
+`adb shell ps -A | grep heyclaude` shows two entries: `ai.pocket.heyclaude` and `ai.pocket.heyclaude:grammar`. That
+is normal. The second one is a helper process for the second recognition pass with the command words
+([above](#voice-commands-misunderstood)). The Vosk library now and then crashes during that pass on the Spot (in
+tests one to three times in about 40 passes). In its own process such a crash only ends the helper, not the
+listening, and the command is still not lost.
+
+- The log then shows `Grammar helper crashed (…) after … ms -> first pass kept`: the command was handled with the
+  first reading, and the helper restarts by itself after about a second. Until it has loaded its model again (about
+  5 seconds), a command that would need the second pass shows `Grammar helper unavailable (…) -> first pass kept`.
+- The helper holds a second copy of the speech model in memory (about 100 MB). After 30 minutes without a request it
+  frees it and may end; then you see only one process. When the next command needs the second pass, the helper
+  starts again; that one command stays with the first reading.
+- You do not need to do anything. The recording reaches the helper in memory only and is never stored.
 
 ### Radio station not found
 
@@ -1005,7 +1041,7 @@ country of the Spot's language setting).
    | Log | Meaning and fix |
    |---|---|
    | `Spotify is not installed` | `./install.sh apps --spotify` |
-   | `"result":"disabled"` | The taps in Spotify are off or the accessibility service is not running. In the Spot Voice app switch on **Operate Spotify automatically**, or `adb shell am broadcast -a ai.pocket.heyclaude.SET_MEDIA -p ai.pocket.heyclaude --ez spotify_a11y true`; check the service with `./install.sh verify`. |
+   | `"result":"disabled"` | The taps in Spotify are off or the accessibility service is not running. In the Spot Voice app, under **Advanced**, switch on **Start Spotify automatically**, or `adb shell am broadcast -a ai.pocket.heyclaude.SET_MEDIA -p ai.pocket.heyclaude --ez spotify_a11y true`; check the service with `./install.sh verify`. |
    | `"result":"no_button"` or `"timeout"` | The play button was not found or Spotify did not start in time (the whole try has 22 s). A Spotify dialog (login, update, offer) may cover the page: open Spotify on the Spot once and close it. |
    | `"strategy":"S4"` with `"result":"no_artist"` | The fallback found no artist on MusicBrainz (it often answers 503 = busy). Try again later, or say the album or song ("play the album …"). |
    | `"strategy":"S4"` with `"result":"not_artist"` | The fallback only runs for an artist: a name from the artist list or "play music by …". For a song, album or other words it is skipped and nothing goes to MusicBrainz. Say "play music by …" if you meant an artist. |
@@ -1019,9 +1055,9 @@ The Spot answers voice commands with short spoken sentences ([chapter 6](06-voic
 
 1. **Too quiet or silent?** The answers follow the music volume. Say "Alexa … volume five" or press volume up on top.
    After "mute" the answers are silent too: say "unmute".
-2. **Audible even at music volume 0:** in the Spot Voice app choose **Speech output via** → **Alarm**, or
+2. **Audible even at music volume 0:** in the Spot Voice app, under **Advanced**, set **Answer at volume 0** to **On**, or
    `adb shell am broadcast -a ai.pocket.heyclaude.SET_SPEECH -p ai.pocket.heyclaude --es mode alarm`.
-3. **Only tones, no sentences:** **Spoken confirmations** is off in the Spot Voice app. Switch it on, or send
+3. **Only tones, no sentences:** **Spoken answers** is off in the Spot Voice app. Switch it on, or send
    `SET_SPEECH --ez on true`. Check with `adb logcat -d -s HeyClaude | grep "Speech:"`.
 4. **Too loud compared with the music:** `SET_SPEECH --ef gain 0.6` (0 to 2, default 1.0).
 5. **Music stays paused after an answer:** that is intended after "pause", "stop", "radio off" and a failed
@@ -1096,7 +1132,7 @@ Android 11. This cannot be fixed in this project, so video calls and camera feat
 ### Can I interrupt the assistant?
 
 Yes. With echo cancellation (a step of `./install.sh voice`) you just talk over the assistant; it hears you and
-stops. Without echo cancellation (half duplex) say "Hey Claude": you hear a high beep, the microphone opens for
+stops. Without echo cancellation (half duplex) say "Hey Claude": you hear two rising notes, the microphone opens for
 2.5 s, the assistant hears you and stops. To end the conversation completely, say "Danke Claude" or press the
 middle top button. Details: [chapter 5](05-voice-assistant.md#talking-over-claude-and-interrupting).
 

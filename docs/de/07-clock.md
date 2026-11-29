@@ -4,7 +4,7 @@
 
 > **Ziel:** Alles verstehen, was die runde Uhr anzeigt, und den Ort für das Wetter einstellen. · **Zeit:** etwa 5 Minuten · **Installer:** `./install.sh clock`
 
-**Spot Clock** macht aus dem runden 480 × 480 Pixel großen Bildschirm eine ruhige analoge Uhr mit Wetter, Sonnenzeiten, Datum und Mondphase. Sie ist der **Startbildschirm** und der **Bildschirmschoner** des Spot. Du siehst sie also immer, wenn keine App offen ist. In einem dunklen Raum dimmt sie sich selbst, sie zeigt das Cover der laufenden Musik und deine Timer und Wecker. Ihr Mittelpunkt zeigt, was der Sprachassistent gerade tut.
+**Spot Clock** macht aus dem runden 480 × 480 Pixel großen Bildschirm eine ruhige analoge Uhr mit Wetter, Sonnenzeiten und Datum. Sie ist der **Startbildschirm** und der **Bildschirmschoner** des Spot. Du siehst sie also immer, wenn keine App offen ist. In einem dunklen Raum wechselt sie zur Nachtansicht, sie zeigt das Cover der laufenden Musik und deine Timer und Wecker. Ein Lichtring am Rand und eine Karte unten zeigen, was der Sprachassistent gerade tut.
 
 Auf einem deutschen Spot heißt die App in Android **„Spot-Uhr“**, zum Beispiel in den Einstellungen. Der Installer und diese Anleitung nennen sie Spot Clock.
 
@@ -13,7 +13,7 @@ Auf einem deutschen Spot heißt die App in Android **„Spot-Uhr“**, zum Beisp
 ## Das Zifferblatt am Tag
 
 <p align="center">
-  <img src="../images/shot-clock-day.png" alt="Zifferblatt von Spot Clock am Tag auf dem runden Display, deutsche Oberfläche: oben Untergang 16:32, links das Wetter mit minus 5 Grad, rechts der Regenring mit 0 Prozent, unten das Datum Dienstag 24. November mit Vollmond, oranger Sekundenzeiger und oranger Mittelpunkt" width="300">
+  <img src="../images/shot-clock-day.png" alt="Zifferblatt von Spot Clock am Tag auf dem runden Display, deutsche Oberfläche: dunkler Grund, oben Aufgang 07:54, links das Wetter mit 1 Grad, Höchstwert 3 und Tiefstwert minus 1 Grad, bedeckt, rechts der Regenring mit 78 Prozent, unten das Datum So 29 Nov, helle Zeiger und ein dünner oranger Sekundenzeiger" width="300">
 </p>
 <p align="center"><sub>Das Zifferblatt am Tag.</sub></p>
 
@@ -21,35 +21,49 @@ Um die Mitte herum sitzen vier runde Anzeigen:
 
 | Position | Zeigt | Details |
 |---|---|---|
-| Oben | **Sonne** | Das nächste Sonnenereignis: vor Sonnenaufgang **AUFGANG** mit der heutigen Uhrzeit, tagsüber **UNTERGANG**, nach Sonnenuntergang der **AUFGANG** von morgen. |
-| Links | **Wetter jetzt** | Symbol und aktuelle Temperatur, darunter die Höchst- und Tiefstwerte von heute (`↑4°  ↓-6°`) und eine kurze Beschreibung: KLAR, HEITER, WOLKIG, BEDECKT, NEBEL, NIESELN, REGEN, SCHNEE, SCHAUER, SCHNEESCHAUER, GEWITTER. |
-| Rechts | **Regen** | Die höchste Regenwahrscheinlichkeit von heute, als Zahl und als oranger Ring, der sich füllt (0 % = kein Ring, 100 % = voller Kreis). |
-| Unten | **Datum** | Wochentag (orange), Tag, Monat und eine kleine **Mond**-Scheibe, die den heute beleuchteten Teil des Mondes zeigt (von der Nordhalbkugel aus gesehen). |
-| Mitte | **Zustand des Assistenten** | Siehe nächsten Abschnitt. |
+| Oben | **Sonne** | Ein Sonnensymbol über der Uhrzeit des nächsten Sonnenereignisses: vor Sonnenaufgang **AUFGANG** mit der heutigen Uhrzeit, tagsüber **UNTERGANG**, nach Sonnenuntergang der **AUFGANG** von morgen. Ohne Wetterdaten steht dort **SONNE**. |
+| Links | **Wetter jetzt** | Die aktuelle Temperatur, darunter die Höchst- und Tiefstwerte von heute (`↑3°  ↓−1°`, mit echtem Minuszeichen) und eine kurze Beschreibung: KLAR, HEITER, WOLKIG, BEDECKT, NEBEL, NIESELREGEN, REGEN, SCHNEE, SCHAUER, SCHNEESCHAUER, GEWITTER. |
+| Rechts | **Regen** | Die höchste Regenwahrscheinlichkeit von heute, als Zahl und als heller Ring, der sich füllt (0 % = kein Ring, 100 % = voller Kreis). |
+| Unten | **Datum** | Wochentag (kurz), Tag und Monat. |
 
-Die Zeiger: weiße Stunden- und Minutenzeiger und ein dünner oranger **Sekundenzeiger**, der einmal pro Sekunde springt. Uhrzeiten stehen immer im 24-Stunden-Format da.
+Die Zeiger: helle, schlanke Stunden- und Minutenzeiger, ein dünner oranger **Sekundenzeiger**, der einmal pro Sekunde springt, und ein heller Ring in der Mitte. Orange erscheint nur, wo der Spot gerade etwas tut (Sekundenzeiger, Lichtring, laufender Timer, Klingeln), Rot nur bei Fehlern. Uhrzeiten stehen immer im 24-Stunden-Format da.
 
 Ohne Wetterdaten zeigen die Anzeigen `—`. Die Wetterzeile lautet dann **ORT FEHLT** (noch kein Wetter-Ort gesetzt) oder **LÄDT …** (wartet auf die erste Antwort). Siehe [Der Wetter-Ort](#der-wetter-ort).
 
 ---
 
-## Der Mittelpunkt: was der Assistent gerade tut
+## Der Lichtring: was der Assistent gerade tut
 
-Der kleine runde Punkt, an dem die Zeiger zusammenlaufen, zeigt den Zustand von Spot Voice (Kapitel 5):
+Was Spot Voice (Kapitel 5 und 6) gerade tut, zeigt ein Lichtring am Rand der Uhr. Er leuchtet nach innen, auf jeder Ansicht, in der Nachtansicht gedämpft. Solange nichts passiert, ist er aus.
 
-| Mittelpunkt | Bedeutung |
+| Lichtring | Bedeutung |
 |---|---|
-| **Orange mit dünnem Lichtring** | Hört auf das Wake-Word. Sag „Hey Claude“. |
-| **Orange mit pulsierenden Ringen** | Aktiv: Der Spot hört direkt nach dem Wake-Word auf einen Sprachbefehl, oder ein Gespräch läuft. |
-| **Grau** | Aus: Spot Voice ist gestoppt oder hat ein Problem. Öffne Spot Voice über die App-Liste, um zu sehen, warum. |
+| **Orange, atmet langsam** | Spot Voice hört nach dem Befehlswort (oder dem Wake-Word) auf deinen Befehl. Dazu erscheint die Karte „Ich höre zu“. |
+| **Ein oranges Lichtsegment kreist** | Spot Voice hat etwas gehört und arbeitet daran. |
+| **Das Segment läuft ein Stück und verblasst** | Erledigt: Die Antwort steht auf der Karte (auch bei Musik und Infos). Bei der Lautstärke bleibt der Ring aus; dort zeigt die Skala die Stufe. |
+| **Pulsiert einmal rot** | Nicht verstanden oder ein Fehler; die Karte sagt, was. Auch, wenn ein Tippen auf die Musik-Buttons keinen Player erreicht. |
+| **Pulsiert langsam orange** | Ein Gespräch mit Claude (oder ChatGPT) läuft. |
+| **Aus** | Nichts zu tun. Ob Spot Voice zuhört, zeigt die App Spot Voice ([Kapitel 5](05-voice-assistant.md#die-app-spot-voice)). |
 
-In der Nachtansicht ist die Mitte ein kleiner Punkt: gedämpft orange, solange Spot Voice zuhört, grau, wenn es aus ist.
+Bilder dazu stehen in [Kapitel 5](05-voice-assistant.md#die-uhr-zeigt-was-passiert).
 
 ---
 
-## Das Band: was Spot Voice gehört hat
+## Die Infokarte: was Spot Voice gehört hat
 
-Nach einem Sprachbefehl (Kapitel 6) erscheint für ein paar Sekunden (standardmäßig 3,5 Sekunden) ein Band quer über der Mitte der Uhr. Es zeigt, was Spot Voice gehört und getan hat, mit einem kleinen Symbol davor: hört zu, gehört, erledigt, Fehler, Musik, Lautstärke oder Info. Zum Beispiel `Ich höre …`, während es auf deinen Befehl wartet, `Spotify: Queen`, während Spotify startet, `Lautstärke 5` oder die Wörter, die es nicht verstanden hat. Das Band erscheint auf jeder Ansicht, in der Nachtansicht gedämpft. Sein Text landet nie im Log.
+Nach dem Befehlswort und nach einem Sprachbefehl (Kapitel 6) legt sich für ein paar Sekunden (standardmäßig 3,5 Sekunden) eine Karte über das abgedunkelte Zifferblatt. Sie blendet weich ein und aus, und eine neue Karte ersetzt die alte sofort.
+
+- **Während Spot Voice zuhört:** die Karte **Ich höre zu** mit drei atmenden Punkten.
+- **Danach:** unten eine Infokarte mit einem Symbol. Die erste Zeile sagt, was der Spot getan hat, zum Beispiel `Timer · 10:00`. Die zweite Zeile zeigt in Anführungszeichen, was er gehört hat, zum Beispiel „Timer auf zehn Minuten“.
+- **Nicht verstanden oder Fehler:** dieselbe Karte mit rotem Rand und rotem Symbol, zum Beispiel `Nicht verstanden`, `Sender nicht gefunden` oder `Kein Internet`.
+- **Lautstärke:** statt der Karte eine runde Skala mit Lautsprechersymbol und der Stufe, zum Beispiel **6 VON 10**. Ein heller Bogen zeigt die Stufe.
+
+<p align="center">
+  <img src="../images/shot-volume.png" alt="Lautstärke-Anzeige über dem abgedunkelten Zifferblatt, deutsche Oberfläche: eine runde Scheibe mit Lautsprechersymbol, der Zahl 6 und VON 10, dazu ein heller Bogen für die Stufe" width="300">
+</p>
+<p align="center"><sub>Die Lautstärke-Anzeige: Stufe 6 von 10.</sub></p>
+
+In der Nachtansicht sind Karte und Lichtring gedämpft. Über der Klingel-Ansicht erscheint nie eine Karte. Der Text der Karte landet nie im Log.
 
 ---
 
@@ -66,9 +80,14 @@ Der Spot hat einen **Lichtsensor**. Spot Clock liest ihn aus und stellt die Bild
 
 Damit nichts flackert, wechselt die Stufe erst, wenn das Licht deutlich über eine Grenze hinausgeht (um etwa 40 %) und 4 Sekunden so bleibt. Eine Hand, die am Sensor vorbeistreicht, ändert nichts.
 
-Die **Nachtansicht** ist für ein dunkles Schlafzimmer gemacht: schwarzer Hintergrund, gedämpft orange Stundenpunkte und Zeiger, die aktuelle Temperatur und kein Sekundenzeiger. Sie aktualisiert sich nur alle 30 Sekunden.
+<p align="center">
+  <img src="../images/shot-night.png" alt="Nachtansicht von Spot Clock auf schwarzem Grund: orange Stundenpunkte und orange Zeiger, oben die Temperatur 1 Grad, kein Sekundenzeiger" width="300">
+</p>
+<p align="center"><sub>Die Nachtansicht.</sub></p>
 
-Meldet ein Spot keinen Lichtsensor, zeigt die Uhr stattdessen von 22:00 bis 07:00 die Nachtansicht. Ein klingelnder Timer oder Wecker nutzt immer die Tagesansicht mit deiner normalen Android-Helligkeit, damit du ihn auch siehst.
+Die **Nachtansicht** ist für ein dunkles Schlafzimmer gemacht: alles in Orange auf Schwarz. Du siehst Stundenpunkte und Zeiger, oben die aktuelle Temperatur und unten den nächsten Wecker (`Wecker 06:30`, `Schlummern bis 07:09` oder `Wecker 06:30 verpasst`). Es gibt keinen Sekundenzeiger, und die Ansicht aktualisiert sich nur einmal pro Minute. Ein **Tippen** zeigt die Uhrzeit 3 Sekunden lang groß in Ziffern. Die helle App-Liste öffnet sich nachts nicht.
+
+Meldet ein Spot keinen Lichtsensor, zeigt die Uhr stattdessen von 22:00 bis 07:00 die Nachtansicht. Ein klingelnder Timer oder Wecker nutzt immer die helle Klingel-Ansicht mit deiner normalen Android-Helligkeit, damit du ihn auch siehst.
 
 ---
 
@@ -76,11 +95,17 @@ Meldet ein Spot keinen Lichtsensor, zeigt die Uhr stattdessen von 22:00 bis 07:0
 
 Läuft auf dem Spot Musik, wechselt die Uhr zur **Musik-Anzeige** (der Installer nennt sie „Läuft gerade“). Das klappt mit jeder App, die die üblichen Mediensteuerungen anbietet: mit Spotify und mit dem Internetradio von Spot Voice (Kapitel 6).
 
-- Das **Cover** (oder das Senderlogo) füllt den runden Bildschirm.
-- **Titel** und **Interpret** stehen unten, die aktuelle Uhrzeit oben.
-- Ein **Fortschrittsring** läuft am Rand entlang, bei Titeln mit bekannter Länge. Liveradio hat keine Länge, also gibt es dort keinen Fortschritt.
-- **PAUSE** steht unter dem Titel, solange die Wiedergabe pausiert ist. 20 Sekunden nach einer Pause kehrt die Uhr zur normalen Ansicht zurück.
-- **Bedienung per Tippen:** Tippe in die Mitte für Pause oder Weiter, ins linke Drittel für den vorherigen Titel, ins rechte Drittel für den nächsten Titel. Ein Tippen auf die Uhrzeit oben öffnet die App-Liste.
+<p align="center">
+  <img src="../images/shot-music.png" alt="Musik-Anzeige von Spot Clock: das Cover als Kreis, oben die Uhrzeit 21:54 und ein heller Fortschrittsbogen am Rand, in der Mitte die Buttons vorheriger Titel, Pause und nächster Titel, unten der Beispieltitel und darunter Interpret und App in Großbuchstaben" width="300">
+</p>
+<p align="center"><sub>Die Musik-Anzeige mit den drei Buttons nach einem Tippen.</sub></p>
+
+- Das **Cover** (oder das Senderlogo) füllt den Kreis, nach unten dunkler, damit die Schrift lesbar bleibt.
+- Oben steht die aktuelle Uhrzeit (läuft ein Timer, seine Restzeit), unten der **Titel** und darunter **Interpret · App** in Großbuchstaben.
+- Ein heller **Fortschrittsbogen** läuft am Rand entlang, bei Titeln mit bekannter Länge. Liveradio hat keine Länge, also gibt es dort keinen Fortschritt.
+- **Pausiert:** Das Cover wird dunkler, in der Mitte erscheint ein Abspielsymbol, und unter dem Interpreten steht **Pausiert**. 20 Sekunden nach einer Pause kehrt die Uhr zur normalen Ansicht zurück.
+- **Bedienung per Tippen:** Ein Tippen zeigt 4 Sekunden lang drei Buttons: **vorheriger Titel**, **Pause/Weiter** und **nächster Titel**. Tipp dann auf einen davon; ein Tippen daneben blendet sie wieder aus. Ein Wischen zählt nicht als Tippen. Ein Tippen auf die Uhrzeit oben öffnet die App-Liste.
+- Erreicht ein Tippen keinen Player, pulsiert der Lichtring rot, und die Karte **Musik reagiert nicht** erscheint.
 
 Diese Ansicht braucht **Benachrichtigungszugriff** für Spot Clock. Android lässt eine App nur über den Benachrichtigungszugriff die Mediensitzungen anderer Apps sehen (Titel, Interpret, Cover, Position). Technisch könnte der Benachrichtigungszugriff alle Benachrichtigungen lesen. Spot Clock ignoriert sie und liest nur die Mediensitzung. Der Code ist offen: `apps/clock/src/ai/pocket/spotclock/NowPlayingService.java`. Der Installer fragt, bevor er den Zugriff erlaubt ([Was der Installer für dich erledigt](#was-der-installer-für-dich-erledigt)). Ohne ihn funktioniert die Uhr ganz normal, nur die Musik-Anzeige bleibt aus.
 
@@ -91,23 +116,30 @@ Diese Ansicht braucht **Benachrichtigungszugriff** für Spot Clock. Android läs
 Timer und Wecker stellst du per Stimme (Kapitel 6). Sie wohnen in Spot Clock.
 
 <p align="center">
-  <img src="../images/shot-timer.png" alt="Zifferblatt mit einem orangen Timer-Bogen am Rand, oben 4:53 Restzeit und unten WECKER 06:30 (deutsche Oberfläche)" width="300">
+  <img src="../images/shot-timer.png" alt="Zifferblatt mit einem orangen Timer-Bogen am Rand und oben einer Kapsel mit Timer-Symbol und 9:58 Restzeit (deutsche Oberfläche)" width="300">
 </p>
-<p align="center"><sub>Timer mit 4:53 Restzeit und ein Wecker um 06:30.</sub></p>
+<p align="center"><sub>Ein Timer mit 9:58 Restzeit.</sub></p>
 
-- **Timer:** ein oranger **Bogen am Rand**, der mit der Zeit schrumpft, und oben die **Restzeit** (`4:53`, bei längeren Timern `1:05:00`).
-- **Wecker:** eine Zeile unten, **WECKER 06:30**. Ein Wecker, der sich wiederholt, zeigt seine Tage: **WECKER 06:30 Mo–Fr**, **WECKER 06:30 Mo, Mi, Fr** oder **WECKER 08:00 täglich**.
-- **Schlummern:** **SCHLUMMERN BIS 07:09** steht unten, solange ein Wecker oder Timer schlummert.
-- **Verpasster Wecker:** Ein Wecker, der nicht klingeln konnte, weil der Spot aus war, oder der 10 Minuten geklingelt hat, ohne dass ihn jemand gestoppt hat, zeigt 6 Stunden lang **VERPASST 06:30**.
+- **Timer:** ein oranger **Bogen am Rand**, der mit der Zeit schrumpft, und oben eine Kapsel mit Timer-Symbol und der **Restzeit** (`9:58`, bei längeren Timern `1:05:00`).
+- **Wecker:** unten eine Kapsel mit Wecker-Symbol, **22:17 · WECKER**. Ein Wecker, der sich wiederholt, zeigt stattdessen seine Tage: **06:30 · MO–FR**, **06:30 · MO, MI, FR** oder **08:00 · TÄGLICH**.
+- **Schlummern:** **07:09 · SCHLUMMERN** steht unten, solange ein Wecker oder Timer schlummert.
+- **Verpasster Wecker:** Ein Wecker, der nicht klingeln konnte, weil der Spot aus war, oder der 10 Minuten geklingelt hat, ohne dass ihn jemand gestoppt hat, zeigt 6 Stunden lang **06:30 · VERPASST**.
 
-Läuft einer ab, holt Spot Clock ihr Zifferblatt nach vorn:
+Läuft einer ab, holt Spot Clock die Klingel-Ansicht nach vorn:
 
-- Es zeigt **pulsierende orange Ringe**, das Wort **TIMER** oder **WECKER**, die Uhrzeit, einen großen Button **Stopp** und bei Weckern **Schlummern** (9 Minuten). Darunter steht der Hinweis `Sag: „Alexa, stopp“` mit dem Befehlswort von Spot Voice (im Modus `hey_jarvis` steht dort „Hey Jarvis“); ohne Befehlswort „Tippen zum Stoppen“.
+<p align="center">
+  <img src="../images/shot-ringing.png" alt="Klingelnder Timer, deutsche Oberfläche: oben TIMER · 3 SEK und 0:00, in der Mitte ein großer oranger Button Stopp zwischen pulsierenden Ringen, darunter Sag „Alexa, stopp“ und oder drück die mittlere Taste" width="300">
+  <img src="../images/shot-alarm.png" alt="Klingelnder Wecker, deutsche Oberfläche: oben WECKER und 20:30, darunter Guten Abend · 1° bedeckt, ein großer oranger Button Stopp, darunter der Button Schlummern · 9 Min und der Hinweis „Alexa, stopp“ · „Alexa, schlummern“" width="300">
+</p>
+<p align="center"><sub>Links ein klingelnder Timer, rechts ein klingelnder Wecker.</sub></p>
+
+- **Timer:** oben **TIMER** mit seiner Länge (`TIMER · 3 SEK`, `TIMER · 1 MIN 30 SEK`, `TIMER · 10 MIN`) und `0:00`, in der Mitte ein großer oranger Button **Stopp** zwischen pulsierenden Ringen. Darunter steht `Sag „Alexa, stopp“` mit dem Befehlswort von Spot Voice (im Modus `hey_jarvis` „Hey Jarvis“) und `oder drück die mittlere Taste`. Ohne Befehlswort steht dort `Tipp auf Stopp`.
+- **Wecker:** oben **WECKER** (bei einem Wecker mit Tagen zum Beispiel `WECKER · MO–FR`), die Uhrzeit und ein Gruß mit dem Wetter (`Guten Morgen · 3° wolkig`), dann der Button **Stopp** und darunter **Schlummern · 9 Min**. Ganz unten steht `„Alexa, stopp“ · „Alexa, schlummern“`, ohne Befehlswort `Die mittlere Taste stoppt auch`.
 - Der Standard-Alarmton des Spot spielt in Schleife. Er beginnt mit einem Viertel der Lautstärke und wird innerhalb von 30 Sekunden lauter. Musik, die lief, pausiert und spielt danach weiter. Während Spot Voice auf einen Befehl hört, wird der Ton höchstens 15 Sekunden lang leiser, damit dein „stopp“ verstanden wird.
 - Ein Wecker klingelt höchstens **10 Minuten** (danach gilt er als verpasst), ein Timer höchstens **3 Minuten**.
-- Eine Benachrichtigung meldet „Timer abgelaufen“ bzw. „Wecker“, mit den Buttons Stopp (und Schlummern) und dem Hinweis `Tippe auf die Uhr oder sag „Alexa, stopp“`.
+- In der Benachrichtigungsleiste steht „Timer abgelaufen“ bzw. „Wecker“, mit den Buttons Stopp (und Schlummern) und dem Hinweis `Tipp auf die Uhr oder sag „Alexa, stopp“`. Solange die Klingel-Ansicht vorn ist, schiebt sich die Benachrichtigung nicht darüber. Ist gerade eine andere App offen, holt sie die Klingel-Ansicht nach vorn.
 
-**So stoppst du es:** Tippe auf Stopp (oder irgendwo außerhalb von Schlummern), sag das Wake-Word und „stopp“ (auf Englisch „stop“), oder drück die mittlere Taste (nach `./install.sh button`). Zum Schlummern: Tippe auf Schlummern, oder sag „schlummern“ oder „noch fünf Minuten“ (ein klingelnder Timer hat keinen Button Schlummern; lass ihn per Stimme schlummern).
+**So stoppst du es:** Tippe auf Stopp (oder irgendwo außerhalb von Schlummern; in der ersten Sekunde zählt ein Tippen daneben nicht, damit nichts aus Versehen stoppt), sag das Wake-Word und „stopp“ (auf Englisch „stop“), oder drück die mittlere Taste (nach `./install.sh button`). Zum Schlummern: Tippe auf Schlummern, oder sag „schlummern“ oder „noch fünf Minuten“ (ein klingelnder Timer hat keinen Button Schlummern; lass ihn per Stimme schlummern).
 
 Es gibt immer einen Timer und einen Wecker. Beide laufen weiter, auch wenn die Uhr gerade nicht zu sehen ist, und sie überstehen einen Neustart des Spot, ein App-Update und das Umstellen von Uhrzeit oder Zeitzone.
 
@@ -116,14 +148,14 @@ Es gibt immer einen Timer und einen Wecker. Beide laufen weiter, auch wenn die U
 ## Die App-Liste
 
 <p align="center">
-  <img src="../images/shot-apps.png" alt="App-Liste von Spot Clock auf dem runden Display, deutsche Oberfläche: ein Raster mit Claude, ChatGPT, Spotify, Spot Voice, Aurora Store, Einstellungen und weiteren Apps, unten der Button Zur Uhr" width="300">
+  <img src="../images/shot-apps.png" alt="App-Liste von Spot Clock auf dem runden Display, deutsche Oberfläche: oben Claude und Spotify, darunter Spot Voice, ChatGPT und Aurora Store, dann Einstellungen, AudioFX und Browser, eine halb ausgeblendete Reihe weiterer Apps und unten der Button Zur Uhr" width="300">
 </p>
 <p align="center"><sub>Die App-Liste mit dem Button „Zur Uhr“.</sub></p>
 
 Der Spot hat keine eigene App-Übersicht. Spot Clock bringt eine im selben Look mit:
 
-1. **Tippe auf die Uhr.** Die App-Liste öffnet sich.
-2. Die wichtigsten Apps stehen vorn: **Claude, ChatGPT, Spotify, Spot Voice, Aurora Store, Einstellungen** (jeweils nur, wenn installiert). Alle anderen Apps folgen alphabetisch. Für mehr nach unten wischen.
+1. **Tippe auf die Uhr.** Die App-Liste öffnet sich, so hell wie die Uhr gerade ist (nie heller).
+2. Die wichtigsten Apps stehen vorn: **Claude, Spotify, Spot Voice, ChatGPT, Aurora Store, Einstellungen** (jeweils nur, wenn installiert), oben zwei, darunter drei pro Reihe. Alle anderen Apps folgen alphabetisch. Wisch nach oben für mehr. Zum Rand hin werden die Reihen kleiner und blenden aus, damit sie in den Kreis passen.
 3. **Tippe auf eine App**, um sie zu öffnen. Verlässt du sie (Startbildschirm), bist du wieder bei der Uhr.
 4. **„Zur Uhr“** unten führt zurück zur Uhr.
 
@@ -132,8 +164,9 @@ Was ein Tippen auf die Uhr bewirkt:
 | Situation | Ein Tippen … |
 |---|---|
 | Die Uhr ist der Startbildschirm (der Normalfall) | öffnet die App-Liste |
-| Ein Timer oder Wecker klingelt | stoppt ihn (außer ein Tippen auf Schlummern) |
-| Die Musik-Anzeige ist zu sehen | Pause oder Weiter (Mitte), vorheriger oder nächster Titel (linkes oder rechtes Drittel), öffnet die App-Liste (Uhrzeit oben) |
+| Ein Timer oder Wecker klingelt | stoppt ihn (außer ein Tippen auf Schlummern; in der ersten Sekunde nur der Button Stopp) |
+| Die Musik-Anzeige ist zu sehen | zeigt die drei Buttons; dann vorheriger Titel, Pause oder Weiter, nächster Titel. Ein Tippen auf die Uhrzeit oben öffnet die App-Liste. |
+| Die Nachtansicht ist zu sehen | zeigt 3 Sekunden lang die Uhrzeit groß |
 | Du hast Spot Clock als normale App aus der App-Liste geöffnet | schließt sie |
 
 ---
@@ -143,7 +176,14 @@ Was ein Tippen auf die Uhr bewirkt:
 Der Installer macht Spot Clock zu beidem:
 
 - **Startbildschirm.** Nach einem Gespräch, nach dem Drücken auf „Startbildschirm“ und nach einem Neustart landest du bei der Uhr. Der Bildschirm bleibt an, solange die Uhr vorn ist. Als Startbildschirm tut „Zurück“ nichts, denn dahinter gibt es nichts mehr. Beim ersten Start als Startbildschirm setzt sie außerdem ein schlichtes dunkles Hintergrundbild (zu sehen hinter dem Sperrbildschirm), damit alles zusammenpasst.
-- **Bildschirmschoner.** Ist der Spot untätig, zeigt der Bildschirmschoner von Android dasselbe Zifferblatt, mit derselben automatischen Helligkeit. Stopp, Schlummern und die Bedienung der Musik-Anzeige klappen dort auch; jedes andere Tippen beendet den Bildschirmschoner.
+- **Bildschirmschoner.** Ist der Spot untätig, zeigt der Bildschirmschoner von Android dasselbe Zifferblatt, mit derselben automatischen Helligkeit. Stopp, Schlummern, die Buttons der Musik-Anzeige und die große Uhrzeit der Nachtansicht klappen dort auch; jedes andere Tippen beendet den Bildschirmschoner.
+
+---
+
+## Animationen und Screenreader
+
+- Ist in Android **„Animationen entfernen“** eingeschaltet (Einstellungen > Bedienungshilfen), stehen die Bewegungen still: Der Lichtring atmet, kreist und pulsiert nicht, sondern leuchtet ruhig, die drei Punkte von „Ich höre zu“ bleiben stehen, und die Klingel-Ansicht zeigt einen ruhigen Ring statt der Pulse.
+- Mit **TalkBack** liest die Uhr die Uhrzeit vor („Es ist 21:17“), beim Klingeln „Es klingelt – doppeltippen zum Stoppen“. Ein Doppeltippen stoppt dann das Klingeln.
 
 ---
 
@@ -210,13 +250,18 @@ Spot Clock spricht **Deutsch** oder **Englisch**. Sie folgt der Systemsprache de
 | SUNRISE / SUNSET | AUFGANG / UNTERGANG |
 | RAIN | REGEN |
 | NO LOCATION / LOADING … | ORT FEHLT / LÄDT … |
-| PAUSED | PAUSE |
-| ALARM 06:30 | WECKER 06:30 |
-| ALARM 06:30 Mon–Fri / daily | WECKER 06:30 Mo–Fr / täglich |
-| SNOOZE UNTIL 07:09 | SCHLUMMERN BIS 07:09 |
-| MISSED 06:30 | VERPASST 06:30 |
-| Stop / Snooze | Stopp / Schlummern |
-| Say “Alexa, stop” / Tap to stop | Sag: „Alexa, stopp“ / Tippen zum Stoppen |
+| Paused | Pausiert |
+| 22:17 · ALARM | 22:17 · WECKER |
+| 06:30 · MON–FRI / 08:00 · DAILY | 06:30 · MO–FR / 08:00 · TÄGLICH |
+| 07:09 · SNOOZE | 07:09 · SCHLUMMERN |
+| 06:30 · MISSED | 06:30 · VERPASST |
+| TIMER · 3 SEC / TIMER · 1 MIN 30 SEC | TIMER · 3 SEK / TIMER · 1 MIN 30 SEK |
+| Stop / Snooze · 9 min | Stopp / Schlummern · 9 Min |
+| Say “Alexa, stop” / Tap Stop | Sag „Alexa, stopp“ / Tipp auf Stopp |
+| or press the middle button | oder drück die mittlere Taste |
+| Listening | Ich höre zu |
+| 6 OF 10 | 6 VON 10 |
+| Music isn't responding | Musik reagiert nicht |
 | Back to clock | Zur Uhr |
 | Spot Clock (Name der App) | Spot-Uhr |
 
@@ -237,7 +282,8 @@ Für Tests und Automatisierung von deinem Computer aus. Zeigt `adb devices` nich
 | Wecker abbrechen | `adb shell am broadcast -a ai.pocket.spotclock.ALARM -p ai.pocket.spotclock --ei hour -1` | Bricht den Wecker ab. |
 | Klingeln stoppen | `adb shell am broadcast -a ai.pocket.spotclock.STOP_RINGING -p ai.pocket.spotclock` | Bringt einen klingelnden Timer oder Wecker zum Schweigen. |
 | Schlummern | `adb shell am broadcast -a ai.pocket.spotclock.SNOOZE -p ai.pocket.spotclock --ei minutes 5` | Lässt schlummern, was gerade klingelt (Standard 9 Minuten). |
-| Zustand des Assistenten anzeigen | `adb shell am broadcast -a ai.pocket.heyclaude.STATE -p ai.pocket.spotclock --es state active --es wake Alexa` | `state` = `off`, `listening` oder `active`. Normalerweise schickt Spot Voice das selbst. `wake` ist das Befehlswort im Hinweis beim Klingeln (leer = „Tippen zum Stoppen“). |
+| Zustand des Assistenten anzeigen | `adb shell am broadcast -a ai.pocket.heyclaude.STATE -p ai.pocket.spotclock --es state active --es wake Alexa` | `state` = `off`, `listening` oder `active`. Normalerweise schickt Spot Voice das selbst. `active` lässt den Lichtring langsam pulsieren (wie während eines Gesprächs). `wake` ist das Befehlswort im Hinweis beim Klingeln (leer = „Tipp auf Stopp“). |
+| Nachtansicht testen | `adb shell am broadcast -a ai.pocket.spotclock.DEBUG_LUX -p ai.pocket.spotclock --ef lux 0` | Tut so, als wäre der Raum dunkel (0 Lux), und zeigt sofort die Nachtansicht. `--ef lux -1` gibt den Lichtsensor zurück (ein Neustart der App auch). Wirkt nur aus `adb shell` und nur auf einem Spot mit Lichtsensor. |
 | Wetter-Ort setzen | `adb shell am start -n ai.pocket.spotclock/.ClockActivity --es lat 52.52 --es lon 13.40 --es place Berlin` | Siehe [Von Hand setzen](#von-hand-setzen). |
 
 > [!IMPORTANT]
@@ -254,7 +300,7 @@ adb shell content call --uri content://ai.pocket.spotclock.api --method alarm_se
 adb shell content call --uri content://ai.pocket.spotclock.api --method overlay --arg "Hallo" --extra kind:s:INFO
 ```
 
-Alle Methoden und Felder stehen in [apps/clock/README.md](../../apps/clock/README.md#clock-api-clockapi-content-provider) (englisch).
+Der Text einer Karte (`overlay`) hat bis zu zwei Zeilen, getrennt durch einen Zeilenumbruch, und die erste Zeile darf mit einem Symbol beginnen, zum Beispiel `:timer: Timer · 10:00`. Emoji zeigt die Uhr nicht. Alle Methoden, Felder und Symbole stehen in [apps/clock/README.md](../../apps/clock/README.md#clock-api-clockapi-content-provider) (englisch).
 
 Die Uhr schreibt ins Log unter `adb logcat -s SpotClock`.
 
@@ -296,9 +342,10 @@ Die Phase `clock`:
    Diese Zeilen müssen ein ✓ zeigen: `Spot Clock installiert`, `Spot Clock ist Startbildschirm`, `Spot Clock ist Bildschirmschoner`. `Benachrichtigungszugriff für Spot Clock` brauchst du nur für die Musik-Anzeige.
 2. Drück auf dem Spot auf „Startbildschirm“: Die Uhr erscheint.
 3. Die Wetteranzeige zeigt eine Temperatur und eine Beschreibung, nicht `—` und ORT FEHLT. Direkt nach dem Setzen des Orts wartest du ein paar Sekunden.
-4. Der Mittelpunkt ist orange mit Lichtring (Spot Voice hört zu).
+4. Sag dein Befehlswort („Alexa“, im Modus `assistant` „Hey Claude“): Der Lichtring am Rand atmet orange, und die Karte „Ich höre zu“ erscheint.
 5. Tippe auf die Uhr: Die App-Liste öffnet sich. Tippe auf „Zur Uhr“.
-6. Spiel Musik ab: Die Musik-Anzeige erscheint mit Cover und Titel.
+6. Spiel Musik ab: Die Musik-Anzeige erscheint mit Cover und Titel. Ein Tippen zeigt die drei Buttons.
+7. Optional die Nachtansicht, ohne den Raum abzudunkeln: `adb shell am broadcast -a ai.pocket.spotclock.DEBUG_LUX -p ai.pocket.spotclock --ef lux 0`, danach `--ef lux -1`.
 
 ---
 
@@ -310,7 +357,7 @@ Die Phase `clock`:
 | `Konnte das App-Release nicht von GitHub laden` | [Das App-Release lässt sich nicht laden](09-troubleshooting.md#the-app-release-cannot-be-downloaded) |
 | Kein Cover und kein Titel, während Musik läuft | [Musik-Anzeige erscheint nicht](09-troubleshooting.md#the-now-playing-face-does-not-appear) |
 | „Startbildschirm“ zeigt einen anderen Launcher, oder die Uhr kommt nicht zurück | [Uhr ist nicht der Startbildschirm](09-troubleshooting.md#the-clock-is-not-the-home-screen) |
-| Der Mittelpunkt bleibt grau | [Wake-Word wird nicht erkannt](09-troubleshooting.md#the-wake-word-does-not-react) |
+| Auf das Wake-Word erscheint kein Lichtring | [Wake-Word wird nicht erkannt](09-troubleshooting.md#the-wake-word-does-not-react) |
 
 ---
 [← 6 · Sprachbefehle](06-voice-commands.md) · [Übersicht](../../README.de.md) · [8 · Eigenes Wake-Word trainieren →](08-wakeword-training.md)

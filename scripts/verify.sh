@@ -74,8 +74,8 @@ _v_wake_mode() {
   mode="$WAKE_ON_SPOT"
   if [ -z "$mode" ]; then
     _verify_row 2 "$(L "Wake mode unknown" "Wake-Modus unbekannt")" \
-      "$(L "open Spot Voice on the Spot (\"Wake word\"), or set it: ./install.sh voice --wake <mode>" \
-           "Spot Voice auf dem Spot öffnen (\"Wake-Word\"), oder setzen: ./install.sh voice --wake <Modus>")"
+      "$(L "open Spot Voice on the Spot (\"Activation word\"), or set it: ./install.sh voice --wake <mode>" \
+           "Spot Voice auf dem Spot öffnen (\"Aktivierungswort\"), oder setzen: ./install.sh voice --wake <Modus>")"
     return 0
   fi
   label="$(L "Wake mode" "Wake-Modus") $mode: $(wake_mode_label "$mode" "$a")"
@@ -179,7 +179,7 @@ phase_verify() {
     _verify_row 2 "$(L "Echo cancellation off - say \"Hey Claude\" to interrupt the assistant" "Echounterdrückung aus - \"Hey Claude\" unterbricht den Assistenten")" "./install.sh voice"
   fi
   _verify_check "$(L "WakeWordService running" "WakeWordService läuft")" \
-    "$(L "./install.sh voice, or open Spot Voice and tap \"Start listening\"" "./install.sh voice, oder Spot Voice öffnen und \"Zuhören starten\" tippen")" _v_service
+    "$(L "./install.sh voice, or open Spot Voice (it starts listening by itself; otherwise tap the status circle)" "./install.sh voice, oder Spot Voice öffnen (hört von selbst zu; sonst auf den Status-Kreis tippen)")" _v_service
   _v_button
   _v_wake_mode "$a"
   _v_login "$pkg" "$name"

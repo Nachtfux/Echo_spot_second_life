@@ -449,16 +449,12 @@ It does **not** copy the models into `models/` or onto the Spot. You decide that
 
 1. After `./install.sh voice`, the check table of `./install.sh verify` shows
    `✓ Wake-word models on the Spot (hey_claude.onnx, danke_claude.onnx)`.
-2. Open **Spot Voice** on the Spot. In the wake mode `assistant` the status shows `Model: hey_claude (external)`.
+2. Open **Spot Voice** on the Spot and tap **Advanced** → **Diagnostics**. In the wake mode `assistant`, **Model** shows `hey_claude (external)`.
    "external" means the file you pushed is used. `alexa_v0.1 (fallback)` means no usable model was found, and "Alexa"
-   opens the assistant. In the modes `alexa` and `hey_jarvis` the status shows the command word instead, for example
+   opens the assistant. In the modes `alexa` and `hey_jarvis` it shows the command word instead, for example
    `alexa_v0.1 (commands)`: "Alexa" is then not a fallback but the word for the
    [voice commands](05-voice-assistant.md#alexa-for-commands-claude-via-the-button), and your trained model is only
    used during a conversation (continue, interrupt). Step 3 shows it in every mode.
-
-   <p align="center">
-     <img src="../images/shot-voice-app.png" alt="Spot Voice app on the round screen, German UI: status lines with Modell: hey_claude (external), the button Zuhören stoppen and the assistant choice Claude or ChatGPT" width="260">
-   </p>
 
 3. Or look at the log:
 
@@ -468,10 +464,10 @@ It does **not** copy the models into `models/` or onto the Spot. You decide that
 
    You should see `Detector ready for claude, model=hey_claude (external)`. The stop word is loaded at the first
    conversation: `extra model: danke_claude (external) …`.
-4. In the wake mode `assistant`, say your wake word towards the Spot. The centre of the clock pulses and, when the
-   offline voice commands are installed, you hear a short beep. In the modes `alexa`, `hey_jarvis` and `off` your
+4. In the wake mode `assistant`, say your wake word towards the Spot. The clock's light ring breathes orange and, when the
+   offline voice commands are installed, you hear two short rising notes. In the modes `alexa`, `hey_jarvis` and `off` your
    wake word does not start a conversation: press the middle button, stay silent until the conversation is parked
-   (low tone after 10 s), then say your wake word. The conversation continues with a high beep.
+   (two falling notes after 10 s), then say your wake word. The conversation continues with two rising notes.
 
 ## If something goes wrong
 

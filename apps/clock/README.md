@@ -34,18 +34,24 @@ dropped):
 | `LISTENING` | pill "Listening" with three breathing dots | Clay, breathes (1.6 s) |
 | `HEARD` | info card at the bottom: icon, line 1 (Value 24, Text 18 when longer), line 2 (14 Gray) | rotating Clay segment |
 | `OK`, `MUSIC`, `INFO` | info card | short run of the segment, then it fades |
-| `VOLUME` | dial with the level of 10 when the text has one (`Lautstärke 6`, `:mute:`), else the card | short run of the segment |
+| `VOLUME` | dial with the level of 10 when the text has one (`Lautstärke 6`, `:mute:`): arc from 7:30 over 270° (27° per step), disc with icon, level and `VON 10` / `OF 10`; else the card | none (the dial's level arc is the feedback) |
 | `ERROR` | info card with a red outline and icon | one red pulse, then it fades |
 | none, voice state `active` (assistant conversation) | – | slow Clay pulse |
 
 A new overlay replaces the old one at once; it disappears after its time (default 3.5 s). The night face
 uses the night palette for cards and a dimmed ring. No card is ever drawn over the ringing face. The text is
-never logged.
+never logged. The texts come from Spot Voice's `clock/ClockMath.kt` (line 2 is usually the heard text in quotes).
+
+**Motion and screen readers.** With Android's "Remove animations" on (`Theme.motion()` false) the ring does not
+breathe, spin or pulse but glows steadily, the listening dots stand still and the ringing face shows a steady ring.
+TalkBack reads the clock view as "It is 21:17" (once a minute) or, while ringing, "Ringing – double-tap to stop".
 
 Screen brightness follows the room light in four steps. Tapping the day face opens the **apps screen**
 (`AppsActivity`) when the clock is the home screen and closes the clock when it was opened as an app. The
 apps screen opens at the clock's brightness (never brighter), shows two apps in the top row and three in the
-rows below (favourites first), fits the rows to the circle while scrolling, and has a **Back to clock** pill.
+rows below (favourites first: Claude, Spotify, Spot Voice, ChatGPT, Aurora Store, Settings), fits the rows to the
+circle while scrolling (they shrink and fade towards the edge), ends the list above the **Back to clock** pill (y 392,
+faded there) and has that pill at the bottom.
 The screensaver is interactive: Stop / Snooze, the now-playing controls and the night time work there too,
 any other tap on the day face ends it.
 
@@ -56,7 +62,9 @@ cached in one layer per minute, the cover is composed off the UI thread, and a f
 **Ringing:** `RingService` takes transient audio focus (music pauses and resumes by itself afterwards),
 ramps the alarm sound from 25 % to 100 % over 30 s, ducks to 15 % while Spot Voice listens to a command
 (STATE `active`, at most 15 s after the last STATE) and restores the volume on `listening`. Without a usable ringtone it beeps. The
-notification has Stop (and Snooze) actions and a full-screen intent to the ringing face.
+notification has Stop (and Snooze) actions and a full-screen intent to the ringing face. While the ringing face is in
+front, the same notification moves to a low-importance channel (`ringing_face`), so no heads-up covers Stop (the move is
+debounced across `onNewIntent`); the system bars are hidden again on resume and on a new intent.
 
 ## Build
 
@@ -203,6 +211,17 @@ enough for a command, while an assistant conversation (also `active`, up to 30 m
 adb shell am broadcast -a ai.pocket.heyclaude.STATE -p ai.pocket.spotclock --es state active --es wake Alexa
 ```
 
+### Test hook: `ai.pocket.spotclock.DEBUG_LUX`
+
+Registered for the whole app process with `android.permission.DUMP`, so only `adb shell` can send it. Extra `lux`
+(float, `--ef`) replaces the light sensor until `-1` or an app restart; the face jumps straight to that level, without
+the settle time. Only on a device with a light sensor. Used for screenshots and tests of the night face.
+
+```sh
+adb shell am broadcast -a ai.pocket.spotclock.DEBUG_LUX -p ai.pocket.spotclock --ef lux 0    # night face
+adb shell am broadcast -a ai.pocket.spotclock.DEBUG_LUX -p ai.pocket.spotclock --ef lux -1   # back to the sensor
+```
+
 ### Sent to Spot Voice: `ai.pocket.heyclaude.CLOCK_EVENT`
 
 To package `ai.pocket.heyclaude`, only for receivers holding `ai.pocket.permission.SPOT`. Extra `evt`:
@@ -246,8 +265,14 @@ the Spot was off is dropped and shown as missed.
 
 ## Tests
 
-`./test.sh` compiles and runs the host self-test of `AlarmMath` (next occurrence with repeat masks,
-today/tomorrow, midnight, DST changes in Europe/Berlin, repeat labels). No device needed.
+`./test.sh` compiles and runs two host self-tests, no device needed (JDK 11 or newer):
+
+* `AlarmMathTest` (42 checks): next occurrence with repeat masks, today/tomorrow, midnight, DST changes in
+  Europe/Berlin, repeat labels.
+* `UiLogicTest` (86 checks): the pure Java UI logic in `OverlayText` (icon tokens, two lines, legacy emoji, volume
+  level), `UiText` (timer length with units, greeting, remaining time) and `RoundLayout` (apps rows in the circle).
+
+On 2026-11-29 all 42 + 86 checks passed.
 
 ## Languages
 
