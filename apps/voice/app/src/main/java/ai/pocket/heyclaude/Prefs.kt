@@ -192,6 +192,40 @@ object Prefs {
         sp(ctx).edit().putInt("command_word_frames", value.coerceIn(1, 10)).apply()
     }
 
+    // Spoken confirmations and Spotify automation: the speech code (speech/) and the media code
+    // (media/) read these keys; the settings screen and SET_THRESHOLD write them.
+    const val KEY_SPEECH_ON = "speech_on"
+    const val KEY_SPEECH_MODE = "speech_mode"
+    const val KEY_SPOTIFY_A11Y = "spotify_a11y"
+    /** Speech output modes (pref [KEY_SPEECH_MODE]); default [SPEECH_A11Y]. */
+    const val SPEECH_A11Y = "a11y"
+    const val SPEECH_ALARM = "alarm"
+    const val SPEECH_ASSISTANT = "assistant"
+    val SPEECH_MODES = listOf(SPEECH_A11Y, SPEECH_ALARM, SPEECH_ASSISTANT)
+
+    /** Short spoken confirmations ("Timer für fünf Minuten") instead of tones only. */
+    fun speechOn(ctx: Context): Boolean = sp(ctx).getBoolean(KEY_SPEECH_ON, true)
+
+    fun setSpeechOn(ctx: Context, value: Boolean) {
+        sp(ctx).edit().putBoolean(KEY_SPEECH_ON, value).apply()
+    }
+
+    /** How speech is played: one of [SPEECH_MODES]. */
+    fun speechMode(ctx: Context): String =
+        sp(ctx).getString(KEY_SPEECH_MODE, null)?.takeIf { it in SPEECH_MODES } ?: SPEECH_A11Y
+
+    fun setSpeechMode(ctx: Context, mode: String) {
+        require(mode in SPEECH_MODES) { "unknown speech mode '$mode'" }
+        sp(ctx).edit().putString(KEY_SPEECH_MODE, mode).apply()
+    }
+
+    /** The accessibility service may tap Spotify's UI to start playback. */
+    fun spotifyA11y(ctx: Context): Boolean = sp(ctx).getBoolean(KEY_SPOTIFY_A11Y, true)
+
+    fun setSpotifyA11y(ctx: Context, value: Boolean) {
+        sp(ctx).edit().putBoolean(KEY_SPOTIFY_A11Y, value).apply()
+    }
+
     /** Skip the neural networks while the room is quiet (see SilenceGate). */
     fun silenceGate(ctx: Context): Boolean = sp(ctx).getBoolean("silence_gate", true)
 

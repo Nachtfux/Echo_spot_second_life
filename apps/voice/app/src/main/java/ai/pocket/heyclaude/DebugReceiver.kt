@@ -1,17 +1,30 @@
 package ai.pocket.heyclaude
 
+import ai.pocket.heyclaude.clock.Clock
 import ai.pocket.heyclaude.clock.ClockEvents
+import ai.pocket.heyclaude.command.CommandExecutor
 import ai.pocket.heyclaude.command.CommandParser
 import ai.pocket.heyclaude.command.VoiceCommands
+import ai.pocket.heyclaude.media.MediaKeys
+import ai.pocket.heyclaude.speech.ErrorKind
+import ai.pocket.heyclaude.speech.Speech
+import ai.pocket.heyclaude.speech.Utterance
+import ai.pocket.heyclaude.speech.WeatherCondition
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.media.AudioManager
+import android.os.SystemClock
 import android.util.Log
+import java.io.File
 
 /**
  * adb hooks of the running [WakeWordService]. Registered with [Constants.PERMISSION_DUMP]: `adb
  * shell` holds it, apps do not (the app's own settings go through [WakeWordService.applySetting]).
+ * Test hooks (scripts/test-voice.sh): HEARD and FEED_WAV run the whole command path with the
+ * command-word rules (never the assistant), DUMP_STATE logs one EVT "state" line, SAY speaks
+ * prompt keys or an utterance, COMMAND runs the executor only.
  */
 internal class DebugReceiver(private val svc: WakeWordService) : BroadcastReceiver() {
 
@@ -27,6 +40,14 @@ internal class DebugReceiver(private val svc: WakeWordService) : BroadcastReceiv
         const val ACTION_SET_ASSISTANT = "ai.pocket.heyclaude.SET_ASSISTANT"
         /** `--es lang de|en` */
         const val ACTION_SET_LANG = "ai.pocket.heyclaude.SET_LANG"
+        /** `--es text "timer fünf minuten"`: as if Vosk heard it right after the command word. */
+        const val ACTION_HEARD = "ai.pocket.heyclaude.HEARD"
+        /** `--es file <name.wav in getExternalFilesDir("test")> --ez wake false|true` (16 kHz mono 16-bit). */
+        const val ACTION_FEED_WAV = "ai.pocket.heyclaude.FEED_WAV"
+        /** One EVT "state" line: mode, language, last heard / outcome, speaking, music, volume, clock. */
+        const val ACTION_DUMP_STATE = "ai.pocket.heyclaude.DUMP_STATE"
+        /** `--es keys "a,b"` (prompt keys) or `--es utter TimerSet:300` (see [UtterSpec]). */
+        const val ACTION_SAY = "ai.pocket.heyclaude.SAY"
 
         fun filter() = IntentFilter().apply {
             addAction(Constants.ACTION_RESUME)
@@ -36,6 +57,10 @@ internal class DebugReceiver(private val svc: WakeWordService) : BroadcastReceiv
             addAction(ACTION_SET_THRESHOLD)
             addAction(ACTION_SET_ASSISTANT)
             addAction(ACTION_SET_LANG)
+            addAction(ACTION_HEARD)
+            addAction(ACTION_FEED_WAV)
+            addAction(ACTION_DUMP_STATE)
+            addAction(ACTION_SAY)
             Hooks.debugActions.keys.forEach { addAction(it) }
         }
 
@@ -102,6 +127,7 @@ internal class DebugReceiver(private val svc: WakeWordService) : BroadcastReceiv
                 }
                 if (intent.hasExtra("cmd_wake")) Prefs.setCommandWordThreshold(context, intent.getFloatExtra("cmd_wake", 0.5f))
                 if (intent.hasExtra("cmd_frames")) Prefs.setCommandWordFrames(context, intent.getIntExtra("cmd_frames", 3))
+                speechSettings(context, intent)
                 Log.i(
                     Constants.TAG,
                     "Thresholds: wake=${Prefs.threshold(context)} stop=${Prefs.stopThreshold(context)} " +
@@ -120,7 +146,179 @@ internal class DebugReceiver(private val svc: WakeWordService) : BroadcastReceiv
             ACTION_SET_LANG -> if (saveSetting(context, intent)) {
                 VoiceCommands.setLanguage(context, Prefs.commandLang(context))
             }
+            // Test hook: adb shell am broadcast -a ai.pocket.heyclaude.HEARD -p ai.pocket.heyclaude --es text "timer fünf minuten"
+            ACTION_HEARD -> svc.session.runHeard(intent.getStringExtra("text").orEmpty(), Prefs.wakeMode(context))
+            // Test hook: ... FEED_WAV -p ai.pocket.heyclaude --es file de-timer.wav --ez wake true
+            ACTION_FEED_WAV -> feedWav(context, intent)
+            ACTION_DUMP_STATE -> dumpState(context)
+            // A SAY registered by the speech code wins; else prompt keys / utterances go to Speech.feedback.
+            ACTION_SAY -> Hooks.debugActions[ACTION_SAY]?.invoke(context, intent) ?: say(intent)
             else -> Hooks.debugActions[intent.action]?.invoke(context, intent)
+        }
+    }
+
+    /** SET_THRESHOLD extras for the speech and Spotify settings (also on the app's settings screen). */
+    private fun speechSettings(context: Context, intent: Intent) {
+        val touched = intent.hasExtra("speech") || intent.hasExtra("speech_mode") || intent.hasExtra("spotify_a11y")
+        if (intent.hasExtra("speech")) Prefs.setSpeechOn(context, intent.getBooleanExtra("speech", true))
+        intent.getStringExtra("speech_mode")?.trim()?.lowercase()?.let { mode ->
+            if (mode in Prefs.SPEECH_MODES) {
+                Prefs.setSpeechMode(context, mode)
+            } else {
+                Log.w(Constants.TAG, "SET_THRESHOLD: unknown speech_mode '$mode' (${Prefs.SPEECH_MODES.joinToString("|")})")
+            }
+        }
+        if (intent.hasExtra("spotify_a11y")) Prefs.setSpotifyA11y(context, intent.getBooleanExtra("spotify_a11y", true))
+        if (touched) {
+            Log.i(
+                Constants.TAG,
+                "Speech: on=${Prefs.speechOn(context)} mode=${Prefs.speechMode(context)} spotifyA11y=${Prefs.spotifyA11y(context)}",
+            )
+        }
+    }
+
+    /** Reads the WAV off the main thread. Only test files are read; mic audio is never stored. */
+    private fun feedWav(context: Context, intent: Intent) {
+        val name = intent.getStringExtra("file").orEmpty().trim()
+        val wake = intent.getBooleanExtra("wake", false)
+        if (!Wav.isSafeName(name)) {
+            Evt.log("feed", "file" to name, "wake" to wake, "error" to "bad file name (plain name.wav)")
+            return
+        }
+        val dir = context.getExternalFilesDir("test")
+        if (dir == null) {
+            Evt.log("feed", "file" to name, "wake" to wake, "error" to "no external files dir")
+            return
+        }
+        val mode = Prefs.wakeMode(context)
+        Thread({
+            val samples = try {
+                val f = File(dir, name)
+                require(f.isFile) { "missing: ${f.path}" }
+                require(f.length() <= Wav.MAX_BYTES) { "longer than ${Wav.MAX_SECONDS} s" }
+                Wav.parse(f.readBytes())
+            } catch (e: Exception) {
+                Evt.log("feed", "file" to name, "wake" to wake, "error" to (e.message ?: e.javaClass.simpleName))
+                return@Thread
+            }
+            if (wake) {
+                // Lead-in so the wake word model settles; tail so Vosk ends the command.
+                svc.feedWake(WavSource(samples, realtime = true, lead = 1000, tail = 1500), name)
+            } else {
+                svc.session.runFeed(samples, name, mode)
+            }
+        }, "heyclaude-wav").start()
+    }
+
+    private fun dumpState(context: Context) {
+        val audio = MediaKeys.audio(context)
+        val clock = try {
+            Clock.client.state()
+        } catch (e: Exception) {
+            Log.w(Constants.TAG, "clock state failed", e)
+            null
+        }
+        // timerEndMs: wall clock, or elapsedRealtime should the clock count that way.
+        val timerS = clock?.timerEndMs?.takeIf { it > 0 }?.let { end ->
+            val base = if (end > 1_000_000_000_000L) System.currentTimeMillis() else SystemClock.elapsedRealtime()
+            ((end - base + 500) / 1000).coerceAtLeast(0)
+        }
+        val alarm = clock?.takeIf { it.alarmAtMs > 0 }?.let { "%02d:%02d r=0x%02x".format(it.alarmHour, it.alarmMinute, it.alarmRepeat) }
+        val np = clock?.nowPlaying ?: ClockEvents.lastNowPlaying
+        val s = svc.session
+        Evt.log(
+            "state",
+            "svc" to WakeWordService.state.name,
+            "mode" to Prefs.wakeMode(context),
+            "lang" to Prefs.commandLang(context),
+            "vosk" to VoiceCommands.ready,
+            "heard" to s.lastHeard,
+            "outcome" to s.lastOutcome?.name,
+            "action" to s.lastAction,
+            "result" to s.lastResult,
+            "speaking" to Speech.feedback.isSpeaking,
+            "music" to audio.isMusicActive,
+            "held" to s.holdsMusic,
+            "volume" to audio.getStreamVolume(AudioManager.STREAM_MUSIC),
+            "vol_max" to audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC),
+            "speech_on" to Prefs.speechOn(context),
+            "speech_mode" to Prefs.speechMode(context),
+            "clock" to (clock != null),
+            "ringing" to (clock?.ringing ?: ClockEvents.ringing)?.takeIf { it.isNotEmpty() },
+            "timer_s" to timerS,
+            "timer_total_s" to clock?.timerTotalS?.takeIf { timerS != null },
+            "alarm" to alarm,
+            "np_pkg" to np?.pkg,
+            "np_state" to np?.state,
+            "triggers" to WakeWordService.triggerCount,
+            "false_alarms" to CommandSession.falseAlarms,
+        )
+    }
+
+    private fun say(intent: Intent) {
+        val keys = intent.getStringExtra("keys")?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() }.orEmpty()
+        val spec = intent.getStringExtra("utter")?.trim().orEmpty()
+        when {
+            keys.isNotEmpty() -> {
+                val joined = keys.joinToString(",")
+                Evt.log("speak", "sid" to "say", "keys" to joined)
+                Speech.feedback.speakKeys(keys) { Evt.log("speak_done", "sid" to "say", "keys" to joined) }
+            }
+            spec.isNotEmpty() -> {
+                val u = UtterSpec.parse(spec)
+                if (u == null) {
+                    Evt.log("error", "where" to "say", "utter" to spec, "error" to "unknown utterance")
+                    return
+                }
+                Evt.log("speak", "sid" to "say", "utter" to spec, "say" to u.toString())
+                Speech.feedback.speak(u) { Evt.log("speak_done", "sid" to "say", "utter" to spec, "say" to u.toString()) }
+            }
+            else -> Evt.log("error", "where" to "say", "error" to "need --es keys or --es utter")
+        }
+    }
+}
+
+/**
+ * `SAY --es utter <spec>`: the [Utterance] name, arguments after ':' - `Okay`, `TimeNow:7:30`,
+ * `DateIs:0:11:29:7`, `TimerSet:300`, `AlarmSet:7:30:0x1f:1`, `Weather:0:12:15:8:RAIN:1`
+ * (temperature now "-" = unknown), `Error:NO_INTERNET`. null for anything else.
+ */
+internal object UtterSpec {
+    fun parse(spec: String): Utterance? {
+        val p = spec.trim().split(':').map { it.trim() }
+        fun int(i: Int): Int? = p.getOrNull(i)?.let { v ->
+            try {
+                Integer.decode(v)
+            } catch (_: NumberFormatException) {
+                null
+            }
+        }
+        fun long(i: Int): Long? = p.getOrNull(i)?.toLongOrNull()
+        return when (p[0]) {
+            "TimeNow" -> Utterance.TimeNow(int(1) ?: return null, int(2) ?: 0)
+            "DateIs" -> Utterance.DateIs(int(1) ?: 0, int(2) ?: return null, int(3) ?: return null, int(4) ?: return null)
+            "TimerSet" -> Utterance.TimerSet(long(1) ?: return null)
+            "TimerRemaining" -> Utterance.TimerRemaining(long(1) ?: return null)
+            "TimerCancelled" -> Utterance.TimerCancelled
+            "NoTimer" -> Utterance.NoTimer
+            "AlarmSet" -> Utterance.AlarmSet(int(1) ?: return null, int(2) ?: 0, int(3) ?: 0, int(4) ?: 0)
+            "AlarmNext" -> Utterance.AlarmNext(int(1) ?: return null, int(2) ?: 0, int(3) ?: 0, int(4) ?: 0)
+            "AlarmCancelled" -> Utterance.AlarmCancelled
+            "NoAlarm" -> Utterance.NoAlarm
+            "Snoozed" -> Utterance.Snoozed(int(1) ?: CommandExecutor.DEFAULT_SNOOZE_MIN)
+            "SleepSet" -> Utterance.SleepSet(long(1) ?: return null)
+            "SleepCancelled" -> Utterance.SleepCancelled
+            "Weather" -> Utterance.Weather(
+                int(1) ?: 0, int(2), int(3) ?: return null, int(4) ?: return null,
+                WeatherCondition.entries.firstOrNull { it.name == p.getOrNull(5) } ?: return null,
+                int(6) == 1,
+            )
+            "VolumeIs" -> Utterance.VolumeIs(int(1) ?: return null)
+            "Okay" -> Utterance.Okay
+            "Help" -> Utterance.Help
+            "NotUnderstood" -> Utterance.NotUnderstood
+            "Error" -> Utterance.Error(ErrorKind.entries.firstOrNull { it.name == p.getOrNull(1) } ?: return null)
+            else -> null
         }
     }
 }

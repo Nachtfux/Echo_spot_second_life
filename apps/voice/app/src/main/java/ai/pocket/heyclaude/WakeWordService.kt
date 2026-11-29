@@ -2,7 +2,6 @@ package ai.pocket.heyclaude
 
 import ai.pocket.heyclaude.clock.Clock
 import ai.pocket.heyclaude.command.CommandExecutor
-import ai.pocket.heyclaude.command.Heard
 import ai.pocket.heyclaude.command.VoiceCommands
 import ai.pocket.heyclaude.launch.AssistantLauncher
 import ai.pocket.heyclaude.speech.Speech
@@ -52,8 +51,10 @@ import kotlin.math.sqrt
  *
  * After the word, [CommandSession] hears and runs a voice command. [DebugReceiver] takes the adb
  * hooks (SET_ASSISTANT / SET_LANG switch the assistant, reloading the wake and stop models, and the
- * command language, reloading the Vosk model, without a reinstall); [PeerReceiver] takes RESUME,
- * QUERY_STATE and CLOCK_EVENT from this app and the Spot Clock.
+ * command language, reloading the Vosk model, without a reinstall; HEARD / FEED_WAV / DUMP_STATE
+ * for the test harness, where FEED_WAV --ez wake true replaces the mic with a file, see
+ * [feedWake]); [PeerReceiver] takes RESUME, QUERY_STATE and CLOCK_EVENT from this app and the
+ * Spot Clock. While Spot Voice speaks, the wake threshold is raised ([WakeDecision.wakeThreshold]).
  */
 class WakeWordService : Service() {
 
@@ -126,6 +127,13 @@ class WakeWordService : Service() {
             }
         }
 
+        /** FEED_WAV --ez wake true: the wake loop must pick the file up within this time. */
+        private const val FEED_PICKUP_MS = 3_000L
+
+        /** The word that listens: "Alexa", "Hey Jarvis", "Hey Claude"; "" with wake mode "off". */
+        fun wakeWord(ctx: Context, mode: String = Prefs.wakeMode(ctx)): String =
+            if (mode == Prefs.WAKE_OFF) "" else wakeWordName(ctx, mode)
+
         /** The word of [mode] for the UI: "Alexa", "Hey Jarvis", "Hey Claude", "Off". */
         fun wakeWordName(ctx: Context, mode: String = Prefs.wakeMode(ctx)): String = when (mode) {
             Prefs.WAKE_ALEXA -> ctx.getString(R.string.wake_alexa)
@@ -165,7 +173,11 @@ class WakeWordService : Service() {
     /** Set by SET_ASSISTANT: the worker reloads the wake + stop models of the active assistant. */
     @Volatile private var reloadRequested = false
     /** What [CommandSession.capture] heard after the word (null = no Vosk model / button). */
-    @Volatile private var pendingCommand: Heard? = null
+    @Volatile private var pendingCommand: Capture? = null
+    /** FEED_WAV --ez wake true: replaces the mic in [listen] until the file ends. */
+    @Volatile private var pendingFeed: WavSource? = null
+    /** Last time the wake loop saw Spot Voice speaking (elapsedRealtime), for the threshold boost. */
+    private var lastSpeakingAt = 0L
     /** What caused the last TRIGGERED: the word (then [pendingCommand] holds what followed) or the button. */
     @Volatile private var lastTriggerSource = TriggerSource.WAKE_WORD
     /** Command-word model that could not be attached: that mode keeps the mic closed like "off". */
@@ -181,7 +193,8 @@ class WakeWordService : Service() {
         this,
         read = { src, buf -> readFully(src, buf) },
         stopped = { stopRequested },
-        clockActive = { sendClockState(State.PAUSED) },   // the clock pulses while we listen
+        clockActive = { sendClockState(State.PAUSED) },   // the clock pulses while a command runs
+        clockIdle = { sendClockState() },
     )
     internal val debugReceiver = DebugReceiver(this)
     private val peerReceiver = PeerReceiver(this)
@@ -194,7 +207,11 @@ class WakeWordService : Service() {
         sendClockState()
     }
 
-    /** Tells the Spot clock whether we listen (orange centre) or the assistant is talking (pulse). */
+    /**
+     * Tells the Spot clock whether we listen (orange centre) or a command / the assistant runs
+     * (pulse). Extra "wake" = the word that listens ("Alexa", "Hey Jarvis", "Hey Claude"; "" when
+     * off), for the clock's hint while a timer or alarm rings.
+     */
     internal fun sendClockState(s: State = state) {
         val value = when (s) {
             State.LISTENING -> "listening"
@@ -206,12 +223,31 @@ class WakeWordService : Service() {
                 Intent(Constants.ACTION_STATE)
                     .setPackage(Constants.CLOCK_PACKAGE)
                     .putExtra("state", value)
-                    .putExtra("assistant", Prefs.assistant(this).displayName),
+                    .putExtra("assistant", Prefs.assistant(this).displayName)
+                    .putExtra("wake", wakeWord(this)),
             )
         } catch (e: Exception) {
             Log.w(Constants.TAG, "clock state broadcast failed", e)
         }
     }
+
+    /**
+     * FEED_WAV --ez wake true: [src] replaces the mic in the wake loop until it ends. Dropped
+     * (EVT feed error) if the loop does not pick it up within [FEED_PICKUP_MS] (mic closed,
+     * assistant session running).
+     */
+    internal fun feedWake(src: WavSource, name: String) {
+        pendingFeedName = name
+        pendingFeed = src
+        mainHandler.postDelayed({
+            if (pendingFeed === src) {
+                pendingFeed = null
+                Evt.log("feed", "file" to name, "wake" to true, "error" to "wake loop not listening (state $state)")
+            }
+        }, FEED_PICKUP_MS)
+    }
+
+    @Volatile private var pendingFeedName = ""
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -366,15 +402,11 @@ class WakeWordService : Service() {
                     ListenResult.TRIGGERED -> {
                         backoffMs = 1_000L
                         detector.reset()
-                        val heard = pendingCommand
+                        val cap = pendingCommand
                         pendingCommand = null
-                        if (session.handle(mode, lastTriggerSource, heard) == WakeOutcome.LAUNCH) {
-                            launchAssistant()
-                        } else {
-                            // capture() made the clock pulse ("active") while state stayed LISTENING,
-                            // so setState(LISTENING) would not tell it; stop the pulse explicitly.
-                            sendClockState(State.LISTENING)
-                        }
+                        // Other outcomes answer asynchronously; the session stops the clock pulse
+                        // that capture() started once the answer is done.
+                        if (session.handle(mode, lastTriggerSource, cap) == WakeOutcome.LAUNCH) launchAssistant()
                     }
                     ListenResult.MIC_ERROR -> {
                         Log.w(Constants.TAG, "Mic error, retry in ${backoffMs} ms")
@@ -473,7 +505,9 @@ class WakeWordService : Service() {
             return ListenResult.HEALTHY_EXIT
         }
         val word = if (cmdModel != null) mode else mainModelName
-        val src: AudioSource = MicSource(openRecorder() ?: return ListenResult.MIC_ERROR)
+        val mic = MicSource(openRecorder() ?: return ListenResult.MIC_ERROR)
+        // FEED_WAV --ez wake true swaps a test file in for the mic (see [feedWake]).
+        val src = FeedableSource(mic) { Evt.log("feed", "file" to pendingFeedName, "wake" to true, "state" to "end") }
         val frame = ShortArray(detector.frameSamples)
         var consecutive = 0
         var frames = 0
@@ -488,6 +522,11 @@ class WakeWordService : Service() {
         val gate = SilenceGate(frame.size).also { this.gate = it }
         try {
             while (!stopRequested && !paused && !reloadRequested) {
+                pendingFeed?.let { f ->
+                    pendingFeed = null
+                    src.feed = f
+                    Evt.log("feed", "file" to pendingFeedName, "wake" to true, "state" to "start", "ms" to f.durationMs)
+                }
                 if (!readFully(src, frame)) {
                     fail(getString(R.string.err_mic_read))
                     // A long healthy run before the error: retry quickly.
@@ -553,7 +592,11 @@ class WakeWordService : Service() {
                 }
 
                 // Command word: its own threshold / frames; Prefs.threshold stays the assistant wake word's.
-                val threshold = if (cmdModel != null) Prefs.commandWordThreshold(this) else Prefs.threshold(this)
+                // While we speak ourselves (and shortly after) the threshold is higher.
+                val speaking = Speech.feedback.isSpeaking
+                if (speaking) lastSpeakingAt = now
+                val base = if (cmdModel != null) Prefs.commandWordThreshold(this) else Prefs.threshold(this)
+                val threshold = WakeDecision.wakeThreshold(base, WakeDecision.speakingRecently(speaking, now, lastSpeakingAt))
                 val needFrames = if (cmdModel != null) Prefs.commandWordFrames(this) else Prefs.triggerFrames(this)
                 consecutive = if (frames > WARMUP_FRAMES && score > threshold) consecutive + 1 else 0
                 if (levelLog && score > 0.2f) Log.d(Constants.TAG, "wake frame score=%.2f run=%d".format(score, consecutive))

@@ -3,6 +3,9 @@
 #   apps/voice  (Gradle: ./gradlew assembleRelease) -> dist/spot-voice.apk
 #   apps/clock  (plain build.sh)                    -> dist/spot-clock.apk
 # and writes dist/SHA256SUMS (same format as the GitHub release).
+# Both APKs must carry the same signing certificate (they share the signature permission
+# ai.pocket.permission.SPOT); the build fails otherwise. tools/voice-prompts/verify.sh (the
+# spoken prompts) runs too when it exists.
 #
 # Needs JDK 17 (or newer) and the Android SDK (platforms android-34 + android-30, build-tools).
 # Release signing: set ESL_KEYSTORE, ESL_KEYSTORE_PASS, ESL_KEY_ALIAS, ESL_KEY_PASS; without
@@ -47,6 +50,47 @@ _build_missing_toolchain() {
              "Ohne Android Studio: brew install --cask android-commandlinetools, dann: sdkmanager \"platforms;android-34\" \"platforms;android-30\" \"build-tools;36.0.0\"")" \
         "$(L "If the SDK is not in ~/Library/Android/sdk (macOS) or ~/Android/Sdk (Linux), set ANDROID_HOME." \
              "Liegt das SDK nicht in ~/Library/Android/sdk (macOS) bzw. ~/Android/Sdk (Linux), ANDROID_HOME setzen.")"
+}
+
+# _build_same_signer: Spot Voice and Spot Clock share a signature permission, so Android only lets
+# them talk to each other when both APKs carry the same signing certificate.
+_build_same_signer() {
+  local voice_cert clock_cert
+  if is_dry; then
+    trace apksigner verify --print-certs "$(rel "$DIST_DIR")/spot-voice.apk"
+    trace apksigner verify --print-certs "$(rel "$DIST_DIR")/spot-clock.apk"
+    return 0
+  fi
+  if ! find_apksigner; then
+    err "$(L "apksigner not found (Android SDK build-tools) - cannot compare the signing certificates." \
+             "apksigner nicht gefunden (Android-SDK-Build-Tools) - die Signatur-Zertifikate lassen sich nicht vergleichen.")"
+    return 1
+  fi
+  voice_cert="$(apk_signer "$DIST_DIR/spot-voice.apk")"
+  clock_cert="$(apk_signer "$DIST_DIR/spot-clock.apk")"
+  if [ -z "$voice_cert" ] || [ -z "$clock_cert" ]; then
+    err "$(L "Could not read the signing certificate of" "Signatur-Zertifikat nicht lesbar bei") $(if [ -z "$voice_cert" ]; then printf 'spot-voice.apk'; else printf 'spot-clock.apk'; fi)"
+    return 1
+  fi
+  if [ "$voice_cert" != "$clock_cert" ]; then
+    err "$(L "Spot Voice and Spot Clock are signed with different keys. They share the signature permission ai.pocket.permission.SPOT and then cannot talk to each other (timers, alarms, overlay, media)." \
+             "Spot Voice und Spot Clock sind mit verschiedenen Schlüsseln signiert. Sie teilen die Signatur-Berechtigung ai.pocket.permission.SPOT und können dann nicht miteinander reden (Timer, Wecker, Overlay, Medien).")"
+    hint "spot-voice.apk SHA-256: $voice_cert"
+    hint "spot-clock.apk SHA-256: $clock_cert"
+    hint "$(L "Build both with the same ESL_KEYSTORE / ESL_KEYSTORE_PASS / ESL_KEY_ALIAS / ESL_KEY_PASS, or both without them (debug key ~/.android/debug.keystore)." \
+              "Beide mit denselben ESL_KEYSTORE / ESL_KEYSTORE_PASS / ESL_KEY_ALIAS / ESL_KEY_PASS bauen, oder beide ohne (Debug-Schlüssel ~/.android/debug.keystore).")"
+    return 1
+  fi
+  ok "$(L "Same signing certificate" "Gleiches Signatur-Zertifikat"): $voice_cert"
+}
+
+# _build_verify_prompts: checks the spoken prompts with tools/voice-prompts/verify.sh, if it exists.
+_build_verify_prompts() {
+  local verify="$ESL_ROOT/tools/voice-prompts/verify.sh"
+  [ -f "$verify" ] || return 0
+  info "$(L "Checking the voice prompts" "Prüfe die Sprachansagen") ($(rel "$verify")) ..."
+  run bash "$verify" || { err "$(L "Voice prompt check failed" "Prüfung der Sprachansagen fehlgeschlagen")"; return 1; }
+  ok "$(L "Voice prompts ok" "Sprachansagen in Ordnung")"
 }
 
 build_apps() {
@@ -104,6 +148,9 @@ build_apps() {
   fi
   run cp "$clock/build/spot-clock.apk" "$DIST_DIR/spot-clock.apk" || return 1
   ok "$(rel "$DIST_DIR")/spot-clock.apk"
+
+  _build_same_signer || return 1
+  _build_verify_prompts || return 1
 
   if is_dry; then
     trace sh -c "cd dist && shasum -a 256 spot-voice.apk spot-clock.apk > SHA256SUMS"

@@ -52,6 +52,17 @@
     <string name="wake_label">Wake-Word</string>
     <string name="wake_off">Aus</string>
 
+    <!-- Spoken confirmations and Spotify automation -->
+    <string name="opt_on">An</string>
+    <string name="opt_off">Aus</string>
+    <string name="speech_label">Gesprochene Bestätigungen</string>
+    <string name="speech_mode_label">Sprachausgabe über</string>
+    <string name="speech_mode_hint">Welchen Audiokanal (und welche Lautstärke) die Stimme nutzt</string>
+    <string name="speech_mode_a11y">Bedienungshilfe</string>
+    <string name="speech_mode_alarm">Wecker</string>
+    <string name="speech_mode_assistant">Assistent</string>
+    <string name="spotify_a11y_label">Spotify automatisch bedienen</string>
+
     <!-- Threshold + mic test -->
     <string name="threshold_label">Schwelle (%1$s): %2$.2f</string>
     <string name="test_title">Mikrofon-Test</string>

@@ -1,0 +1,120 @@
+# Spot Voice test cases, German (scripts/test-voice.sh, checked by scripts/test/assert.py; format: see its --help).
+# Columns (tab-separated): id	text as Vosk writes it	expected action	expected speech	extra asserts
+# Categories (2nd part of the id): music radio volume timer alarm info sleep meta neg.
+# "bug:" comments mark commands that went wrong before the overhaul.
+
+# ---- music ----
+de-music-01	spiel queen	PlaySearch(*queen)	*	wait:15;media=PLAYING:queen
+de-music-02	spiel musik von den toten hosen	PlaySearch(*toten hosen)	*	wait:15;media=PLAYING:toten hosen
+de-music-03	spiel das album thriller von michael jackson	PlaySearch(album:thriller*)	*	wait:15;media=PLAYING:jackson
+de-music-04	spiel das lied bohemian rhapsody	PlaySearch(song:bohemian rhapsody)	*	wait:15;media=PLAYING:bohemian
+# bug: "zurück" in a title was taken for "previous track"
+de-music-05	spiel zurück zum glück	PlaySearch(*zurück zum glück)	*	wait:15;media=PLAYING:glück
+de-music-06	nächstes lied	Next	*	wait:4;media=PLAYING;resume=RESUME
+de-music-07	vorheriges lied	Previous	*	wait:4;media=PLAYING;resume=RESUME
+de-music-08	was läuft gerade	WhatsPlaying	*	media=PLAYING
+de-music-09	pause	Pause	-	media=PAUSED;resume=KEEP_PAUSED
+de-music-10	weiter	Play	*	wait:4;media=PLAYING
+de-music-11	stopp	Pause	-	media=PAUSED
+de-music-12	spiel weiter	Play	*	wait:4;media=PLAYING
+de-music-13	spiel die playlist entspannen	PlaySearch(playlist:entspannen)	*	wait:15;media=PLAYING
+de-music-14	musik aus	Pause	-	media=PAUSED
+de-music-15	spiel ed sheeran	PlaySearch(*ed sheeran)	*	wait:15;media=PLAYING:sheeran
+de-music-16	überspringen	Next	*	wait:4;media=PLAYING
+de-music-17	ruhe	Pause	-	media=PAUSED
+
+# ---- radio ----
+de-radio-01	spiel swr drei	PlaySearch(swr*)|Radio(swr*)	*	wait:12;media=PLAYING:swr
+de-radio-02	radio bayern drei	Radio(bayern*)	*	wait:12;media=PLAYING:bayern
+de-radio-03	nächster sender	RadioNext	*	wait:12;media=PLAYING
+de-radio-04	radio aus	RadioStop	-	media=PAUSED
+# bug: "Radio an" searched for a station called "an" instead of the last station
+de-radio-05	radio an	RadioResume	*	wait:12;media=PLAYING
+de-radio-06	spiel radio eins live	Radio(*live)	*	wait:12;media=PLAYING:live
+de-radio-07	radio stopp	RadioStop	-	media=PAUSED
+
+# ---- volume (relative to the volume before each case) ----
+de-volume-01	lauter	Volume(2)	-	volume=+2;resume=RESUME
+de-volume-02	leiser	Volume(-2)	-	volume=-2
+de-volume-03	viel lauter	Volume(4)	-	volume=+4
+de-volume-04	viel leiser	Volume(-4)	-	volume=-4
+de-volume-05	lautstärke fünf	VolumeSet(5)	-	volume=50%
+de-volume-06	lautstärke auf drei	VolumeSet(3)	-	volume=30%
+# bug: "zwo" was no number
+de-volume-07	lautstärke zwo	VolumeSet(2)	-	volume=20%
+de-volume-08	stumm	Mute	-	volume=0
+de-volume-09	ton an	Unmute	-	volume>0
+de-volume-10	lautstärke sieben	VolumeSet(7)	-	volume=70%
+
+# ---- timer (the harness cancels timers and ringing after every clock case) ----
+de-timer-01	timer fünf minuten	Timer(300s)	TimerSet(seconds=300)	timer=300±5;resume=RESUME
+de-timer-02	stell einen timer auf zehn minuten	Timer(600s)	TimerSet(seconds=600)	timer=600±5
+# bug: "eineinhalb" and "zwo" were not understood
+de-timer-03	timer eineinhalb minuten	Timer(90s)	TimerSet(seconds=90)	timer=90±5
+de-timer-04	timer zwo minuten	Timer(120s)	TimerSet(seconds=120)	timer=120±5
+de-timer-05	timer eine halbe stunde	Timer(1800s)	TimerSet(seconds=1800)	timer=1800±5
+de-timer-06	timer eine stunde und fünfzehn minuten	Timer(4500s)	TimerSet(seconds=4500)	timer=4500±5
+de-timer-07	timer neunzig sekunden	Timer(90s)	TimerSet(seconds=90)	timer=90±5
+de-timer-08	timer eineinhalb stunden	Timer(5400s)	TimerSet(seconds=5400)	timer=5400±5
+de-timer-09	stell den timer auf eine viertelstunde	Timer(900s)	TimerSet(seconds=900)	timer=900±5
+de-timer-10	wie lange läuft der timer noch	TimerQuery	TimerRemaining(	pre:timer drei minuten;timer=180±10
+# bug: "Timer stoppen" paused the music instead of cancelling the timer
+de-timer-11	timer stoppen	TimerCancel	TimerCancelled	pre:timer vier minuten;timer=none
+de-timer-12	timer löschen	TimerCancel	TimerCancelled	pre:timer zwei minuten;timer=none
+de-timer-13	brich den timer ab	TimerCancel	TimerCancelled|NoTimer	timer=none
+# a ringing timer: "stopp" only silences it (no answer, music resumes)
+de-timer-14	stopp	Pause	-	pre:timer drei sekunden;sleep:7;ringing=none;resume=RESUME
+de-timer-15	timer zwanzig minuten	Timer(1200s)	TimerSet(seconds=1200)	timer=1200±5
+
+# ---- alarm (r=0x.. = days: 0x1f weekdays, 0x60 weekend, 0x7f daily) ----
+de-alarm-01	wecker um sieben uhr	Alarm(07:00)	AlarmSet(hour=7, minute=0, repeat=0	alarm=07:00 r=0x00;resume=RESUME
+# bug: "abends" was ignored (alarm at 07:00)
+de-alarm-02	wecker um sieben uhr abends	Alarm(19:00)	AlarmSet(hour=19, minute=0, repeat=0	alarm=19:00
+# bug: "sieben dreißig" without "uhr" was not understood
+de-alarm-03	weck mich um sieben dreißig	Alarm(07:30)	AlarmSet(hour=7, minute=30	alarm=07:30
+de-alarm-04	wecker um halb sieben	Alarm(06:30)	AlarmSet(hour=6, minute=30	alarm=06:30
+de-alarm-05	wecker um viertel nach acht	Alarm(08:15)	AlarmSet(hour=8, minute=15	alarm=08:15
+de-alarm-06	wecker um viertel vor neun	Alarm(08:45)	AlarmSet(hour=8, minute=45	alarm=08:45
+de-alarm-07	weck mich werktags um sechs uhr	Alarm(06:00 r=0x1f)	AlarmSet(hour=6, minute=0, repeat=31	alarm=06:00 r=0x1f
+de-alarm-08	wecker jeden tag um acht uhr	Alarm(08:00 r=0x7f)	AlarmSet(hour=8, minute=0, repeat=127	alarm=08:00 r=0x7f
+de-alarm-09	wecker am wochenende um neun uhr	Alarm(09:00 r=0x60)	AlarmSet(hour=9, minute=0, repeat=96	alarm=09:00 r=0x60
+de-alarm-10	weck mich morgen um sechs uhr fünfundvierzig	Alarm(06:45)	AlarmSet(hour=6, minute=45	alarm=06:45
+de-alarm-11	wecker um zwo uhr	Alarm(02:00)	AlarmSet(hour=2, minute=0	alarm=02:00
+de-alarm-12	wecker um acht uhr morgens	Alarm(08:00)	AlarmSet(hour=8, minute=0	alarm=08:00
+de-alarm-13	wann klingelt der wecker	AlarmQuery	AlarmNext(hour=9, minute=0	pre:wecker um neun uhr;alarm=09:00
+de-alarm-14	wecker aus	AlarmCancel	AlarmCancelled	pre:wecker um sieben uhr;alarm=none
+de-alarm-15	lösch den wecker	AlarmCancel	AlarmCancelled|NoAlarm	alarm=none
+de-alarm-16	schlummern	Snooze(0m)	*	-
+de-alarm-17	schlummern fünf minuten	Snooze(5m)	*	-
+
+# ---- info ----
+de-info-01	wie spät ist es	TimeQuery	TimeNow(	resume=RESUME
+de-info-02	wie viel uhr ist es	TimeQuery	TimeNow(	-
+de-info-03	welcher tag ist heute	DateQuery(0)	DateIs(dayOffset=0	-
+de-info-04	welches datum ist morgen	DateQuery(1)	DateIs(dayOffset=1	-
+de-info-05	wie wird das wetter	WeatherQuery(0)	Weather(dayOffset=0|Error(kind=NO_WEATHER|Error(kind=NO_INTERNET	-
+de-info-06	wie wird das wetter morgen	WeatherQuery(1)	Weather(dayOffset=1|Error(kind=NO_WEATHER|Error(kind=NO_INTERNET	-
+de-info-07	wie warm ist es draußen	WeatherQuery(0)	Weather(dayOffset=0|Error(kind=NO_WEATHER|Error(kind=NO_INTERNET	-
+de-info-08	regnet es morgen	WeatherQuery(1)	Weather(dayOffset=1|Error(kind=NO_WEATHER|Error(kind=NO_INTERNET	-
+
+# ---- sleep timer ----
+de-sleep-01	schlaftimer dreißig minuten	SleepTimer(1800s)	SleepSet(seconds=1800)	-
+de-sleep-02	schlaftimer eine stunde	SleepTimer(3600s)	SleepSet(seconds=3600)	-
+de-sleep-03	schlaftimer aus	SleepTimerCancel	SleepCancelled	-
+
+# ---- meta ----
+de-meta-01	hilfe	Help	Help	-
+de-meta-02	was kannst du	Help	Help	-
+de-meta-03	vergiss es	Nevermind	-	resume=RESUME
+de-meta-04	schon gut	Nevermind	-	-
+
+# ---- negative: room talk stays silent, half-understood commands say so, nothing = quiet ----
+de-neg-01	und dann hat sie gesagt dass wir morgen kommen	FALSE_ALARM	-	resume=RESUME
+de-neg-02	ich glaube das war gestern	FALSE_ALARM	-	-
+de-neg-03	hast du den schlüssel gesehen	FALSE_ALARM	-	-
+de-neg-04	ja genau	FALSE_ALARM	-	-
+de-neg-05		QUIET	-	-
+de-neg-06	stell den wecker auf irgendwann	NOT_UNDERSTOOD	NotUnderstood	resume=RESUME
+de-neg-07	timer auf blau	NOT_UNDERSTOOD	NotUnderstood	-
+de-neg-08	mach mal das ding da an	NO_COMMAND	*	-
+de-neg-09	wir müssen noch einkaufen gehen	FALSE_ALARM	-	-

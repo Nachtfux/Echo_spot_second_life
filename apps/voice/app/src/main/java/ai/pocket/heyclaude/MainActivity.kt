@@ -52,6 +52,8 @@ class MainActivity : AppCompatActivity() {
         private const val THRESHOLD_MIN = 0.2f
         private const val THRESHOLD_MAX = 0.9f
         private const val THRESHOLD_STEP = 0.05f
+        private const val OPT_ON = "on"
+        private const val OPT_OFF = "off"
     }
 
     private val ui = Handler(Looper.getMainLooper())
@@ -243,6 +245,18 @@ class MainActivity : AppCompatActivity() {
         ) { pickWakeMode(it) }
         col.addView(wakeChoice)
 
+        // Spoken confirmations, how the voice is played, Spotify UI automation (prefs read by speech/ and media/).
+        col.addView(onOff(getString(R.string.speech_label), Prefs.speechOn(this)) { Prefs.setSpeechOn(this, it) })
+        col.addView(
+            choice(
+                getString(R.string.speech_mode_label),
+                Prefs.SPEECH_MODES.map { it to getString(speechModeName(it)) },
+                Prefs.speechMode(this),
+                hint = getString(R.string.speech_mode_hint),
+            ) { Prefs.setSpeechMode(this, it) },
+        )
+        col.addView(onOff(getString(R.string.spotify_a11y_label), Prefs.spotifyA11y(this)) { Prefs.setSpotifyA11y(this, it) })
+
         // Threshold slider 0.2 .. 0.9 in 0.05 steps, for the word that listens (see activeThreshold).
         thresholdLabel = label(sizeSp = 18f).apply {
             (layoutParams as LinearLayout.LayoutParams).topMargin = dp(20)
@@ -306,11 +320,26 @@ class MainActivity : AppCompatActivity() {
         return scroll
     }
 
-    /** A title and a row of radio buttons; [onPick] gets the value of the option the user taps. */
+    /** [choice] with "On" / "Off"; [onPick] gets true for "On". */
+    private fun onOff(title: String, on: Boolean, onPick: (Boolean) -> Unit): View =
+        choice(
+            title,
+            listOf(OPT_ON to getString(R.string.opt_on), OPT_OFF to getString(R.string.opt_off)),
+            if (on) OPT_ON else OPT_OFF,
+        ) { onPick(it == OPT_ON) }
+
+    private fun speechModeName(mode: String): Int = when (mode) {
+        Prefs.SPEECH_ALARM -> R.string.speech_mode_alarm
+        Prefs.SPEECH_ASSISTANT -> R.string.speech_mode_assistant
+        else -> R.string.speech_mode_a11y
+    }
+
+    /** A title, an optional [hint] and a row of radio buttons; [onPick] gets the value of the option the user taps. */
     private fun choice(
         title: String,
         options: List<Pair<String, String>>,
         selected: String,
+        hint: String? = null,
         onPick: (String) -> Unit,
     ): View {
         val box = LinearLayout(this).apply {
@@ -320,6 +349,7 @@ class MainActivity : AppCompatActivity() {
             ).apply { topMargin = dp(20) }
         }
         box.addView(label(title, 18f))
+        if (hint != null) box.addView(label(hint, 14f))
         // More than two options don't fit side by side on the round screen: stack them in a centred column.
         val stacked = options.size > 2
         val group = RadioGroup(this).apply {

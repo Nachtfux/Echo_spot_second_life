@@ -1,0 +1,103 @@
+# Spot Voice test cases, English (scripts/test-voice.sh, checked by scripts/test/assert.py; format: see its --help).
+# Columns (tab-separated): id	text as Vosk writes it	expected action	expected speech	extra asserts
+# Categories (2nd part of the id): music radio volume timer alarm info sleep meta neg.
+# "bug:" comments mark the English counterparts of commands that went wrong in German.
+
+# ---- music ----
+en-music-01	play queen	PlaySearch(*queen)	*	wait:15;media=PLAYING:queen
+en-music-02	play music by the rolling stones	PlaySearch(*rolling stones)	*	wait:15;media=PLAYING:rolling stones
+en-music-03	play the album thriller by michael jackson	PlaySearch(album:thriller*)	*	wait:15;media=PLAYING:jackson
+en-music-04	play the song bohemian rhapsody	PlaySearch(song:bohemian rhapsody)	*	wait:15;media=PLAYING:bohemian
+# bug counterpart: "back" in a title must not mean "previous track"
+en-music-05	play back to black	PlaySearch(*back to black)	*	wait:15;media=PLAYING:black
+en-music-06	next song	Next	*	wait:4;media=PLAYING;resume=RESUME
+en-music-07	previous song	Previous	*	wait:4;media=PLAYING;resume=RESUME
+en-music-08	what's playing	WhatsPlaying	*	media=PLAYING
+en-music-09	pause	Pause	-	media=PAUSED;resume=KEEP_PAUSED
+en-music-10	resume	Play	*	wait:4;media=PLAYING
+en-music-11	stop	Pause	-	media=PAUSED
+en-music-12	play the playlist chill vibes	PlaySearch(playlist:chill vibes)	*	wait:15;media=PLAYING
+en-music-13	skip	Next	*	wait:4;media=PLAYING
+en-music-14	stop the music	Pause	-	media=PAUSED
+
+# ---- radio ----
+en-radio-01	play b b c radio one	PlaySearch(*)|Radio(*)	*	wait:12;media=PLAYING:bbc
+en-radio-02	radio b b c radio two	Radio(*)	*	wait:12;media=PLAYING:bbc
+en-radio-03	next station	RadioNext	*	wait:12;media=PLAYING
+en-radio-04	radio off	RadioStop	-	media=PAUSED
+# bug counterpart: "radio on" = the last station
+en-radio-05	radio on	RadioResume	*	wait:12;media=PLAYING
+en-radio-06	stop the radio	RadioStop	-	media=PAUSED
+
+# ---- volume (relative to the volume before each case) ----
+en-volume-01	volume up	Volume(2)	-	volume=+2;resume=RESUME
+en-volume-02	volume down	Volume(-2)	-	volume=-2
+en-volume-03	much louder	Volume(4)	-	volume=+4
+en-volume-04	much quieter	Volume(-4)	-	volume=-4
+en-volume-05	volume five	VolumeSet(5)	-	volume=50%
+en-volume-06	set the volume to three	VolumeSet(3)	-	volume=30%
+en-volume-07	mute	Mute	-	volume=0
+en-volume-08	unmute	Unmute	-	volume>0
+en-volume-09	volume seven	VolumeSet(7)	-	volume=70%
+
+# ---- timer (the harness cancels timers and ringing after every clock case) ----
+en-timer-01	set a timer for five minutes	Timer(300s)	TimerSet(seconds=300)	timer=300±5;resume=RESUME
+en-timer-02	timer ten minutes	Timer(600s)	TimerSet(seconds=600)	timer=600±5
+# bug counterpart: fractions
+en-timer-03	set a timer for one and a half minutes	Timer(90s)	TimerSet(seconds=90)	timer=90±5
+en-timer-04	timer for half an hour	Timer(1800s)	TimerSet(seconds=1800)	timer=1800±5
+en-timer-05	set a timer for an hour and fifteen minutes	Timer(4500s)	TimerSet(seconds=4500)	timer=4500±5
+en-timer-06	timer ninety seconds	Timer(90s)	TimerSet(seconds=90)	timer=90±5
+en-timer-07	set a timer for a quarter of an hour	Timer(900s)	TimerSet(seconds=900)	timer=900±5
+en-timer-08	how much time is left on the timer	TimerQuery	TimerRemaining(	pre:timer three minutes;timer=180±10
+# bug counterpart: "stop the timer" must cancel the timer, not pause the music
+en-timer-09	stop the timer	TimerCancel	TimerCancelled	pre:timer four minutes;timer=none
+en-timer-10	cancel the timer	TimerCancel	TimerCancelled	pre:timer two minutes;timer=none
+en-timer-11	stop	Pause	-	pre:timer three seconds;sleep:7;ringing=none;resume=RESUME
+en-timer-12	timer twenty minutes	Timer(1200s)	TimerSet(seconds=1200)	timer=1200±5
+
+# ---- alarm (r=0x.. = days: 0x1f weekdays, 0x60 weekend, 0x7f daily) ----
+en-alarm-01	set an alarm for seven a m	Alarm(07:00)	AlarmSet(hour=7, minute=0, repeat=0	alarm=07:00 r=0x00;resume=RESUME
+# bug counterpart: "in the evening" / "p m"
+en-alarm-02	set an alarm for seven p m	Alarm(19:00)	AlarmSet(hour=19, minute=0, repeat=0	alarm=19:00
+en-alarm-03	wake me up at seven thirty	Alarm(07:30)	AlarmSet(hour=7, minute=30	alarm=07:30
+en-alarm-04	wake me up at half past six	Alarm(06:30)	AlarmSet(hour=6, minute=30	alarm=06:30
+en-alarm-05	alarm at quarter past eight	Alarm(08:15)	AlarmSet(hour=8, minute=15	alarm=08:15
+en-alarm-06	alarm at quarter to nine	Alarm(08:45)	AlarmSet(hour=8, minute=45	alarm=08:45
+en-alarm-07	wake me up on weekdays at six	Alarm(06:00 r=0x1f)	AlarmSet(hour=6, minute=0, repeat=31	alarm=06:00 r=0x1f
+en-alarm-08	set an alarm every day at eight	Alarm(08:00 r=0x7f)	AlarmSet(hour=8, minute=0, repeat=127	alarm=08:00 r=0x7f
+en-alarm-09	alarm at nine on weekends	Alarm(09:00 r=0x60)	AlarmSet(hour=9, minute=0, repeat=96	alarm=09:00 r=0x60
+en-alarm-10	wake me up at seven in the evening	Alarm(19:00)	AlarmSet(hour=19, minute=0	alarm=19:00
+en-alarm-11	when is my alarm	AlarmQuery	AlarmNext(hour=9, minute=0	pre:alarm at nine a m;alarm=09:00
+en-alarm-12	cancel the alarm	AlarmCancel	AlarmCancelled	pre:alarm at seven a m;alarm=none
+en-alarm-13	snooze	Snooze(0m)	*	-
+en-alarm-14	snooze for five minutes	Snooze(5m)	*	-
+
+# ---- info ----
+en-info-01	what time is it	TimeQuery	TimeNow(	resume=RESUME
+en-info-02	what day is it today	DateQuery(0)	DateIs(dayOffset=0	-
+en-info-03	what's the date tomorrow	DateQuery(1)	DateIs(dayOffset=1	-
+en-info-04	what's the weather	WeatherQuery(0)	Weather(dayOffset=0|Error(kind=NO_WEATHER|Error(kind=NO_INTERNET	-
+en-info-05	what's the weather tomorrow	WeatherQuery(1)	Weather(dayOffset=1|Error(kind=NO_WEATHER|Error(kind=NO_INTERNET	-
+en-info-06	will it rain tomorrow	WeatherQuery(1)	Weather(dayOffset=1|Error(kind=NO_WEATHER|Error(kind=NO_INTERNET	-
+
+# ---- sleep timer ----
+en-sleep-01	sleep timer thirty minutes	SleepTimer(1800s)	SleepSet(seconds=1800)	-
+en-sleep-02	sleep timer one hour	SleepTimer(3600s)	SleepSet(seconds=3600)	-
+en-sleep-03	cancel the sleep timer	SleepTimerCancel	SleepCancelled	-
+
+# ---- meta ----
+en-meta-01	help	Help	Help	-
+en-meta-02	what can you do	Help	Help	-
+en-meta-03	never mind	Nevermind	-	resume=RESUME
+en-meta-04	forget it	Nevermind	-	-
+
+# ---- negative: room talk stays silent, half-understood commands say so, nothing = quiet ----
+en-neg-01	and then she said we would come tomorrow	FALSE_ALARM	-	resume=RESUME
+en-neg-02	i think that was yesterday	FALSE_ALARM	-	-
+en-neg-03	have you seen the keys	FALSE_ALARM	-	-
+en-neg-04	yeah exactly	FALSE_ALARM	-	-
+en-neg-05		QUIET	-	-
+en-neg-06	set the alarm for sometime	NOT_UNDERSTOOD	NotUnderstood	resume=RESUME
+en-neg-07	timer for blue	NOT_UNDERSTOOD	NotUnderstood	-
+en-neg-08	we still need to go shopping	FALSE_ALARM	-	-

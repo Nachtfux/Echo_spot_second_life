@@ -59,6 +59,17 @@
     <string name="wake_assistant" translatable="false">Hey %1$s</string>
     <string name="wake_off">Off</string>
 
+    <!-- Spoken confirmations and Spotify automation -->
+    <string name="opt_on">On</string>
+    <string name="opt_off">Off</string>
+    <string name="speech_label">Spoken confirmations</string>
+    <string name="speech_mode_label">Speech output via</string>
+    <string name="speech_mode_hint">Which audio channel (and volume) the voice uses</string>
+    <string name="speech_mode_a11y">Accessibility</string>
+    <string name="speech_mode_alarm">Alarm</string>
+    <string name="speech_mode_assistant">Assistant</string>
+    <string name="spotify_a11y_label">Operate Spotify automatically</string>
+
     <!-- Threshold + mic test -->
     <string name="threshold_label">Threshold (%1$s): %2$.2f</string>
     <string name="test_title">Mic test</string>
