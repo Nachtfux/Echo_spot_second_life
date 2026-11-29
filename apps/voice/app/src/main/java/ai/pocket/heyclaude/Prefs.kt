@@ -192,6 +192,56 @@ object Prefs {
         sp(ctx).edit().putInt("command_word_frames", value.coerceIn(1, 10)).apply()
     }
 
+    // ---- Sensitivity presets: the app's "Niedrig / Normal / Hoch" (same values as scripts/lib.sh) ----
+
+    /** Threshold of the command words ("Alexa", "Hey Jarvis") in every [Sensitivity] preset. */
+    const val PRESET_COMMAND_WORD_THRESHOLD = 0.5f
+    /** Threshold of the assistant wake word ("Hey Claude") in every [Sensitivity] preset. */
+    const val PRESET_ASSISTANT_THRESHOLD = 0.6f
+
+    /**
+     * Sensitivity of the wake words. The thresholds stay fixed; a preset sets how many consecutive
+     * 80 ms frames must stay above them (fewer = reacts more easily, but more false wakes; measured
+     * on 10.7 h of real-world audio, see scripts/lib.sh). Every preset sets both words, like the
+     * installer's CFG_SENSITIVITY.
+     */
+    enum class Sensitivity(val id: String, val commandWordFrames: Int, val assistantFrames: Int) {
+        LOW("low", 4, 5),
+        NORMAL("normal", 3, 4),
+        HIGH("high", 2, 3);
+
+        /** Consecutive frames of the active word: the command word's in [isCommandWord] modes, else the assistant's. */
+        fun frames(commandWord: Boolean): Int = if (commandWord) commandWordFrames else assistantFrames
+
+        companion object {
+            fun fromId(id: String?): Sensitivity? = entries.firstOrNull { it.id == id }
+
+            /**
+             * The preset whose frames for the active word are [frames], or null for own values (e.g.
+             * set with SET_THRESHOLD --ei frames 1). Only the frames decide: they matter far more
+             * than the threshold, and the app's default assistant threshold (0.5) is not the preset's.
+             */
+            fun match(commandWord: Boolean, frames: Int): Sensitivity? =
+                entries.firstOrNull { it.frames(commandWord) == frames }
+        }
+    }
+
+    /** The preset of the word that listens now (wake mode "off": the assistant's, used in conversations). */
+    fun sensitivity(ctx: Context): Sensitivity? {
+        val commandWord = isCommandWord(wakeMode(ctx))
+        return Sensitivity.match(commandWord, if (commandWord) commandWordFrames(ctx) else triggerFrames(ctx))
+    }
+
+    /** Writes the thresholds and frames of [s] for both words; a running service uses them from the next frame. */
+    fun setSensitivity(ctx: Context, s: Sensitivity) {
+        sp(ctx).edit()
+            .putFloat(KEY_THRESHOLD, PRESET_ASSISTANT_THRESHOLD)
+            .putInt("trigger_frames", s.assistantFrames)
+            .putFloat("command_word_threshold", PRESET_COMMAND_WORD_THRESHOLD)
+            .putInt("command_word_frames", s.commandWordFrames)
+            .apply()
+    }
+
     // Spoken confirmations and Spotify automation: the speech code (speech/) and the media code
     // (media/) read these keys; the settings screen and SET_THRESHOLD write them.
     const val KEY_SPEECH_ON = "speech_on"

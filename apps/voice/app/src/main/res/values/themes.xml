@@ -1,12 +1,44 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Fullscreen, dark, no system bars (the screens also hide them, see ui/SpotActivity). -->
     <style name="Theme.HeyClaude" parent="Theme.AppCompat.NoActionBar">
-        <item name="colorPrimary">@color/orange</item>
-        <item name="colorPrimaryDark">@color/dark</item>
-        <item name="colorAccent">@color/orange</item>
-        <item name="android:windowBackground">@color/dark</item>
-        <item name="android:statusBarColor">@color/dark</item>
-        <item name="android:navigationBarColor">@color/dark</item>
+        <item name="colorPrimary">@color/clay</item>
+        <item name="colorPrimaryDark">@color/slate</item>
+        <item name="colorAccent">@color/clay</item>
+        <item name="android:windowBackground">@color/slate</item>
+        <item name="android:colorBackground">@color/slate</item>
+        <item name="android:statusBarColor">@color/slate</item>
+        <item name="android:navigationBarColor">@color/slate</item>
         <item name="android:textColorPrimary">@color/ivory</item>
+        <item name="android:textColorSecondary">@color/gray</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="28">shortEdges</item>
+        <item name="android:windowAnimationStyle">@style/Animation.Spot.Fade</item>
+    </style>
+
+    <!-- Screens fade (150-200 ms) instead of sliding; the screen below stays until the new one is opaque. -->
+    <style name="Animation.Spot.Fade" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/spot_fade_in</item>
+        <item name="android:activityOpenExitAnimation">@anim/spot_hold</item>
+        <item name="android:activityCloseEnterAnimation">@anim/spot_hold</item>
+        <item name="android:activityCloseExitAnimation">@anim/spot_fade_out</item>
+        <item name="android:taskOpenEnterAnimation">@anim/spot_fade_in</item>
+        <item name="android:taskOpenExitAnimation">@anim/spot_hold</item>
+        <item name="android:taskCloseEnterAnimation">@anim/spot_hold</item>
+        <item name="android:taskCloseExitAnimation">@anim/spot_fade_out</item>
+    </style>
+
+    <!--
+      ui/BootStartActivity: starts the listener after boot from the foreground with nothing
+      visible (fully transparent, no preview window, no animation, no dim).
+    -->
+    <style name="Theme.HeyClaude.Invisible" parent="@android:style/Theme.Translucent.NoTitleBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowNoTitle">true</item>
     </style>
 </resources>

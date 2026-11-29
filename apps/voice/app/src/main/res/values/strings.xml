@@ -1,83 +1,163 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Copy rules (Spot 1.1): talk to the user directly, no jargon ("activation word", "sensitivity"),
+  labels are UPPERCASE in code, everything else sentence case; errors in plain words, never raw
+  exceptions (details go to logcat). German twin: values-de/strings.xml.
+-->
 <resources>
-    <string name="app_name">Spot Voice</string>
+    <string name="app_name" translatable="false">Spot Voice</string>
 
-    <!-- Notification -->
-    <string name="notif_channel">Wake word</string>
+    <!-- Notification (WakeWordService) -->
+    <string name="notif_channel">Listening</string>
     <string name="notif_starting">Starting …</string>
-    <string name="notif_paused">Paused – %1$s is on</string>
-    <string name="notif_error">Error – see app</string>
-    <string name="notif_action_stop">Stop</string>
+    <string name="notif_paused">Paused – %1$s\'s turn</string>
+    <string name="notif_error">Something is not working – tap to open</string>
+    <string name="notif_action_stop">Turn off</string>
+    <!-- Notification text while listening (WakeWordService.wakeStatus) -->
+    <string name="status_wake_cmd">Listening for “%1$s” · %2$s: middle button</string>
+    <string name="status_wake_assistant">Listening for “Hey %1$s”</string>
+    <string name="status_wake_off">Activation word off · %1$s: middle button</string>
 
-    <!-- Status -->
-    <string name="state_stopped">Stopped</string>
-    <string name="state_starting">Starting …</string>
-    <string name="state_listening">Listening</string>
-    <string name="state_paused">Paused (%1$s active)</string>
-    <string name="state_error">Error</string>
-    <string name="status_model">Model: %1$s</string>
-    <string name="status_wake_cmd">Voice commands: %1$s · %2$s: middle button</string>
-    <string name="status_wake_assistant">Wake word: Hey %1$s</string>
-    <string name="status_wake_off">Wake word off · %1$s: middle button</string>
-    <string name="status_mic">Mic permission: %1$s</string>
-    <string name="status_a11y">Accessibility service: %1$s</string>
-    <string name="status_overlay">Overlay permission: %1$s</string>
-    <string name="status_assistant">%1$s app: %2$s</string>
-    <string name="status_commands">Voice commands (%1$s): %2$s</string>
-    <string name="status_silenced">Mic delivers only silence – open the app once and restart listening</string>
-    <string name="model_unknown">loaded on start</string>
-    <string name="yes">yes</string>
-    <string name="no">no</string>
-    <string name="assistant_missing">%1$s app not installed (%2$s)</string>
+    <!--
+      Errors of the listener (WakeWordService.lastError, shown in the notification and the app).
+      The service passes the technical detail (exception text, package name) as an argument; it is
+      only logged: "%1$.0s" / "%2$.0s" take the argument and print nothing (precision 0).
+    -->
+    <string name="err_start_failed">Listening could not start%1$.0s</string>
+    <string name="err_model">The activation word could not be loaded%1$.0s</string>
+    <string name="err_mic_permission">The microphone is not allowed</string>
+    <string name="err_mic_open">The microphone could not be opened</string>
+    <string name="err_mic_read">The microphone stopped delivering sound</string>
+    <string name="err_detect">Listening stopped working%1$.0s</string>
+    <string name="assistant_missing">The %1$s app is not installed%2$.0s</string>
+    <!-- Same for the screens (assistant name only) -->
+    <string name="app_missing">The %1$s app is not installed</string>
 
-    <!-- Errors (service) -->
-    <string name="err_start_failed">Start failed: %1$s</string>
-    <string name="err_model">Model could not be loaded: %1$s</string>
-    <string name="err_mic_permission">Microphone permission missing</string>
-    <string name="err_mic_open">Microphone could not be opened</string>
-    <string name="err_mic_read">Microphone read error</string>
-    <string name="err_detect">Detection failed: %1$s</string>
-
-    <!-- Buttons -->
-    <string name="btn_permission">Allow microphone</string>
-    <string name="btn_start">Start listening</string>
-    <string name="btn_stop">Stop listening</string>
-    <string name="btn_a11y">Enable accessibility service</string>
-    <string name="btn_overlay">Grant overlay permission</string>
-    <string name="btn_launch_test">Test: open %1$s now</string>
-
-    <!-- Assistant + command language -->
-    <string name="assistant_label">Assistant</string>
-    <string name="lang_label">Command language</string>
-    <string name="lang_de" translatable="false">Deutsch</string>
-    <string name="lang_en" translatable="false">English</string>
-
-    <!-- Wake mode: the word outside conversations (the assistant then starts via the middle button) -->
-    <string name="wake_label">Wake word</string>
+    <!-- Activation words -->
     <string name="wake_alexa" translatable="false">Alexa</string>
     <string name="wake_jarvis" translatable="false">Hey Jarvis</string>
     <string name="wake_assistant" translatable="false">Hey %1$s</string>
     <string name="wake_off">Off</string>
 
-    <!-- Spoken confirmations and Spotify automation -->
+    <!-- Languages (names in their own language) -->
+    <string name="lang_de" translatable="false">Deutsch</string>
+    <string name="lang_en" translatable="false">English</string>
+
+    <!-- Start screen: status -->
+    <string name="status_listening_for">Listening for “%1$s”</string>
+    <string name="status_wake_off_short">Activation word off</string>
+    <string name="status_paused">Paused – %1$s\'s turn</string>
+    <string name="status_starting">Starting …</string>
+    <string name="status_stopped">Listening is off</string>
+    <string name="status_no_mic">Microphone not allowed</string>
+    <string name="status_mic_silent">The microphone hears only silence</string>
+    <string name="status_mic_failed">The microphone is not working</string>
+    <string name="status_model_failed">The activation word does not load</string>
+    <string name="status_failed">Listening is not working</string>
+    <string name="detail_assistant_button">%1$s: middle button</string>
+    <string name="detail_assistant_and_commands">For %1$s and voice commands</string>
+    <string name="detail_resumes">Listening resumes afterwards</string>
+    <string name="detail_tap_start">Tap here to turn it on</string>
+    <string name="detail_tap_setup">Tap here to set it up</string>
+    <string name="detail_tap_restart">Tap here to restart</string>
+
+    <!-- Start screen: rows -->
+    <string name="row_wake">Activation word</string>
+    <string name="row_speech">Spoken answers</string>
+    <string name="row_lang">Language</string>
+    <string name="row_assistant">Assistant</string>
+    <string name="advanced">Advanced</string>
     <string name="opt_on">On</string>
     <string name="opt_off">Off</string>
-    <string name="speech_label">Spoken confirmations</string>
-    <string name="speech_mode_label">Speech output via</string>
-    <string name="speech_mode_hint">Which audio channel (and volume) the voice uses</string>
-    <string name="speech_mode_a11y">Accessibility</string>
-    <string name="speech_mode_alarm">Alarm</string>
-    <string name="speech_mode_assistant">Assistant</string>
-    <string name="spotify_a11y_label">Operate Spotify automatically</string>
+    <string name="back">Back</string>
 
-    <!-- Threshold + mic test -->
-    <string name="threshold_label">Threshold (%1$s): %2$.2f</string>
-    <string name="test_title">Mic test</string>
-    <string name="btn_test_start">Start test</string>
-    <string name="btn_test_stop">Stop test</string>
-    <string name="test_level">Level</string>
-    <string name="test_score">Wake score</string>
-    <string name="test_info">Score %1$.2f · peak %2$.2f</string>
-    <string name="test_service_running">Service running (peak %1$.2f) – stop it to test</string>
-    <string name="test_mic_failed">Microphone could not be opened</string>
+    <!-- Pickers -->
+    <string name="pick_wake_alexa">For voice commands · %1$s: middle button</string>
+    <string name="pick_wake_jarvis">Like Alexa, if an Echo is nearby</string>
+    <string name="pick_wake_assistant">Opens %1$s, also for voice commands</string>
+    <string name="pick_wake_off">Middle button only</string>
+    <string name="pick_lang_note">For voice commands and answers</string>
+    <string name="pick_assistant_note">The app you talk to</string>
+    <string name="pick_not_installed">Not installed</string>
+
+    <!-- Advanced -->
+    <string name="sensitivity_for">Sensitivity for “%1$s”</string>
+    <string name="sensitivity_low">Low</string>
+    <string name="sensitivity_normal">Normal</string>
+    <string name="sensitivity_high">High</string>
+    <string name="sensitivity_low_hint">Rarely wakes up by mistake</string>
+    <string name="sensitivity_normal_hint">Balanced</string>
+    <string name="sensitivity_high_hint">Reacts more easily, sometimes by mistake</string>
+    <string name="sensitivity_custom_hint">Own values – pick a level</string>
+    <string name="row_spotify">Start Spotify automatically</string>
+    <string name="row_earcons">Chimes</string>
+    <string name="row_volume0">Answer even at volume 0</string>
+    <string name="volume0_on">Answers stay audible when the volume is at 0</string>
+    <string name="volume0_off">Answers follow the volume</string>
+    <string name="row_mic_test">Test the microphone</string>
+    <string name="row_mic_test_value">Start</string>
+    <string name="row_diagnosis">Diagnostics</string>
+    <string name="row_listening">Listening</string>
+    <string name="row_launch_test">Test: open %1$s</string>
+
+    <!-- Microphone test -->
+    <string name="mic_test_title">Microphone test</string>
+    <string name="mic_test_busy">Spot Voice is listening</string>
+    <string name="mic_test_busy_hint">The test needs the microphone to itself. Pause listening for it – it carries on by itself afterwards.</string>
+    <string name="mic_test_pause_and_test">Pause listening and test</string>
+    <string name="mic_test_ready">Ready</string>
+    <string name="mic_test_ready_hint">Tap Start and say “%1$s”.</string>
+    <string name="mic_test_start">Start</string>
+    <string name="mic_test_running">Say “%1$s”</string>
+    <string name="mic_test_running_hint">The ring shows how loud it is.</string>
+    <string name="mic_test_detected">Detected</string>
+    <string name="mic_test_detected_hint">Heard “%1$s” %2$d× so far.</string>
+    <string name="mic_test_stop">Stop the test</string>
+    <string name="mic_test_failed">The microphone could not be opened</string>
+    <string name="mic_test_failed_hint">Close other apps that use it and try again.</string>
+    <string name="mic_test_no_permission">The microphone is not allowed</string>
+
+    <!-- Diagnostics (details for troubleshooting) -->
+    <string name="diag_state">State</string>
+    <string name="diag_state_stopped">Stopped</string>
+    <string name="diag_state_starting">Starting</string>
+    <string name="diag_state_listening">Listening</string>
+    <string name="diag_state_paused">Paused (%1$s active)</string>
+    <string name="diag_state_error">Error</string>
+    <string name="diag_score">Score now · highest</string>
+    <string name="diag_wake">Activation word</string>
+    <string name="diag_model">Model</string>
+    <string name="diag_model_on_start">loaded when listening starts</string>
+    <string name="diag_values">Threshold · frames</string>
+    <string name="diag_mic">Microphone</string>
+    <string name="diag_a11y">Accessibility service</string>
+    <string name="diag_overlay">Display over other apps</string>
+    <string name="diag_assistant_app">%1$s app</string>
+    <string name="diag_commands">Voice commands (%1$s)</string>
+    <string name="diag_last_error">Last error</string>
+    <string name="diag_version">Version</string>
+    <string name="diag_allowed">allowed</string>
+    <string name="diag_missing">missing</string>
+    <string name="diag_on">on</string>
+    <string name="diag_off">off</string>
+    <string name="diag_installed">installed</string>
+    <string name="diag_not_installed">not installed</string>
+    <string name="diag_present">present</string>
+    <string name="diag_silent">hears only silence – restart listening</string>
+    <string name="diag_none">none</string>
+
+    <!-- Setup -->
+    <string name="setup_label">Setup · %1$d of %2$d</string>
+    <string name="setup_mic_title">Allow the microphone</string>
+    <string name="setup_mic_body">So Spot Voice hears your activation word and your voice commands. Recognition runs on the Spot only.</string>
+    <string name="setup_a11y_title">Turn on the accessibility service</string>
+    <string name="setup_a11y_body">This lets Spot Voice start %1$s in voice mode, receive the middle button and press play in Spotify. Name in the list: “Spot Voice Auto-Tap”.</string>
+    <string name="setup_overlay_title">Display over other apps</string>
+    <string name="setup_overlay_body">So Spot Voice can bring %1$s to the front and start quietly after a restart.</string>
+    <string name="setup_step_mic">Microphone</string>
+    <string name="setup_step_a11y">Accessibility service</string>
+    <string name="setup_step_overlay">Display over other apps</string>
+    <string name="setup_allow_mic">Allow microphone</string>
+    <string name="setup_open_settings">Open settings</string>
+    <string name="setup_later">Later</string>
 </resources>

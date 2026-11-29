@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Themed-icon layer (Android 13+): the star of ic_launcher_foreground with its disc outline. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:pathData="M54,23 A31,31 0 1,1 54,85 A31,31 0 1,1 54,23 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54.0,32.4 L56.4,49.2 L69.0,39.0 L58.8,51.6 L75.6,54.0 L58.8,56.4 L69.0,69.0 L56.4,58.8 L54.0,75.6 L51.6,58.8 L39.0,69.0 L49.2,56.4 L32.4,54.0 L49.2,51.6 L39.0,39.0 L51.6,49.2 Z" />
+</vector>

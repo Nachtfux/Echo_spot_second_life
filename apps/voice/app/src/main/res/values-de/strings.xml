@@ -1,76 +1,143 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Deutsch, du-Form, ohne Fachjargon (Aktivierungswort, Empfindlichkeit); siehe values/strings.xml. -->
 <resources>
-    <!-- Notification -->
-    <string name="notif_channel">Wake-Word</string>
+    <!-- Benachrichtigung (WakeWordService) -->
+    <string name="notif_channel">Zuhören</string>
     <string name="notif_starting">Startet …</string>
     <string name="notif_paused">Pausiert – %1$s ist dran</string>
-    <string name="notif_error">Fehler – siehe App</string>
-    <string name="notif_action_stop">Stopp</string>
+    <string name="notif_error">Etwas klappt nicht – zum Öffnen tippen</string>
+    <string name="notif_action_stop">Ausschalten</string>
+    <string name="status_wake_cmd">Hört auf „%1$s“ · %2$s: mittlere Taste</string>
+    <string name="status_wake_assistant">Hört auf „Hey %1$s“</string>
+    <string name="status_wake_off">Aktivierungswort aus · %1$s: mittlere Taste</string>
 
-    <!-- Status -->
-    <string name="state_stopped">Gestoppt</string>
-    <string name="state_starting">Startet …</string>
-    <string name="state_listening">Hört zu</string>
-    <string name="state_paused">Pausiert (%1$s aktiv)</string>
-    <string name="state_error">Fehler</string>
-    <string name="status_model">Modell: %1$s</string>
-    <string name="status_wake_cmd">Sprachbefehle: %1$s · %2$s: mittlere Taste</string>
-    <string name="status_wake_assistant">Wake-Word: Hey %1$s</string>
-    <string name="status_wake_off">Wake-Word aus · %1$s: mittlere Taste</string>
-    <string name="status_mic">Mikrofon-Recht: %1$s</string>
-    <string name="status_a11y">Bedienungshilfe: %1$s</string>
-    <string name="status_overlay">Overlay-Recht: %1$s</string>
-    <string name="status_assistant">%1$s-App: %2$s</string>
-    <string name="status_commands">Sprachbefehle (%1$s): %2$s</string>
-    <string name="status_silenced">Mikrofon liefert nur Stille – App einmal öffnen und Dienst neu starten</string>
-    <string name="model_unknown">wird beim Start geladen</string>
-    <string name="yes">ja</string>
-    <string name="no">nein</string>
-    <string name="assistant_missing">%1$s-App nicht installiert (%2$s)</string>
+    <!-- Fehler des Zuhörens; "%1$.0s" nimmt das technische Detail und gibt nichts aus (siehe values/) -->
+    <string name="err_start_failed">Das Zuhören konnte nicht starten%1$.0s</string>
+    <string name="err_model">Das Aktivierungswort ließ sich nicht laden%1$.0s</string>
+    <string name="err_mic_permission">Das Mikrofon ist nicht erlaubt</string>
+    <string name="err_mic_open">Das Mikrofon ließ sich nicht öffnen</string>
+    <string name="err_mic_read">Das Mikrofon liefert keinen Ton mehr</string>
+    <string name="err_detect">Das Zuhören ist ausgefallen%1$.0s</string>
+    <string name="assistant_missing">Die %1$s-App ist nicht installiert%2$.0s</string>
+    <string name="app_missing">Die %1$s-App ist nicht installiert</string>
 
-    <!-- Errors (service) -->
-    <string name="err_start_failed">Start fehlgeschlagen: %1$s</string>
-    <string name="err_model">Modell konnte nicht geladen werden: %1$s</string>
-    <string name="err_mic_permission">Mikrofon-Berechtigung fehlt</string>
-    <string name="err_mic_open">Mikrofon konnte nicht geöffnet werden</string>
-    <string name="err_mic_read">Mikrofon-Lesefehler</string>
-    <string name="err_detect">Erkennung fehlgeschlagen: %1$s</string>
-
-    <!-- Buttons -->
-    <string name="btn_permission">Mikrofon erlauben</string>
-    <string name="btn_start">Zuhören starten</string>
-    <string name="btn_stop">Zuhören stoppen</string>
-    <string name="btn_a11y">Bedienungshilfe aktivieren</string>
-    <string name="btn_overlay">Overlay-Recht erteilen</string>
-    <string name="btn_launch_test">Test: %1$s jetzt starten</string>
-
-    <!-- Assistant + command language -->
-    <string name="assistant_label">Assistent</string>
-    <string name="lang_label">Sprache der Sprachbefehle</string>
-
-    <!-- Wake mode -->
-    <string name="wake_label">Wake-Word</string>
     <string name="wake_off">Aus</string>
 
-    <!-- Spoken confirmations and Spotify automation -->
+    <!-- Start: Status -->
+    <string name="status_listening_for">Hört auf „%1$s“</string>
+    <string name="status_wake_off_short">Aktivierungswort aus</string>
+    <string name="status_paused">Pausiert – %1$s ist dran</string>
+    <string name="status_starting">Startet …</string>
+    <string name="status_stopped">Zuhören ist aus</string>
+    <string name="status_no_mic">Mikrofon nicht erlaubt</string>
+    <string name="status_mic_silent">Das Mikrofon hört nur Stille</string>
+    <string name="status_mic_failed">Das Mikrofon geht gerade nicht</string>
+    <string name="status_model_failed">Das Aktivierungswort lädt nicht</string>
+    <string name="status_failed">Das Zuhören klappt gerade nicht</string>
+    <string name="detail_assistant_button">%1$s: mittlere Taste</string>
+    <string name="detail_assistant_and_commands">Für %1$s und Sprachbefehle</string>
+    <string name="detail_resumes">Danach hört Spot Voice wieder zu</string>
+    <string name="detail_tap_start">Tippe hier zum Einschalten</string>
+    <string name="detail_tap_setup">Tippe hier zum Einrichten</string>
+    <string name="detail_tap_restart">Tippe hier für einen Neustart</string>
+
+    <!-- Start: Zeilen -->
+    <string name="row_wake">Aktivierungswort</string>
+    <string name="row_speech">Gesprochene Antworten</string>
+    <string name="row_lang">Sprache</string>
+    <string name="row_assistant">Assistent</string>
+    <string name="advanced">Erweitert</string>
     <string name="opt_on">An</string>
     <string name="opt_off">Aus</string>
-    <string name="speech_label">Gesprochene Bestätigungen</string>
-    <string name="speech_mode_label">Sprachausgabe über</string>
-    <string name="speech_mode_hint">Welchen Audiokanal (und welche Lautstärke) die Stimme nutzt</string>
-    <string name="speech_mode_a11y">Bedienungshilfe</string>
-    <string name="speech_mode_alarm">Wecker</string>
-    <string name="speech_mode_assistant">Assistent</string>
-    <string name="spotify_a11y_label">Spotify automatisch bedienen</string>
+    <string name="back">Zurück</string>
 
-    <!-- Threshold + mic test -->
-    <string name="threshold_label">Schwelle (%1$s): %2$.2f</string>
-    <string name="test_title">Mikrofon-Test</string>
-    <string name="btn_test_start">Test starten</string>
-    <string name="btn_test_stop">Test stoppen</string>
-    <string name="test_level">Pegel</string>
-    <string name="test_score">Wake-Score</string>
-    <string name="test_info">Score %1$.2f · Spitze %2$.2f</string>
-    <string name="test_service_running">Dienst läuft (Spitze %1$.2f) – zum Testen stoppen</string>
-    <string name="test_mic_failed">Mikrofon konnte nicht geöffnet werden</string>
+    <!-- Auswahl -->
+    <string name="pick_wake_alexa">Für Sprachbefehle · %1$s: mittlere Taste</string>
+    <string name="pick_wake_jarvis">Wie Alexa, falls ein Echo in der Nähe ist</string>
+    <string name="pick_wake_assistant">Öffnet %1$s, auch für Sprachbefehle</string>
+    <string name="pick_wake_off">Nur die mittlere Taste</string>
+    <string name="pick_lang_note">Für Sprachbefehle und Antworten</string>
+    <string name="pick_assistant_note">Die App, mit der du sprichst</string>
+    <string name="pick_not_installed">Nicht installiert</string>
+
+    <!-- Erweitert -->
+    <string name="sensitivity_for">Empfindlichkeit für „%1$s“</string>
+    <string name="sensitivity_low">Niedrig</string>
+    <string name="sensitivity_normal">Normal</string>
+    <string name="sensitivity_high">Hoch</string>
+    <string name="sensitivity_low_hint">Springt selten aus Versehen an</string>
+    <string name="sensitivity_normal_hint">Ausgewogen</string>
+    <string name="sensitivity_high_hint">Reagiert leichter, auch mal aus Versehen</string>
+    <string name="sensitivity_custom_hint">Eigene Werte – wähle eine Stufe</string>
+    <string name="row_spotify">Spotify automatisch starten</string>
+    <string name="row_earcons">Signaltöne</string>
+    <string name="row_volume0">Antworten auch bei Lautstärke 0</string>
+    <string name="volume0_on">Antworten bleiben hörbar, auch wenn die Lautstärke auf 0 steht</string>
+    <string name="volume0_off">Antworten folgen der Lautstärke</string>
+    <string name="row_mic_test">Mikrofon testen</string>
+    <string name="row_mic_test_value">Start</string>
+    <string name="row_diagnosis">Diagnose</string>
+    <string name="row_listening">Zuhören</string>
+    <string name="row_launch_test">Test: %1$s öffnen</string>
+
+    <!-- Mikrofontest -->
+    <string name="mic_test_title">Mikrofon testen</string>
+    <string name="mic_test_busy">Spot Voice hört gerade zu</string>
+    <string name="mic_test_busy_hint">Der Test braucht das Mikrofon für sich. Halte das Zuhören dafür kurz an – danach geht es von selbst weiter.</string>
+    <string name="mic_test_pause_and_test">Zuhören anhalten und testen</string>
+    <string name="mic_test_ready">Bereit</string>
+    <string name="mic_test_ready_hint">Tippe auf Start und sag „%1$s“.</string>
+    <string name="mic_test_start">Start</string>
+    <string name="mic_test_running">Sag „%1$s“</string>
+    <string name="mic_test_running_hint">Der Ring zeigt, wie laut es ist.</string>
+    <string name="mic_test_detected">Erkannt</string>
+    <string name="mic_test_detected_hint">„%1$s“ bisher %2$d× gehört.</string>
+    <string name="mic_test_stop">Test beenden</string>
+    <string name="mic_test_failed">Das Mikrofon ließ sich nicht öffnen</string>
+    <string name="mic_test_failed_hint">Schließe andere Apps, die es nutzen, und versuch es noch mal.</string>
+    <string name="mic_test_no_permission">Das Mikrofon ist nicht erlaubt</string>
+
+    <!-- Diagnose -->
+    <string name="diag_state">Zustand</string>
+    <string name="diag_state_stopped">Gestoppt</string>
+    <string name="diag_state_starting">Startet</string>
+    <string name="diag_state_listening">Hört zu</string>
+    <string name="diag_state_paused">Pausiert (%1$s aktiv)</string>
+    <string name="diag_state_error">Fehler</string>
+    <string name="diag_score">Wert jetzt · höchster</string>
+    <string name="diag_wake">Aktivierungswort</string>
+    <string name="diag_model">Modell</string>
+    <string name="diag_model_on_start">wird beim Start des Zuhörens geladen</string>
+    <string name="diag_values">Schwelle · Fenster</string>
+    <string name="diag_mic">Mikrofon</string>
+    <string name="diag_a11y">Bedienungshilfe</string>
+    <string name="diag_overlay">Über anderen Apps anzeigen</string>
+    <string name="diag_assistant_app">%1$s-App</string>
+    <string name="diag_commands">Sprachbefehle (%1$s)</string>
+    <string name="diag_last_error">Letzter Fehler</string>
+    <string name="diag_version">Version</string>
+    <string name="diag_allowed">erlaubt</string>
+    <string name="diag_missing">fehlt</string>
+    <string name="diag_on">an</string>
+    <string name="diag_off">aus</string>
+    <string name="diag_installed">installiert</string>
+    <string name="diag_not_installed">nicht installiert</string>
+    <string name="diag_present">vorhanden</string>
+    <string name="diag_silent">hört nur Stille – starte das Zuhören neu</string>
+    <string name="diag_none">keiner</string>
+
+    <!-- Einrichtung -->
+    <string name="setup_label">Einrichtung · %1$d von %2$d</string>
+    <string name="setup_mic_title">Mikrofon erlauben</string>
+    <string name="setup_mic_body">Damit Spot Voice dein Aktivierungswort und deine Sprachbefehle hört. Erkannt wird nur auf dem Spot.</string>
+    <string name="setup_a11y_title">Bedienungshilfe einschalten</string>
+    <string name="setup_a11y_body">Damit startet Spot Voice %1$s im Sprachmodus, empfängt die mittlere Taste und drückt in Spotify auf Abspielen. Name in der Liste: „Spot Voice Auto-Tap“.</string>
+    <string name="setup_overlay_title">Über anderen Apps anzeigen</string>
+    <string name="setup_overlay_body">Damit Spot Voice %1$s nach vorne holen und nach einem Neustart unbemerkt starten kann.</string>
+    <string name="setup_step_mic">Mikrofon</string>
+    <string name="setup_step_a11y">Bedienungshilfe</string>
+    <string name="setup_step_overlay">Über anderen Apps anzeigen</string>
+    <string name="setup_allow_mic">Mikrofon erlauben</string>
+    <string name="setup_open_settings">Einstellung öffnen</string>
+    <string name="setup_later">Später</string>
 </resources>

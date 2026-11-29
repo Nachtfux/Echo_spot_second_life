@@ -52,6 +52,29 @@
             </intent-filter>
         </activity>
 
+        <!-- Screens of the settings app (ui/): Erweitert, Mikrofon testen, Diagnose, Einrichtung. -->
+        <activity
+            android:name=".ui.AdvancedActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.MicTestActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.DiagnosisActivity"
+            android:exported="false" />
+        <activity
+            android:name=".ui.SetupActivity"
+            android:exported="false" />
+
+        <!-- Boot bounce (BootReceiver): transparent and in its own task, so nothing shows on the screen. -->
+        <activity
+            android:name=".ui.BootStartActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity="ai.pocket.heyclaude.boot"
+            android:theme="@style/Theme.HeyClaude.Invisible" />
+
         <service
             android:name=".WakeWordService"
             android:exported="false"
