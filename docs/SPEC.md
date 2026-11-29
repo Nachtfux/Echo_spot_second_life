@@ -142,9 +142,9 @@ options: --assistant claude|chatgpt   --lang de|en   --place "<city>"   --device
 
   | `wake_mode` | listens for | after the word |
   |---|---|---|
-  | `alexa` | `alexa_v0.1.onnx` (extra model on the shared features) | command → run; nothing said or no Vosk model → `QUIET`; other talk → `FALSE_ALARM`. Never the assistant. |
+  | `alexa` | `alexa_v0.1.onnx` (extra model on the shared features) | command → run; nothing said or no Vosk model → `QUIET`; talk that looks like a command → `NOT_UNDERSTOOD`; other talk → `FALSE_ALARM`. Never the assistant. |
   | `hey_jarvis` | `hey_jarvis_v0.1.onnx` (extra model) | same as `alexa` |
-  | `assistant` | the profile's `hey_<id>.onnx` (main model) | command → run; more than 2 words without command → `FALSE_ALARM`; else `LAUNCH` |
+  | `assistant` | the profile's `hey_<id>.onnx` (main model) | command → run; more than 2 words without command → `NOT_UNDERSTOOD` if they look like a command, else `FALSE_ALARM`; else `LAUNCH` |
   | `off` | nothing, mic closed (`waitForTrigger()`) | – |
 
   `Prefs.isCommandWord(mode)` = `alexa`/`hey_jarvis`; `Prefs.commandWordModel(mode)` = `"<mode>_v0.1.onnx"` or null.
@@ -154,17 +154,23 @@ options: --assistant claude|chatgpt   --lang de|en   --place "<city>"   --device
   mic closed like `off` (`<model> (missing)`), no error state. The app's "Wake word" choice writes the pref; the
   threshold slider edits the active word's threshold.
 * **Decision after a trigger** (`WakeDecision.kt`, plain Kotlin, tested by `WakeDecisionTest.kt`):
-  `decide(mode, source: WAKE_WORD|BUTTON, cmd, hasAction)` → `RUN_COMMAND` | `FALSE_ALARM` | `QUIET` | `LAUNCH`.
-  Rules in order: `BUTTON` → `LAUNCH`; command → `RUN_COMMAND`; command-word mode: blank/null → `QUIET`, else
-  `FALSE_ALARM`; `off` → `QUIET`; `assistant`: more than `FALSE_ALARM_WORDS` (2) words → `FALSE_ALARM`, else `LAUNCH`.
-  `QUIET` = log `<word> without a command -> nothing to do`, no tone, resume music we paused. Without a Vosk model a
-  command word plays nothing at all (no earcon). `launchAssistant` clears a pending manual trigger, so a button press
+  `decide(mode, source: WAKE_WORD|BUTTON, cmd, hasAction, looksLikeCommand)` → `RUN_COMMAND` | `NOT_UNDERSTOOD` |
+  `FALSE_ALARM` | `QUIET` | `LAUNCH`. `looksLikeCommand` = `CommandParser.looksLikeCommand(cmd)` (§5a). Rules in order:
+  `BUTTON` → `LAUNCH`; command → `RUN_COMMAND`; command-word mode: blank/null → `QUIET`, looks like a command →
+  `NOT_UNDERSTOOD`, else `FALSE_ALARM`; `off` → `QUIET`; `assistant`: more than `FALSE_ALARM_WORDS` (2) words →
+  `NOT_UNDERSTOOD` if they look like a command, else `FALSE_ALARM`; else `LAUNCH`. `decideHeard(mode, …)` applies the
+  command-word rules of `mode` (or `alexa`). `NOT_UNDERSTOOD` = say `NotUnderstood` (§5a). `QUIET` = log
+  `<word> without a command -> nothing to do`, no tone, resume music we paused. Without a Vosk model a command word
+  plays nothing at all (no earcon). `launchAssistant` clears a pending manual trigger, so a button press
   during the command capture cannot reopen the assistant after that session.
 * **Middle button** (`CenterButton.kt`): the key layout `/data/system/devices/keylayout/mtk-kpd.kl` (installed by phase
   `button`, content in `scripts/files/mtk-kpd.kl`: `key 114 VOLUME_DOWN`, `key 116 F12 WAKE`, `key 138 HELP`) maps the
   middle button (kernel `KEY_POWER`) to `F12`. `VoiceModeA11yService.onKeyEvent` passes keys to `CenterButton.onKey`,
-  which consumes only `F12`: released before 1 s → state `PAUSED`: end the session (reason `button`), otherwise high
-  earcon + `WakeWordService.triggerNow` (source `BUTTON`); held ≥ 1 s → `GLOBAL_ACTION_LOCK_SCREEN`.
+  which consumes only `F12`: released before 1 s → a timer or alarm rings (clock state `ringing`, else the last
+  `CLOCK_EVENT ringing`): `Clock.client.stopRinging()` and nothing else (log
+  `Center button -> stop the ringing <timer|alarm> (ok=…)`); otherwise state `PAUSED`: end the session (reason
+  `button`), otherwise high earcon + `WakeWordService.triggerNow` (source `BUTTON`); held ≥ 1 s →
+  `GLOBAL_ACTION_LOCK_SCREEN`.
 * Notification / app status while listening (`wakeStatus`): "Voice commands: %1$s · %2$s: middle button" /
   "Sprachbefehle: %1$s · %2$s: mittlere Taste", "Wake word: Hey %1$s" / "Wake-Word: Hey %1$s",
   "Wake word off · %1$s: middle button" / "Wake-Word aus · %1$s: mittlere Taste".
@@ -274,7 +280,9 @@ the `ClockClient` interface and data classes, `Evt.kt`) change only together wit
   `SpotifyPlayer` with strategies `S1` (clock media controller `playFromSearch`), `S2` (`MEDIA_PLAY_FROM_SEARCH`, cold
   start), `S3` (`spotify:search:<q>` + `VoiceModeA11yService.tapSpotifyPlay`: exact-name result first, top hit after
   3.5 s; "Play"/"Wiedergeben"/"Playlist wiedergeben", the unlabelled green button in the "Follow"/"Folgen" row, or the
-  first track after scrolling), `S4` (MusicBrainz artist id, only the name is sent → `spotify:artist:<id>` → tap);
+  first track after scrolling), `S4` (MusicBrainz artist id, only the name is sent → `spotify:artist:<id>` → tap; only
+  for `SearchKind.ARTIST` = an `ArtistMatcher` match or "Musik von …" / "music by …", else result `not_artist`; the
+  MusicBrainz lookup starts only when `S4` runs, never with the chain);
   order pref `spotify_strategies` (default `S3,S4`), taps allowed by `spotify_a11y` (default true), budget 22 s,
   success = Spotify now-playing `PLAYING` with new metadata, then home. Measured with Spotify 9.2 on the Spot: remote
   play requests (`MEDIA_PLAY_FROM_SEARCH`, `playFromSearch`/`playFromUri` on its session, the `:play` deep link) are
@@ -312,8 +320,10 @@ the `ClockClient` interface and data classes, `Evt.kt`) change only together wit
   (suites `unit`, `heard`, `wav`, `wav_wake`, `spotify`, `clock`, `prompts`, `all`; cases in
   `scripts/test/cases.<lang>.tsv`, checked by `scripts/test/assert.py`; restores volume, wake mode, language,
   play/pause, timer and alarm), `scripts/test/render-utterances.sh` (test speech with macOS `say` or Piper, local
-  only), `scripts/spike-spotify.sh` (Spotify strategy measurements). Measured on the Spot 2026-11-29: heard DE 87/90
-  (3 = log-buffer issue of the harness, fixed), EN 76/76, clock 11/11, prompts 34/34.
+  only), `scripts/spike-spotify.sh` (Spotify strategy measurements). Measured on the Spot 2026-11-29 (Spotify 9.2,
+  small German Vosk model, macOS voice "Anna" for the WAVs): heard DE 90/90, EN 76/76, clock DE 32/32, prompts 34/34,
+  wav DE 81/89, wav_wake DE 82/89 (misses: English artist and song names spoken by a German voice), Spotify starts
+  6–13 s.
 * **Prefs**: `Prefs.sp(ctx)` is `internal`; each package keeps its own prefs object on top of it. Speech: `speech_on`,
   `speech_mode`, `speech_gain`. Media (`MediaPrefs`): `spotify_strategies`, `spotify_a11y`, `artist_favourites`,
   `media_stations`, `media_premute_index`. Audio prompts (`.opus`) are stored uncompressed in the APK like the `.onnx`

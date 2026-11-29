@@ -101,7 +101,7 @@ Timers and alarms are set by voice (chapter 6) and live in Spot Clock.
 When one goes off, Spot Clock brings its face to the front:
 
 - It shows **pulsing orange rings**, the word **TIMER** or **ALARM**, the time, a big **Stop** button and, for alarms, **Snooze** (9 minutes). Below, the hint `Say “Alexa, stop”` with the command word of Spot Voice (in mode `hey_jarvis` it says "Hey Jarvis"); without a command word, "Tap to stop".
-- The Spot's default alarm sound plays in a loop. It starts at a quarter of the volume and gets louder over 30 seconds. Music that was playing pauses and comes back afterwards. While Spot Voice listens to a command, the sound turns down so that your "stop" is understood.
+- The Spot's default alarm sound plays in a loop. It starts at a quarter of the volume and gets louder over 30 seconds. Music that was playing pauses and comes back afterwards. While Spot Voice listens to a command, the sound turns down for at most 15 seconds so that your "stop" is understood.
 - An alarm rings for at most **10 minutes** (then it shows as missed), a timer for at most **3 minutes**.
 - A notification says "Timer finished" or "Alarm", with Stop (and Snooze) buttons and the hint `Tap the clock or say “Alexa, stop”`.
 

@@ -217,6 +217,7 @@ Ohne Installer: In der App Spot Voice unter **„Wake-Word“** Alexa, Hey Jarvi
 
 | Du … | Was passiert |
 |---|---|
+| drückst kurz, während ein Timer oder Wecker klingelt | Das Klingeln hört auf, und nichts öffnet sich. Das hat Vorrang vor den Zeilen darunter. |
 | drückst kurz, und kein Gespräch läuft | Ein Gespräch beginnt: hoher Piepton, der Assistent öffnet sich im Sprachmodus in einem neuen Chat. Es gibt keine Prüfung auf einen Sprachbefehl: Sprich, sobald der Sprachbildschirm offen ist. |
 | drückst kurz während eines Gesprächs | Das Gespräch endet (fallender Doppelton), auch in der Pause. Der Spot kehrt zur Uhr zurück. |
 | hältst sie 1 Sekunde gedrückt | Der Bildschirm geht aus, wie bisher bei der Ein/Aus-Taste. Ein laufendes Gespräch endet. |

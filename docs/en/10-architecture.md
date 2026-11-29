@@ -198,11 +198,11 @@ number `sid` ([Testing on the Spot](#testing-on-the-spot)).
    Timer auf", "play") waits up to 4 s more and is joined with the next one; 8 s at most.
 3. **Grammar pass**: the samples of the utterance stay in memory (`PcmBuffer`, never written). If the first pass gives
    no command (or only a one-word station such as "radio shop"), Vosk decodes the same samples again with a grammar of
-   the command words (`CommandGrammar`: 552 German and 324 English words plus `[unk]`, all checked against the model
-   vocabularies). `GrammarPass.judge` takes the second text only if it has no `[unk]`, parses to an action without a
-   free-form name (never `PlaySearch` or `Radio(station)`), has at most one word more and re-reads the first pass
-   (one word always; two or three words share a key word; longer texts share at least half the words). Audio longer
-   than 6 s or a first pass of more than 10 words is not decoded again. Log:
+   the command words (`CommandGrammar`: 552 German and 324 English words including `[unk]`, all checked against the
+   model vocabularies). `GrammarPass.judge` takes the second text only if it has no `[unk]`, parses to an action
+   without a free-form name (never `PlaySearch` or `Radio(station)`), has at most one word more and re-reads the first
+   pass (one word always; two or three words share a key word; longer texts share at least half the words). Audio
+   longer than 6 s or a first pass of more than 10 words is not decoded again. Log:
    `Grammar pass: 'heimat fünf minuten' -> 'timer fünf minuten' (accepted: …) … ms for … ms of audio`.
 4. **Decide** (`handle`): `CommandParser.parseHeard` tries the best text, then the alternatives, and returns the
    action and the text that parsed. Then `WakeDecision` (rules above).
@@ -265,8 +265,13 @@ set and stays for quick test renders. `render.py` only accepts voices under CC0,
 
 `media/MediaActions` handles music, radio, volume and the sleep timer.
 
-- **Routing** (`PlayRouter`): "play X" goes to a known station, to radio-browser.info with the strict rule (exact
-  name, at least 20 votes) and then Spotify, or straight to Spotify; "play radio" resumes the radio. Log:
+- **Routing** (`PlayRouter`, from the name alone, without the network): "play radio" resumes the radio
+  (`RADIO_RESUME`). `ALBUM`, `SONG`, `PLAYLIST` and `ARTIST` searches go to Spotify. For `ANY`: a stored station plays
+  (`RADIO`); an exact artist match (score ≥ 0.99) goes to Spotify; a name that looks like a station (a station word
+  such as radio, fm, welle, antenne, sender, a broadcaster such as swr, bbc, bigfm, or a code such as `swr3`) goes to
+  radio-browser.info with the forgiving rule and never to Spotify (`RADIO`); a name whose only hint is a digit goes to
+  the strict rule (exact name, at least 20 votes) and then Spotify (`RADIO_OR_SPOTIFY`), or to Spotify when a fuzzy
+  artist match exists; everything else goes to Spotify (`SPOTIFY`). Log:
   `Play '<query>' -> RADIO|RADIO_OR_SPOTIFY|SPOTIFY|RADIO_RESUME (N ms)`.
 - **Artist names** (`ArtistMatcher`, `Phonetics`, `ArtistStore`): for `ANY` and `ARTIST` searches the heard text and
   the Vosk alternatives are compared by sound with the artist list: about 1500 seed artists (`assets/artists/seed.txt`,
@@ -279,7 +284,8 @@ set and stays for quick test renders. `render.py` only accepts voices under CC0,
   `spotify:search:<query>` and let `VoiceModeA11yService.tapSpotifyPlay` open the best result (exact name first, after
   3.5 s the top hit) and press play (a "Play" / "Wiedergeben" / "Playlist wiedergeben" button, the unlabelled green
   button in the row with "Follow" / "Folgen", or the first track after scrolling), `S4` = MusicBrainz artist id (only
-  the name is sent) → `spotify:artist:<id>` → the same tap. Success = a now-playing report of Spotify in state
+  the name is sent) → `spotify:artist:<id>` → the same tap. `S4` runs only for `SearchKind.ARTIST` (an `ArtistMatcher`
+  match or "play music by …"; otherwise it logs `not_artist`), and the MusicBrainz lookup starts only when `S4` runs. Success = a now-playing report of Spotify in state
   `PLAYING` with new metadata (without reports: other music active for 1 s); then back to the clock. Measured on the
   Spot with Spotify 9.2: `S1`, `S2` and the `spotify:artist:<id>:play` link are ignored by Spotify; `S3` starts artists,
   albums, songs and playlists in 6–13 s. The pref `spotify_a11y` (`SET_MEDIA --ez spotify_a11y false`, or the app
@@ -330,7 +336,9 @@ because a key layout file replaces the default one for its device. Android does 
 `VoiceModeA11yService` asks for key events (`flagRequestFilterKeyEvents`, `canRequestFilterKeyEvents`) and passes
 every key to `CenterButton.onKey`, which consumes only `F12`:
 
-- Released before 1 s: if a conversation runs (state `PAUSED`), `EchoGuard.endFromStopWord("button")`
+- Released before 1 s while a timer or alarm rings: `Clock.client.stopRinging()` and nothing else
+  (log `Center button -> stop the ringing timer|alarm (ok=…)`).
+- Released before 1 s otherwise: if a conversation runs (state `PAUSED`), `EchoGuard.endFromStopWord("button")`
   (log `Center button -> end conversation`); otherwise the high earcon and `WakeWordService.triggerNow`
   (log `Center button -> start conversation`), which reaches the worker as a manual trigger with source `BUTTON`.
 - Held for 1 s or longer: `GLOBAL_ACTION_LOCK_SCREEN` (log `Center button held -> screen off`).
@@ -440,10 +448,11 @@ hand, see [chapter 5](05-voice-assistant.md#echo-cancellation-talking-over-the-a
 
 A foreground service (type `mediaPlayback`) with a `MediaPlayer` and a `MediaSession`. Because it has a media session,
 the media keys (pause, resume) work as for Spotify, and Spot Clock shows the station name and logo on its now-playing
-face. `RadioBrowser` searches radio-browser.info by name (country of the command language first, then worldwide).
-It asks several servers of the directory in turn (`de1`, `de2`, `fi1`, `at1`, `all.api.radio-browser.info`) with
-short timeouts, at most 7.5 s per lookup; when none answers, the Spot says "no internet". "play X" only plays a station
-whose name matches exactly and that has at least 20 votes; otherwise Spotify searches for X. `StationStore` keeps the
+face. `RadioBrowser` searches radio-browser.info by name in one worldwide query (the 40 most-voted matches); within
+each rule, stations from the country of the command language come first, then the most votes. It asks several
+servers of the directory in turn (`de1`, `de2`, `fi1`, `at1`, `all.api.radio-browser.info`) with short timeouts, at
+most 7.5 s per lookup; when none answers, the Spot says "no internet". Which "play X" requests reach the directory,
+and with which rule, `PlayRouter` decides (see [Media](#media-spotify-and-radio)). `StationStore` keeps the
 last 12 stations in the app's prefs: a known name plays without a lookup, "radio on" (`RadioResume`) plays the last one,
 "next station" (`RadioNext`) cycles through them. While a command is captured, the radio only ducks. A short loss of
 audio focus mutes it, a permanent one (another music app) ends it.
@@ -454,7 +463,7 @@ All broadcasts name the target package. Sent by Spot Voice:
 
 | Broadcast | To | Extras | Meaning |
 |---|---|---|---|
-| `ai.pocket.heyclaude.STATE` | `ai.pocket.spotclock` | `state` = `off` / `listening` / `active`, `assistant` = display name, `wake` = command word for the ringing hint ("Alexa", "Hey Jarvis", empty) | centre cap of the clock; `active` also ducks a ringing alarm |
+| `ai.pocket.heyclaude.STATE` | `ai.pocket.spotclock` | `state` = `off` / `listening` / `active`, `assistant` = display name, `wake` = command word for the ringing hint ("Alexa", "Hey Jarvis", empty) | centre cap of the clock; `active` also ducks a ringing timer or alarm, for at most 15 s after the last `STATE` |
 | `ai.pocket.spotclock.TIMER` | `ai.pocket.spotclock` | `seconds` (long, 0 = cancel) | timer (fallback when the clock API is missing) |
 | `ai.pocket.spotclock.ALARM` | `ai.pocket.spotclock` | `hour`, `minute`, `repeat` (int, `hour -1` = cancel) | alarm (fallback) |
 | `ai.pocket.spotclock.STOP_RINGING` | `ai.pocket.spotclock` | none | stop a ringing timer or alarm (fallback) |
@@ -469,7 +478,8 @@ only apps signed with the same key can use the peer broadcasts and the clock API
 (`scripts/build-apps.sh` checks that both APKs carry the same certificate). Every debug and settings broadcast needs
 `android.permission.DUMP`: `adb shell` has it, other apps do not, so the installer and the adb commands in these docs
 keep working. `QUERY_STATE`, `RESUME` from the accessibility service and `CLOCK_EVENT` go through the SPOT receiver;
-`RESUME` also works from adb.
+`RESUME` also works from adb. Spot Clock accepts `STATE` only from holders of `ai.pocket.permission.SPOT` (Spot Voice)
+or `android.permission.DUMP` (adb), so no other app can keep a ringing alarm quiet.
 
 Received by Spot Voice (`adb shell am broadcast -p ai.pocket.heyclaude -a ai.pocket.heyclaude.<ACTION> …`):
 
@@ -513,7 +523,7 @@ Package `ai.pocket.spotclock`, label "Spot Clock" (German "Spot-Uhr"). It is the
 | `Weather` | Open-Meteo forecast (no key) for the stored coordinates; at most every 15 minutes, retry after 60 s, cached for restarts. WMO weather code → label and icon. No default location. |
 | `Moon` | moon phase from a reference new moon (2000-01-06 18:14 UTC) and the mean synodic month. |
 | `NowPlayingService`, `NowPlaying` | a notification listener, because that is what Android requires to read other apps' media sessions. Reads title, artist, cover and position only; notifications are ignored. The face stays for 20 s after a pause. |
-| `Timers`, `AlarmFire`, `BootReceiver`, `RingService` | one timer, one alarm (with a repeat day mask) and one snooze, set through `ClockApi` or broadcast, fired by `AlarmManager` (exact, allowed while idle). After boot, an app update or a change of time or time zone they are scheduled again; a one-off alarm that passed while the Spot was off shows as missed. `RingService` takes transient audio focus (music pauses and comes back), ramps the alarm sound from 25 % to 100 % over 30 s, ducks to 15 % while Spot Voice listens (`STATE active`), rings at most 10 min (alarm) or 3 min (timer) and brings the clock to the front. |
+| `Timers`, `AlarmFire`, `BootReceiver`, `RingService` | one timer, one alarm (with a repeat day mask) and one snooze, set through `ClockApi` or broadcast, fired by `AlarmManager` (exact, allowed while idle). After boot, an app update or a change of time or time zone they are scheduled again; a one-off alarm that passed while the Spot was off shows as missed. `RingService` takes transient audio focus (music pauses and comes back), ramps the alarm sound from 25 % to 100 % over 30 s, ducks to 15 % while Spot Voice listens (`STATE active`, at most 15 s after the last `STATE`), rings at most 10 min (alarm) or 3 min (timer) and brings the clock to the front. |
 | `ClockDream` | the same face as a `DreamService` (screensaver). |
 | `ClockActivity` | the clock as an activity (home or app), takes the location (`--es lat --es lon --es place`), sets the brightness. A tap stops ringing, opens the apps screen (as home) or closes the clock (as app). |
 | `AppsActivity` | apps screen in the clock's look; favourites first (Claude, ChatGPT, Spotify, Spot Voice, Aurora, Settings), "Back to clock" button. |
@@ -620,6 +630,12 @@ The line `Signer #1 certificate SHA-256 digest` must read
 > Android only updates an app with the same signature. Switching between the release APK and a self-built one
 > (debug key) needs an uninstall first; the installer offers it, but the app's settings and its accessibility
 > permission are lost and must be set again (`./install.sh voice` does that).
+>
+> Both apps also declare the signature permission `ai.pocket.permission.SPOT`, so Spot Voice and Spot Clock must have
+> the same signer: both from the release, or both with `--from-source`. If they differ, Android refuses the second one
+> (`INSTALL_FAILED_DUPLICATE_PERMISSION`); uninstalling that app does not help, because the other one holds the
+> permission. The installer explains this and offers to uninstall the other app (default: no); then install that one
+> again the same way (`./install.sh clock` or `./install.sh voice`, with `--from-source` if you build).
 
 ## Android 11 constraints and how we deal with them
 
@@ -682,8 +698,11 @@ scripts/test-voice.sh unit                     # the JVM unit tests, no Spot nee
 | `all` | all of them |
 
 On the Spot the suites play audio and set timers and alarms, so the script asks first (`[y/N]`, `--yes` answers yes)
-and `--dry-run` only prints the commands. It switches the wake mode to `alexa` and sets a moderate volume; at the end
-it restores volume, wake mode, command language, play/pause, timer and alarm and deletes its test folder on the Spot.
+and `--dry-run` only prints the commands. It switches the wake mode to `alexa` and turns the music volume down to
+index 1 (`--loud`: 40 % of the maximum), and back to that right after every volume case. The checks read the `EVT`
+log lines and the system state (volume, media session, the clock's API), not the sound, so the low volume does not
+change the results. At the end it restores volume, wake mode, command language, play/pause, timer and alarm and
+deletes its test folder on the Spot.
 Logs go to `.state/test-logs/` (local, never committed). `scripts/test/render-utterances.sh` speaks the test phrases
 with macOS `say` (default) or Piper (`--engine piper`) into 16 kHz WAV files under `.state/test-audio/`; no real voice
 is recorded, and nothing is sent to the Spot until a `wav` suite pushes the files.
@@ -692,9 +711,9 @@ is recorded, and nothing is sent to the Spot until a `wav` suite pushes the file
 Spotify state (not running, idle, playing), and suggests the strategy order for `SET_MEDIA`. It plays music and
 sends only artist names to MusicBrainz.
 
-Results on a real Spot (2026-11-29): `heard` English 76 of 76, German 87 of 90 (the three misses were a log-buffer
-problem of the test script, since fixed), `clock` 11 of 11, `prompts` 34 of 34. The results of the `wav` suites are
-in [chapter 6](06-voice-commands.md#check).
+Results on a real Spot (2026-11-29): `heard` German 90 of 90, English 76 of 76; `clock` (German) 32 of 32; `prompts`
+34 of 34; `wav` 81 of 89 and `wav_wake` 82 of 89 (German cases, macOS voice "Anna", small German Vosk model; the misses
+are English artist and song names spoken by a German voice). Details in [chapter 6](06-voice-commands.md#check).
 
 ## Contributing
 

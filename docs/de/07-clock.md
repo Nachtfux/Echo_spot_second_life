@@ -103,7 +103,7 @@ Timer und Wecker stellst du per Stimme (Kapitel 6). Sie wohnen in Spot Clock.
 Läuft einer ab, holt Spot Clock ihr Zifferblatt nach vorn:
 
 - Es zeigt **pulsierende orange Ringe**, das Wort **TIMER** oder **WECKER**, die Uhrzeit, einen großen Button **Stopp** und bei Weckern **Schlummern** (9 Minuten). Darunter steht der Hinweis `Sag: „Alexa, stopp“` mit dem Befehlswort von Spot Voice (im Modus `hey_jarvis` steht dort „Hey Jarvis“); ohne Befehlswort „Tippen zum Stoppen“.
-- Der Standard-Alarmton des Spot spielt in Schleife. Er beginnt mit einem Viertel der Lautstärke und wird innerhalb von 30 Sekunden lauter. Musik, die lief, pausiert und spielt danach weiter. Während Spot Voice auf einen Befehl hört, wird der Ton leiser, damit dein „stopp“ verstanden wird.
+- Der Standard-Alarmton des Spot spielt in Schleife. Er beginnt mit einem Viertel der Lautstärke und wird innerhalb von 30 Sekunden lauter. Musik, die lief, pausiert und spielt danach weiter. Während Spot Voice auf einen Befehl hört, wird der Ton höchstens 15 Sekunden lang leiser, damit dein „stopp“ verstanden wird.
 - Ein Wecker klingelt höchstens **10 Minuten** (danach gilt er als verpasst), ein Timer höchstens **3 Minuten**.
 - Eine Benachrichtigung meldet „Timer abgelaufen“ bzw. „Wecker“, mit den Buttons Stopp (und Schlummern) und dem Hinweis `Tippe auf die Uhr oder sag „Alexa, stopp“`.
 

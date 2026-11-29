@@ -107,7 +107,7 @@ Words like "please", "can you", "could you", "just", "for me", "on Spotify" and 
 
 | You say | What happens |
 |---|---|
-| "play Queen", "play Queen on Spotify", "play some jazz", "play songs by Adele", "play music by the Rolling Stones", "put on …", "listen to …" | A radio station with exactly that name, if one exists (see [Internet radio](#internet-radio-how-stations-are-found)); otherwise Spotify ([Spotify](#spotify)). |
+| "play Queen", "play Queen on Spotify", "play some jazz", "play songs by Adele", "play music by the Rolling Stones", "put on …", "listen to …" | Spotify ([Spotify](#spotify)). Only a name that looks like a station ("play SWR3", "play BBC Radio 1") or a station you played before goes to the radio (see [Internet radio](#internet-radio-how-stations-are-found)). |
 | "play the album Thriller by Michael Jackson", "play the song Bohemian Rhapsody", "play the playlist chill vibes" | Spotify: that album, song or playlist. |
 | "pause", "stop", "stop the music", "pause the music", "be quiet", "stop playing" | Pause (any player). Also stops a ringing timer or alarm. |
 | "resume", "continue", "play", "play some music", "keep playing", "unpause", "music on" | Play / continue. |
@@ -204,7 +204,7 @@ Set the command language to German first. Filler words such as "bitte", "mal", "
 
 | You say (German) | What happens |
 |---|---|
-| „spiel Queen", „spiel Queen auf Spotify", „spiele Musik von Queen", „spiel bitte die Beatles", „spiel Kings of Leon" | A radio station with exactly that name, if one exists; otherwise Spotify. |
+| „spiel Queen", „spiel Queen auf Spotify", „spiele Musik von Queen", „spiel bitte die Beatles", „spiel Kings of Leon" | Spotify. Only a name that looks like a station („spiel SWR3", „spiel Antenne Bayern") or a station you played before goes to the radio. |
 | „spiel das Album Thriller von Michael Jackson", „spiel das Lied Yellow von Coldplay", „spiel die Playlist entspannen" | Spotify: that album, song or playlist. |
 | „Pause", „stopp", „stop", „anhalten", „halt", „Ruhe", „aus", „Musik aus" | Pause. Also stops a ringing timer or alarm. |
 | „weiter", „weiterspielen", „fortsetzen", „Musik", „Musik an", „spiel Musik", „spiel weiter" | Play / continue. |
@@ -247,7 +247,7 @@ A sentence that starts with „spiel" is always music: „spiel Zurück zum Glü
 | „wie lange noch", „wie lange läuft der Timer noch" | Says the time left. |
 | „Timer aus", „Timer abbrechen", „Timer stopp", „Timer stoppen", „Timer löschen", „lösche den Timer", „stoppe den Timer", „brich den Timer ab" | Cancels the running timer. |
 
-The parser also accepts the words „Countdown", „Stoppuhr" and „Kurzzeitwecker" (and the common mis-hearings „Teimer", „Taimer"). The longest timer is 24 hours.
+The parser also accepts the words „Countdown", „Eieruhr", „Stoppuhr" and „Kurzzeitwecker". The longest timer is 24 hours.
 
 ### Alarm (Wecker)
 
@@ -305,10 +305,15 @@ Stations come from [radio-browser.info](https://www.radio-browser.info/), a free
    | "k e x p" | `kexp` |
 
    The Spot searches with and without spaces (`swr 3` and `swr3`).
-2. **Country first.** German commands search German stations first. English commands search the country of the Spot's language setting first (for `en-US`: the USA). If nothing is found there, it searches worldwide.
+2. **One worldwide search, your country first.** The Spot asks the directory once, worldwide, for the 40 most popular stations whose name contains the search text. In each rule below, stations from your country come first: German stations for German commands; for English commands, the country of the Spot's language setting (for `en-US`: the USA).
 3. **Picking the station.**
    - "**radio** …" (or „Radio …"): a station whose name matches exactly, ignoring case, spaces and punctuation. Otherwise the most popular station whose name starts with your words. Otherwise the most popular search result. If there is nothing at all, the Spot says "Sorry, I couldn't find that station." If no server of the directory answers, it says "I'm not connected to the internet right now."
-   - "**play** …" (or „spiel …"): a station only if its name matches **exactly** and at least **20** radio-browser.info users voted for it. Otherwise the request goes to Spotify. So „spiel SWR3" can play the well-known station, while "play Queen" goes to Spotify. When you want the radio, say "radio …".
+   - "**play** …" (or „spiel …"): the Spot decides from the name alone, without asking the directory:
+     - A name with a station word or a broadcaster in it ("radio", "FM", "Welle", "Antenne", "Sender", SWR, WDR, NDR, BBC, bigFM, 1LIVE and the like, or a code such as `swr3`) is searched like "radio …". It never goes to Spotify; if no station is found, the Spot says "Sorry, I couldn't find that station."
+     - A name with digits but no station word: a station only if its name matches **exactly** and at least **20** radio-browser.info users voted for it. Otherwise the request goes to Spotify.
+     - Everything else goes straight to Spotify. So „spiel SWR3" plays the station, while "play Queen" and also "play Fritz" (a station without a station word) go to Spotify. When you want the radio, say "radio …".
+
+     A station you played before plays right away. An artist whose name is exactly in the artist list (see [Spotify](#spotify)) goes to Spotify even with a station word in it. "play music by …" and "play the album / song / playlist …" always go to Spotify.
 
 The Spot remembers the last 12 stations you played (only on the Spot). A station it knows starts without asking the directory again, "radio on" plays the last one, and "next station" switches through them. Without any known station both answer "Sorry, I couldn't find that station."
 
@@ -339,7 +344,7 @@ Requirements:
 3. Its accessibility service presses play on that page: the "Play" button ("Wiedergeben" or "Playlist wiedergeben" in the German app), the green play button in the row with "Follow", or the first track after scrolling.
 4. As soon as Spotify's media session plays new music, the Spot goes back to the clock. Success is silent: the music is the answer.
 
-Measured on the Spot: artists, albums, songs and playlists start in 6 to 13 seconds. If that fails, a fallback looks the artist up on [MusicBrainz](https://musicbrainz.org/) (only the artist name is sent; MusicBrainz often answers "busy", HTTP 503), opens the artist page in Spotify and presses play there. After 22 seconds without music the Spot says "I couldn't play that on Spotify." What exactly Spotify finds for your words is decided by the Spotify app.
+Measured on the Spot: artists, albums, songs and playlists start in 6 to 13 seconds. If that fails and you asked for an artist (a name from the artist list, or "play music by …"), a fallback looks the artist up on [MusicBrainz](https://musicbrainz.org/), opens the artist page in Spotify and presses play there. Only the artist name is sent, and only when this fallback actually runs; songs, albums, playlists and other words never go to MusicBrainz. MusicBrainz often answers "busy" (HTTP 503). After 22 seconds without music the Spot says "I couldn't play that on Spotify." What exactly Spotify finds for your words is decided by the Spotify app.
 
 **Artist names.** The small Vosk models often mishear names. Before the search, Spot Voice compares what it heard with about 1500 well-known artists (a list from [Wikidata](https://www.wikidata.org/), CC0, built into the app), with the artists it has seen playing on the Spot (stored only on the Spot) and with your favourites, by sound. A close match replaces the heard words, and the log shows it as `Artist: '<heard>' -> '<name>' (0.93)`. A name that the speech model does not know at all can still come out wrong; then say it the way the Spot understands it, or add the album or song ("play the album …").
 
@@ -351,7 +356,7 @@ Pause, resume, next, previous and volume work through the normal media controls,
 adb shell am broadcast -a ai.pocket.heyclaude.SET_MEDIA -p ai.pocket.heyclaude --ez spotify_a11y false
 ```
 
-Then the accessibility service taps nothing in Spotify, and because Spotify ignores remote play requests, "play …" usually ends with "I couldn't play that on Spotify." `--ez spotify_a11y true` switches the taps on again. The order of the start methods is set with `--es spotify_strategies "S3,S4"` (S3 = Spotify's search with taps, S4 = the MusicBrainz fallback; see [chapter 10](10-architecture.md#media-spotify-and-radio)).
+Then the accessibility service taps nothing in Spotify, and because Spotify ignores remote play requests, "play …" usually ends with "I couldn't play that on Spotify." `--ez spotify_a11y true` switches the taps on again. The order of the start methods is set with `--es spotify_strategies "S3,S4"` (S3 = Spotify's search with taps, S4 = the MusicBrainz fallback, only for artists; see [chapter 10](10-architecture.md#media-spotify-and-radio)).
 
 If Spotify is not installed, the Spot says "I couldn't play that on Spotify." as well.
 
@@ -449,7 +454,11 @@ The spoken answers need no installer step: the clips are part of the app. Spotif
 3. Say "Alexa" (in mode `assistant`: "Hey Claude"), wait for the beep, and say "set a timer for one minute". You hear "Okay, timer for one minute.", and an orange arc appears on the clock's rim. After a minute it rings; tap Stop.
 4. Without speaking, use the `COMMAND` broadcast from the tips above and read the log.
 
-**Tested on a real Spot** (2026-11-29, with [`scripts/test-voice.sh`](10-architecture.md#testing-on-the-spot)): the English text cases 76 of 76, the German ones 87 of 90 (the three misses were a log-buffer problem of the test script, since fixed), the clock cases 11 of 11 and every kind of spoken answer (34 of 34). TODO(lead): results with synthetic speech (suites `wav` and `wav_wake`).
+**Tested on a real Spot** (2026-11-29, with [`scripts/test-voice.sh`](10-architecture.md#testing-on-the-spot), Spotify 9.2):
+
+- **Text cases** (they skip the microphone and the speech recognition): German 90 of 90, English 76 of 76. The German timer and alarm cases 32 of 32, every kind of spoken answer 34 of 34.
+- **Synthetic speech** (the German cases spoken by the macOS voice "Anna", through the small German Vosk model): 81 of 89, and 82 of 89 with the wake word "Alexa" in front. The misses are English artist and song names spoken by a German voice, for example "Ed Sheeran" → „engagieren" and "Bohemian Rhapsody" → „buslinien rhapsodie".
+- **Spotify** started artists, albums, songs and playlists in 6–13 s.
 
 ---
 

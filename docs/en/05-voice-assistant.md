@@ -217,6 +217,7 @@ Without the installer: in the Spot Voice app choose **Wake word** → Alexa, Hey
 
 | You … | What happens |
 |---|---|
+| press it briefly while a timer or alarm rings | The ringing stops, and nothing opens. This comes first, before the rows below. |
 | press it briefly, no conversation running | A conversation starts: high beep, the assistant opens in voice mode in a new chat. There is no command check: talk once the voice-mode screen is open. |
 | press it briefly during a conversation | The conversation ends (falling double beep), also while it is parked. The Spot returns to the clock. |
 | hold it for 1 second | The screen goes off, as with the power button before. A running conversation ends. |

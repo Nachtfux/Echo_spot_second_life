@@ -76,6 +76,7 @@ Nützliche Zeilen:
 | `Wake word detected (word=alexa, score=0.83, threshold=0.5, frames=3)` | Das Wake-Word hat ausgelöst. `word=` nennt das Wort: in den Modi `alexa` und `hey_jarvis` das Befehlswort, sonst das Modell des Assistenten. |
 | `Wake word off: mic closed, waiting for the button` | Wake-Modus `off`: Das Mikrofon bleibt zu, bis die mittlere Taste ein Gespräch startet. |
 | `Center button -> start conversation` / `Center button -> end conversation` / `Center button held -> screen off` | Die mittlere Taste (nach `./install.sh button`). Auf einen Start folgt `Manual trigger`. |
+| `Center button -> stop the ringing timer (ok=true)` | Die mittlere Taste hat einen klingelnden Timer (oder `alarm`, einen Wecker) gestoppt; es beginnt kein Gespräch. |
 | `Command heard: '…'` | Was die Offline-Spracherkennung nach dem Wake-Word verstanden hat. |
 | `Grammar pass: '…' -> '…' (accepted: …)` | Der zweite Erkennungsdurchgang mit den Befehlswörtern hat einen verhörten Befehl richtig gelesen (`rejected: …` = die erste Lesart bleibt). |
 | `Word without a command -> nothing to do` | Modi `alexa` und `hey_jarvis`: Das Wort hat ausgelöst, aber danach wurde nichts gesagt (oder es fehlt das Vosk-Modell). Kein Ton, nichts öffnet sich. |
@@ -544,7 +545,9 @@ verify zeigt `✗ Bedienungshilfe aktiviert`; die App Spot Voice zeigt „Bedien
 - Spot Voice wurde **deinstalliert und neu installiert**, zum Beispiel nachdem der Installer
   `Ein älteres ai.pocket.heyclaude mit anderer Signatur ist installiert.` gemeldet und du
   `Deinstallieren (seine Einstellungen gehen verloren) und neu installieren?` mit `J` beantwortet hast (das passiert, wenn
-  du zwischen der Release-APK und einer selbst gebauten wechselst).
+  du zwischen der Release-APK und einer selbst gebauten wechselst). Auch das Installieren von Spot Clock mit einer anderen
+  Signatur kann es entfernen: Der Installer fragt dann
+  `ai.pocket.heyclaude deinstallieren (seine Einstellungen gehen verloren) und ai.pocket.spotclock installieren?`.
 - Die Bedienungshilfe ist **abgestürzt**. Die Einstellungen markieren sie dann als nicht funktionsfähig.
 
 **Lösung:**
@@ -1029,13 +1032,18 @@ Alle Befehle: [Kapitel 6](06-voice-commands.md).
 ### Radiosender wird nicht gefunden
 
 Der Spot sagt „Diesen Sender habe ich leider nicht gefunden.“, und im Log steht `No station for '…' (…)`. Sender werden
-über ihren Namen bei [radio-browser.info](https://www.radio-browser.info) gesucht: Deutsche Befehle suchen zuerst unter
-deutschen Sendern, englische im Land der Spracheinstellung des Spot, danach weltweit.
+über ihren Namen bei [radio-browser.info](https://www.radio-browser.info) in einer weltweiten Suche gefunden; unter den
+Treffern kommen Sender aus dem Land der Befehlssprache zuerst (deutsche Befehle: Deutschland; englische Befehle: das
+Land der Spracheinstellung des Spot).
 
-1. Sag „Radio“ vor dem Namen („spiel Radio SWR drei“, „radio BBC one“). Mit nur „spiel <name>“ wird ein Sender nur
-   gewählt, wenn sein Name genau passt und er genug Stimmen hat; sonst sucht Spotify danach.
-2. Nimm den Namen so, wie er bei radio-browser.info steht. Buchstabiere bei Bedarf („s w r drei“).
-3. Mit Text testen und ins Log schauen:
+1. Sag „Radio“ vor dem Namen („spiel Radio SWR drei“, „radio BBC one“). Mit nur „spiel <name>“ fragt der Spot das
+   Verzeichnis nur, wenn der Name nach einem Sender aussieht (ein Senderwort wie „Radio“, „FM“ oder „Antenne“ oder eine
+   Rundfunkanstalt wie SWR oder BBC) oder Ziffern enthält; sonst sucht Spotify danach. Die Log-Zeile
+   `Play '…' -> RADIO|RADIO_OR_SPOTIFY|SPOTIFY` zeigt die Wahl.
+2. Eine Band mit einem Senderwort im Namen („spiel Welle Erdball“) kann als Sender gesucht werden und hier enden. Sag
+   „spiel Musik von …“ („play music by …“): Das geht immer an Spotify.
+3. Nimm den Namen so, wie er bei radio-browser.info steht. Buchstabiere bei Bedarf („s w r drei“).
+4. Mit Text testen und ins Log schauen:
 
    ```bash
    adb shell am broadcast -a ai.pocket.heyclaude.COMMAND -p ai.pocket.heyclaude --es text "radio s w r drei"   # deutsche Befehle
@@ -1045,9 +1053,9 @@ deutschen Sendern, englische im Land der Spracheinstellung des Spot, danach welt
 
    Ein gefundener Sender spielt sofort; `Radio: <name> <stream>` im Log zeigt, welcher es ist.
 
-4. Der Spot sagt „Ich habe gerade keine Verbindung zum Internet.“, und das Log zeigt `radio-browser <Server> failed: …`
+5. Der Spot sagt „Ich habe gerade keine Verbindung zum Internet.“, und das Log zeigt `radio-browser <Server> failed: …`
    für jeden Server: Der Spot hat kein Internet, oder das Verzeichnis ist nicht erreichbar.
-5. „Radio an“ oder „nächster Sender“ antworten „Diesen Sender habe ich leider nicht gefunden.“? Sie nehmen nur Sender,
+6. „Radio an“ oder „nächster Sender“ antworten „Diesen Sender habe ich leider nicht gefunden.“? Sie nehmen nur Sender,
    die du schon einmal gehört hast. Frag einmal nach einem Sender mit Namen („Radio SWR drei“).
 
 <a id="spotify-does-not-play"></a>
@@ -1070,6 +1078,7 @@ deutschen Sendern, englische im Land der Spracheinstellung des Spot, danach welt
    | `"result":"disabled"` | Das Tippen in Spotify ist aus, oder die Bedienungshilfe läuft nicht. Schalte in der App Spot Voice **Spotify automatisch bedienen** ein, oder `adb shell am broadcast -a ai.pocket.heyclaude.SET_MEDIA -p ai.pocket.heyclaude --ez spotify_a11y true`; die Bedienungshilfe prüft `./install.sh verify`. |
    | `"result":"no_button"` oder `"timeout"` | Der Abspiel-Button wurde nicht gefunden, oder Spotify hat nicht rechtzeitig gestartet (der ganze Versuch hat 22 s). Vielleicht verdeckt ein Spotify-Dialog (Anmeldung, Update, Angebot) die Seite: Öffne Spotify einmal auf dem Spot und schließ ihn. |
    | `"strategy":"S4"` mit `"result":"no_artist"` | Der Ersatzweg hat bei MusicBrainz keinen Künstler gefunden (es antwortet oft mit 503 = ausgelastet). Versuch es später noch einmal, oder nenn das Album oder das Lied („spiel das Album …“). |
+   | `"strategy":"S4"` mit `"result":"not_artist"` | Der Ersatzweg läuft nur für einen Künstler: einen Namen aus der Künstlerliste oder „spiel Musik von …“. Bei einem Lied, einem Album oder anderen Wörtern wird er übersprungen, und nichts geht an MusicBrainz. Meintest du einen Künstler, sag „spiel Musik von …“. |
 
 4. Es spielt der falsche Künstler? `Artist: '<gehört>' -> '<Name>'` zeigt eine Namenskorrektur. Sag den Namen
    deutlicher, oder nenn das Album oder das Lied; dann ist die Korrektur aus ([Kapitel 6](06-voice-commands.md#spotify)).

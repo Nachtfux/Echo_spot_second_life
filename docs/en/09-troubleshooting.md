@@ -71,6 +71,7 @@ Useful lines:
 | `Wake word detected (word=alexa, score=0.83, threshold=0.5, frames=3)` | The wake word fired. `word=` names the word that fired: the command word in the modes `alexa` and `hey_jarvis`, otherwise the assistant's model. |
 | `Wake word off: mic closed, waiting for the button` | Wake mode `off`: the microphone stays closed until the middle button starts a conversation. |
 | `Center button -> start conversation` / `Center button -> end conversation` / `Center button held -> screen off` | The middle button (after `./install.sh button`). A start is followed by `Manual trigger`. |
+| `Center button -> stop the ringing timer (ok=true)` | The middle button stopped a ringing timer (or `alarm`); no conversation starts. |
 | `Command heard: '…'` | What the offline speech recognition understood after the wake word. |
 | `Grammar pass: '…' -> '…' (accepted: …)` | The second recognition pass with the command words re-read a misheard command (`rejected: …` = the first reading stays). |
 | `Word without a command -> nothing to do` | Modes `alexa` and `hey_jarvis`: the word fired, but nothing was said after it (or there is no Vosk model). No tone, nothing opens. |
@@ -500,7 +501,8 @@ the log says `a11y=false`.
 - Spot Voice was **uninstalled and installed again**, for example after the installer said
   `An older ai.pocket.heyclaude with a different signature is installed.` and you answered `Y` to
   `Uninstall it (its settings are lost) and install again?` (this happens when you switch between the release APK
-  and a self-built one).
+  and a self-built one). Installing Spot Clock with a different signer can also remove it: the installer then asks
+  `Uninstall ai.pocket.heyclaude (its settings are lost) and install ai.pocket.spotclock?`.
 - The service **crashed**. Settings then marks it as not working.
 
 **Fix:**
@@ -962,13 +964,18 @@ All commands: [chapter 6](06-voice-commands.md).
 ### Radio station not found
 
 The Spot says "Sorry, I couldn't find that station." and the log says `No station for '…' (…)`. Stations are looked
-up by name on [radio-browser.info](https://www.radio-browser.info): German commands search German stations first,
-English commands the country of the Spot's language setting, then worldwide.
+up by name on [radio-browser.info](https://www.radio-browser.info) in one worldwide search; among the matches,
+stations from the country of the command language come first (German commands: Germany; English commands: the
+country of the Spot's language setting).
 
-1. Say "radio" before the name ("radio BBC one", "spiel Radio SWR drei"). With just "play <name>" a station is
-   only chosen if its name matches exactly and it has enough votes; otherwise Spotify searches for it.
-2. Use the name as it is listed on radio-browser.info. Spell letters if needed ("s w r drei").
-3. Test with text and look at the log:
+1. Say "radio" before the name ("radio BBC one", "spiel Radio SWR drei"). With just "play <name>" the Spot only asks
+   the directory when the name looks like a station (a station word such as "radio", "FM" or "Antenne", or a
+   broadcaster such as SWR or BBC) or contains digits; otherwise Spotify searches for it. The log line
+   `Play '…' -> RADIO|RADIO_OR_SPOTIFY|SPOTIFY` shows the choice.
+2. A band whose name contains a station word ("play Welle Erdball") can be searched as a station and end here. Say
+   "play music by …" („spiel Musik von …"): that always goes to Spotify.
+3. Use the name as it is listed on radio-browser.info. Spell letters if needed ("s w r drei").
+4. Test with text and look at the log:
 
    ```bash
    adb shell am broadcast -a ai.pocket.heyclaude.COMMAND -p ai.pocket.heyclaude --es text "radio bbc one"      # English commands
@@ -978,9 +985,9 @@ English commands the country of the Spot's language setting, then worldwide.
 
    A station that is found starts playing; `Radio: <name> <stream>` in the log shows which one.
 
-4. The Spot says "I'm not connected to the internet right now." and the log shows `radio-browser <server> failed: …`
+5. The Spot says "I'm not connected to the internet right now." and the log shows `radio-browser <server> failed: …`
    for every server: the Spot has no internet connection, or the directory is not reachable.
-5. "radio on" or "next station" answer "Sorry, I couldn't find that station."? They only use stations you have
+6. "radio on" or "next station" answer "Sorry, I couldn't find that station."? They only use stations you have
    played before. Ask for a station by name once ("radio BBC one").
 
 ### Spotify does not play
@@ -1001,6 +1008,7 @@ English commands the country of the Spot's language setting, then worldwide.
    | `"result":"disabled"` | The taps in Spotify are off or the accessibility service is not running. In the Spot Voice app switch on **Operate Spotify automatically**, or `adb shell am broadcast -a ai.pocket.heyclaude.SET_MEDIA -p ai.pocket.heyclaude --ez spotify_a11y true`; check the service with `./install.sh verify`. |
    | `"result":"no_button"` or `"timeout"` | The play button was not found or Spotify did not start in time (the whole try has 22 s). A Spotify dialog (login, update, offer) may cover the page: open Spotify on the Spot once and close it. |
    | `"strategy":"S4"` with `"result":"no_artist"` | The fallback found no artist on MusicBrainz (it often answers 503 = busy). Try again later, or say the album or song ("play the album …"). |
+   | `"strategy":"S4"` with `"result":"not_artist"` | The fallback only runs for an artist: a name from the artist list or "play music by …". For a song, album or other words it is skipped and nothing goes to MusicBrainz. Say "play music by …" if you meant an artist. |
 
 4. The wrong artist plays? `Artist: '<heard>' -> '<name>'` shows a name correction. Say the name more clearly, or add
    the album or song, which turns the correction off ([chapter 6](06-voice-commands.md#spotify)).

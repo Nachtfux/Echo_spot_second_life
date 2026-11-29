@@ -107,7 +107,7 @@ Stell die Sprache der Sprachbefehle dafür erst auf Englisch. Wörter wie „ple
 
 | Du sagst (englisch) | Was passiert |
 |---|---|
-| „play Queen“, „play Queen on Spotify“, „play some jazz“, „play songs by Adele“, „play music by the Rolling Stones“, „put on …“, „listen to …“ | Ein Radiosender mit genau diesem Namen, falls es einen gibt (siehe [Internetradio](#internetradio-so-werden-sender-gefunden)), sonst Spotify ([Spotify](#spotify)). |
+| „play Queen“, „play Queen on Spotify“, „play some jazz“, „play songs by Adele“, „play music by the Rolling Stones“, „put on …“, „listen to …“ | Spotify ([Spotify](#spotify)). Nur ein Name, der nach einem Sender aussieht („play SWR3“, „play BBC Radio 1“), oder ein Sender, den du schon gehört hast, geht ans Radio (siehe [Internetradio](#internetradio-so-werden-sender-gefunden)). |
 | „play the album Thriller by Michael Jackson“, „play the song Bohemian Rhapsody“, „play the playlist chill vibes“ | Spotify: dieses Album, dieses Lied oder diese Playlist. |
 | „pause“, „stop“, „stop the music“, „pause the music“, „be quiet“, „stop playing“ | Pause (in jedem Player). Stoppt auch einen klingelnden Timer oder Wecker. |
 | „resume“, „continue“, „play“, „play some music“, „keep playing“, „unpause“, „music on“ | Abspielen / weiter. |
@@ -204,7 +204,7 @@ Stell die Sprache der Sprachbefehle dafür auf Deutsch. Füllwörter wie „bitt
 
 | Du sagst | Was passiert |
 |---|---|
-| „spiel Queen“, „spiel Queen auf Spotify“, „spiele Musik von Queen“, „spiel bitte die Beatles“, „spiel Kings of Leon“ | Ein Radiosender mit genau diesem Namen, falls es einen gibt, sonst Spotify. |
+| „spiel Queen“, „spiel Queen auf Spotify“, „spiele Musik von Queen“, „spiel bitte die Beatles“, „spiel Kings of Leon“ | Spotify. Nur ein Name, der nach einem Sender aussieht („spiel SWR3“, „spiel Antenne Bayern“), oder ein Sender, den du schon gehört hast, geht ans Radio. |
 | „spiel das Album Thriller von Michael Jackson“, „spiel das Lied Yellow von Coldplay“, „spiel die Playlist entspannen“ | Spotify: dieses Album, dieses Lied oder diese Playlist. |
 | „Pause“, „stopp“, „stop“, „anhalten“, „halt“, „Ruhe“, „aus“, „Musik aus“ | Pause. Stoppt auch einen klingelnden Timer oder Wecker. |
 | „weiter“, „weiterspielen“, „fortsetzen“, „Musik“, „Musik an“, „spiel Musik“, „spiel weiter“ | Abspielen / weiter. |
@@ -247,7 +247,7 @@ Ein Satz, der mit „spiel“ beginnt, ist immer Musik: „spiel Zurück zum Gl�
 | „wie lange noch“, „wie lange läuft der Timer noch“ | Sagt die Restzeit. |
 | „Timer aus“, „Timer abbrechen“, „Timer stopp“, „Timer stoppen“, „Timer löschen“, „lösche den Timer“, „stoppe den Timer“, „brich den Timer ab“ | Bricht den laufenden Timer ab. |
 
-Statt „Timer“ versteht der Parser auch „Countdown“, „Stoppuhr“ und „Kurzzeitwecker“ (und die häufigen Verhörer „Teimer“ und „Taimer“). Der längste Timer dauert 24 Stunden.
+Statt „Timer“ versteht der Parser auch „Countdown“, „Eieruhr“, „Stoppuhr“ und „Kurzzeitwecker“. Der längste Timer dauert 24 Stunden.
 
 ### Wecker
 
@@ -305,10 +305,15 @@ Die Sender kommen von [radio-browser.info](https://www.radio-browser.info/), ein
    | „k e x p“ | `kexp` |
 
    Der Spot sucht mit und ohne Leerzeichen (`swr 3` und `swr3`).
-2. **Erst das eigene Land.** Deutsche Befehle suchen zuerst deutsche Sender. Englische Befehle suchen zuerst im Land der Spracheinstellung des Spot (bei `en-US`: in den USA). Findet sich dort nichts, sucht er weltweit.
+2. **Eine weltweite Suche, das eigene Land zuerst.** Der Spot fragt das Verzeichnis einmal weltweit nach den 40 beliebtesten Sendern, deren Name den Suchtext enthält. Bei jeder Regel unten kommen Sender aus deinem Land zuerst: bei deutschen Befehlen deutsche Sender, bei englischen Befehlen das Land der Spracheinstellung des Spot (bei `en-US`: die USA).
 3. **Den Sender auswählen.**
    - „**Radio** …“ (oder englisch „radio …“): ein Sender, dessen Name genau passt, ohne Rücksicht auf Groß- und Kleinschreibung, Leerzeichen und Satzzeichen. Sonst der beliebteste Sender, dessen Name mit deinen Wörtern beginnt. Sonst das beliebteste Suchergebnis. Gibt es gar nichts, sagt der Spot „Diesen Sender habe ich leider nicht gefunden.“ Antwortet kein Server des Verzeichnisses, sagt er „Ich habe gerade keine Verbindung zum Internet.“
-   - „**spiel** …“ (oder englisch „play …“): ein Sender nur, wenn sein Name **genau** passt und mindestens **20** Nutzer von radio-browser.info für ihn gestimmt haben. Sonst geht die Bitte an Spotify. So kann „spiel SWR3“ den bekannten Sender spielen, während „spiel Queen“ bei Spotify landet. Willst du Radio, sag „Radio …“.
+   - „**spiel** …“ (oder englisch „play …“): Der Spot entscheidet allein anhand des Namens, ohne das Verzeichnis zu fragen:
+     - Ein Name mit einem Senderwort oder einer Rundfunkanstalt darin („Radio“, „FM“, „Welle“, „Antenne“, „Sender“, SWR, WDR, NDR, BBC, bigFM, 1LIVE und ähnliche, oder ein Kürzel wie `swr3`) wird gesucht wie bei „Radio …“. Er geht nie an Spotify; findet sich kein Sender, sagt der Spot „Diesen Sender habe ich leider nicht gefunden.“
+     - Ein Name mit Ziffern, aber ohne Senderwort: ein Sender nur, wenn sein Name **genau** passt und mindestens **20** Nutzer von radio-browser.info für ihn gestimmt haben. Sonst geht die Bitte an Spotify.
+     - Alles andere geht gleich an Spotify. So spielt „spiel SWR3“ den Sender, während „spiel Queen“ und auch „spiel Fritz“ (ein Sender ohne Senderwort) bei Spotify landen. Willst du Radio, sag „Radio …“.
+
+     Ein Sender, den du schon gehört hast, spielt sofort. Ein Künstler, dessen Name genau so in der Künstlerliste steht (siehe [Spotify](#spotify)), geht auch mit einem Senderwort darin an Spotify. „spiel Musik von …“ und „spiel das Album / das Lied / die Playlist …“ gehen immer an Spotify.
 
 Der Spot merkt sich die letzten 12 Sender, die du gehört hast (nur auf dem Spot). Einen bekannten Sender startet er, ohne das Verzeichnis noch einmal zu fragen, „Radio an“ spielt den letzten, und „nächster Sender“ schaltet durch sie hindurch. Kennt er noch keinen Sender, antworten beide mit „Diesen Sender habe ich leider nicht gefunden.“
 
@@ -339,7 +344,7 @@ Voraussetzungen:
 3. Seine Bedienungshilfe drückt auf dieser Seite auf Abspielen: den Button „Wiedergeben“ oder „Playlist wiedergeben“ (in der englischen App „Play“), den grünen Abspiel-Button in der Zeile mit „Folgen“ oder, nach dem Scrollen, den ersten Titel.
 4. Sobald die Mediensitzung von Spotify neue Musik spielt, kehrt der Spot zur Uhr zurück. Ein Erfolg ist still: Die Musik ist die Antwort.
 
-Gemessen auf dem Spot: Künstler, Alben, Lieder und Playlists starten in 6 bis 13 Sekunden. Klappt das nicht, sucht ein Ersatzweg den Künstler bei [MusicBrainz](https://musicbrainz.org/) (dorthin geht nur der Name des Künstlers; MusicBrainz antwortet oft mit „ausgelastet“, HTTP 503), öffnet die Künstlerseite in Spotify und drückt dort auf Abspielen. Läuft nach 22 Sekunden keine Musik, sagt der Spot „Das konnte ich auf Spotify nicht abspielen.“ Was Spotify zu deinen Wörtern genau findet, entscheidet die Spotify-App.
+Gemessen auf dem Spot: Künstler, Alben, Lieder und Playlists starten in 6 bis 13 Sekunden. Klappt das nicht und hast du nach einem Künstler gefragt (ein Name aus der Künstlerliste oder „spiel Musik von …“), sucht ein Ersatzweg den Künstler bei [MusicBrainz](https://musicbrainz.org/), öffnet die Künstlerseite in Spotify und drückt dort auf Abspielen. Dorthin geht nur der Name des Künstlers, und nur, wenn dieser Ersatzweg wirklich läuft; Lieder, Alben, Playlists und andere Wörter gehen nie an MusicBrainz. MusicBrainz antwortet oft mit „ausgelastet“ (HTTP 503). Läuft nach 22 Sekunden keine Musik, sagt der Spot „Das konnte ich auf Spotify nicht abspielen.“ Was Spotify zu deinen Wörtern genau findet, entscheidet die Spotify-App.
 
 **Künstlernamen.** Die kleinen Vosk-Modelle verhören Namen oft. Vor der Suche vergleicht Spot Voice das Gehörte nach dem Klang mit etwa 1500 bekannten Künstlern (eine Liste aus [Wikidata](https://www.wikidata.org/), CC0, in der App), mit den Künstlern, die es auf dem Spot schon spielen gesehen hat (nur auf dem Spot gespeichert), und mit deinen Favoriten. Ein naher Treffer ersetzt die gehörten Wörter, und das Log zeigt das als `Artist: '<gehört>' -> '<Name>' (0.93)`. Einen Namen, den das Sprachmodell gar nicht kennt, kann der Spot trotzdem falsch verstehen. Dann sag ihn so, wie der Spot ihn versteht, oder nenn das Album oder das Lied („spiel das Album …“).
 
@@ -351,7 +356,7 @@ Pause, weiter, nächster und vorheriger Titel und die Lautstärke laufen über d
 adb shell am broadcast -a ai.pocket.heyclaude.SET_MEDIA -p ai.pocket.heyclaude --ez spotify_a11y false
 ```
 
-Dann tippt die Bedienungshilfe in Spotify nichts an. Weil Spotify Wiedergabe-Anfragen von außen ignoriert, endet „spiel …“ dann meist mit „Das konnte ich auf Spotify nicht abspielen.“ `--ez spotify_a11y true` schaltet das Tippen wieder ein. Die Reihenfolge der Startwege legt `--es spotify_strategies "S3,S4"` fest (S3 = die Suche von Spotify mit Tippen, S4 = der Ersatzweg über MusicBrainz; siehe [Kapitel 10](10-architecture.md#media-spotify-and-radio)).
+Dann tippt die Bedienungshilfe in Spotify nichts an. Weil Spotify Wiedergabe-Anfragen von außen ignoriert, endet „spiel …“ dann meist mit „Das konnte ich auf Spotify nicht abspielen.“ `--ez spotify_a11y true` schaltet das Tippen wieder ein. Die Reihenfolge der Startwege legt `--es spotify_strategies "S3,S4"` fest (S3 = die Suche von Spotify mit Tippen, S4 = der Ersatzweg über MusicBrainz, nur für Künstler; siehe [Kapitel 10](10-architecture.md#media-spotify-and-radio)).
 
 Ist Spotify nicht installiert, sagt der Spot ebenfalls „Das konnte ich auf Spotify nicht abspielen.“
 
@@ -449,7 +454,11 @@ Die gesprochenen Antworten brauchen keinen eigenen Schritt: Die Clips gehören z
 3. Sag „Alexa“ (im Modus `assistant`: „Hey Claude“), warte auf den Piepton und sag „Timer eine Minute“. Du hörst „Okay, Timer für eine Minute.“, und am Rand der Uhr erscheint ein oranger Bogen. Nach einer Minute klingelt es. Tippe auf Stopp.
 4. Ohne Sprechen: Nimm den Broadcast `COMMAND` aus den Tipps oben und lies das Log.
 
-**Auf einem echten Spot getestet** (29.11.2026, mit [`scripts/test-voice.sh`](10-architecture.md#testing-on-the-spot)): die englischen Textfälle 76 von 76, die deutschen 87 von 90 (die drei Fehlschläge lagen an einem Problem mit dem Log-Puffer des Testskripts, inzwischen behoben), die Uhr-Fälle 11 von 11 und jede Art gesprochener Antwort (34 von 34). TODO(lead): Ergebnisse mit synthetischer Sprache (Suiten `wav` und `wav_wake`).
+**Auf einem echten Spot getestet** (29.11.2026, mit [`scripts/test-voice.sh`](10-architecture.md#testing-on-the-spot), Spotify 9.2):
+
+- **Textfälle** (sie umgehen Mikrofon und Spracherkennung): Deutsch 90 von 90, Englisch 76 von 76. Die deutschen Timer- und Wecker-Fälle 32 von 32, jede Art gesprochener Antwort 34 von 34.
+- **Synthetische Sprache** (die deutschen Fälle, gesprochen von der macOS-Stimme „Anna“, durch das kleine deutsche Vosk-Modell): 81 von 89, mit dem Wake-Word „Alexa“ davor 82 von 89. Die Fehlschläge sind englische Künstler- und Liednamen, von einer deutschen Stimme gesprochen, zum Beispiel „Ed Sheeran“ → „engagieren“ und „Bohemian Rhapsody“ → „buslinien rhapsodie“.
+- **Spotify** startete Künstler, Alben, Lieder und Playlists in 6–13 s.
 
 ---
 
