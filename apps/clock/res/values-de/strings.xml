@@ -29,14 +29,25 @@
     <string name="now_playing_paused">PAUSE</string>
 
     <string name="alarm_at">WECKER %1$s</string>
+    <string name="alarm_at_repeat">WECKER %1$s %2$s</string>
+    <string name="repeat_daily">täglich</string>
+    <string name="days_short">Mo,Di,Mi,Do,Fr,Sa,So</string>
+    <string name="snooze_until">SCHLUMMERN BIS %1$s</string>
+    <string name="alarm_missed">VERPASST %1$s</string>
+
     <string name="ring_timer">TIMER</string>
     <string name="ring_alarm">WECKER</string>
-    <string name="ring_tap_to_stop">Tippen zum Beenden</string>
+    <string name="ring_stop">Stopp</string>
+    <string name="ring_snooze">Schlummern</string>
+    <string name="ring_tap_to_stop">Tippen zum Stoppen</string>
+    <string name="ring_say_stop">Sag: „%1$s, stopp“</string>
 
     <string name="ring_channel">Timer &amp; Wecker</string>
     <string name="ring_timer_title">Timer abgelaufen</string>
     <string name="ring_alarm_title">Wecker</string>
-    <string name="ring_hint">Tippen auf die Uhr oder „Hey %1$s, stopp“</string>
+    <string name="ring_hint_wake">Tippe auf die Uhr oder sag „%1$s, stopp“</string>
+
+    <string name="overlay_listening">Ich höre …</string>
 
     <string name="back_to_clock">Zur Uhr</string>
 </resources>

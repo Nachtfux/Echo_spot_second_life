@@ -15,14 +15,16 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
+import java.time.LocalDate;
 import java.util.Locale;
 import java.util.TimeZone;
 
 /**
- * Today's weather from Open-Meteo (free, no API key). Fetched at most every
- * 15 minutes, cached in SharedPreferences so the clock has data right after a
- * restart. The location (lat/lon) is set once via ClockActivity extras; there is no
- * default location, so without one nothing is fetched and the face shows placeholders.
+ * Current weather and the daily forecast (today, tomorrow, the day after) from Open-Meteo
+ * (free, no API key). Fetched at most every 15 minutes while a face is on screen, or on request
+ * through ClockApi; cached in SharedPreferences so the clock has data right after a restart.
+ * The location (lat/lon) is set once via ClockActivity extras; there is no default location,
+ * so without one nothing is fetched and the face shows placeholders.
  */
 final class Weather {
     private static final String TAG = "SpotClock";
@@ -34,6 +36,20 @@ final class Weather {
         int code, rain;
         boolean isDay;
         long sunrise, sunset, sunriseTomorrow, fetchedAt;
+        /** Daily forecast, index 0 = the day of the fetch; dates "yyyy-MM-dd" in location time. */
+        String[] dates = new String[0];
+        double[] dayMax = new double[0];
+        double[] dayMin = new double[0];
+        int[] dayCode = new int[0];
+        /** Max. precipitation probability in %, -1 = unknown. */
+        int[] dayRain = new int[0];
+
+        /** Index of the day {@code offset} days after today (local date), -1 if not in the data. */
+        int day(int offset) {
+            String want = LocalDate.now().plusDays(offset).toString();
+            for (int i = 0; i < dates.length; i++) if (want.equals(dates[i])) return i;
+            return -1;
+        }
     }
 
     static volatile Data data;
@@ -93,43 +109,68 @@ final class Weather {
         if (now - lastTry < RETRY_MS) return;
         lastTry = now;
         fetching = true;
-        SharedPreferences p = prefs(c);
-        final String url = "https://api.open-meteo.com/v1/forecast"
-                + "?latitude=" + p.getString("lat", "") + "&longitude=" + p.getString("lon", "")
-                + "&current=temperature_2m,weather_code,is_day"
-                + "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset"
-                + "&timezone=auto&forecast_days=2";
+        final String url = url(prefs(c));
         final Context app = c.getApplicationContext();
         new Thread(new Runnable() {
             @Override
             public void run() {
-                fetch(app, url, done);
+                fetch(app, url, done, 10000);
             }
         }, "spotclock-weather").start();
     }
 
-    private static void fetch(Context app, String url, Runnable done) {
-            HttpURLConnection con = null;
-            try {
-                con = (HttpURLConnection) new URL(url).openConnection();
-                con.setConnectTimeout(10000);
-                con.setReadTimeout(10000);
-                con.setRequestProperty("User-Agent", "SpotClock/1.0");
-                String body;
-                try (InputStream in = con.getInputStream()) {
-                    body = readAll(in);
-                }
-                long at = System.currentTimeMillis();
-                Data fresh = parse(body, at);
-                prefs(app).edit().putString("weather_json", body).putLong("weather_at", at).apply();
-                data = fresh;
-                if (done != null) done.run();
-            } catch (Exception e) {
-                Log.w(TAG, "weather fetch failed: " + e);
-            } finally {
-                if (con != null) con.disconnect();
-                fetching = false;
+    /**
+     * Fetches on the calling thread (never the main thread) when the data is older than
+     * {@code maxAgeMs}. Returns whether data of that age is there afterwards.
+     */
+    static boolean refreshNow(Context c, long maxAgeMs) {
+        load(c);
+        if (fresh(maxAgeMs)) return true;
+        if (!hasLocation(c)) return false;
+        synchronized (Weather.class) {
+            if (fresh(maxAgeMs)) return true;
+            lastTry = System.currentTimeMillis();
+            fetching = true;
+            fetch(c.getApplicationContext(), url(prefs(c)), null, 5000);
+        }
+        return fresh(maxAgeMs);
+    }
+
+    private static boolean fresh(long maxAgeMs) {
+        Data d = data;
+        return d != null && System.currentTimeMillis() - d.fetchedAt < maxAgeMs;
+    }
+
+    private static String url(SharedPreferences p) {
+        return "https://api.open-meteo.com/v1/forecast"
+                + "?latitude=" + p.getString("lat", "") + "&longitude=" + p.getString("lon", "")
+                + "&current=temperature_2m,weather_code,is_day"
+                + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset"
+                + "&timezone=auto&forecast_days=3";
+    }
+
+    private static void fetch(Context app, String url, Runnable done, int timeoutMs) {
+        HttpURLConnection con = null;
+        try {
+            con = (HttpURLConnection) new URL(url).openConnection();
+            con.setConnectTimeout(timeoutMs);
+            con.setReadTimeout(timeoutMs);
+            con.setRequestProperty("User-Agent", "SpotClock/1.0");
+            String body;
+            try (InputStream in = con.getInputStream()) {
+                body = readAll(in);
             }
+            long at = System.currentTimeMillis();
+            Data fresh = parse(body, at);
+            prefs(app).edit().putString("weather_json", body).putLong("weather_at", at).apply();
+            data = fresh;
+            if (done != null) done.run();
+        } catch (Exception e) {
+            Log.w(TAG, "weather fetch failed: " + e);
+        } finally {
+            if (con != null) con.disconnect();
+            fetching = false;
+        }
     }
 
     static Data parse(String body, long fetchedAt) throws JSONException, ParseException {
@@ -140,9 +181,28 @@ final class Weather {
         r.temp = cur.getDouble("temperature_2m");
         r.code = cur.getInt("weather_code");
         r.isDay = cur.optInt("is_day", 1) == 1;
-        r.hi = daily.getJSONArray("temperature_2m_max").getDouble(0);
-        r.lo = daily.getJSONArray("temperature_2m_min").getDouble(0);
-        r.rain = daily.getJSONArray("precipitation_probability_max").optInt(0, 0);
+        JSONArray max = daily.getJSONArray("temperature_2m_max");
+        JSONArray min = daily.getJSONArray("temperature_2m_min");
+        JSONArray rain = daily.optJSONArray("precipitation_probability_max");
+        JSONArray codes = daily.optJSONArray("weather_code");
+        JSONArray dates = daily.optJSONArray("time");
+        int n = Math.min(max.length(), min.length());
+        if (n == 0) throw new JSONException("no daily data");
+        r.dates = new String[n];
+        r.dayMax = new double[n];
+        r.dayMin = new double[n];
+        r.dayCode = new int[n];
+        r.dayRain = new int[n];
+        for (int i = 0; i < n; i++) {
+            r.dates[i] = dates == null ? "" : dates.optString(i, "");
+            r.dayMax[i] = max.getDouble(i);
+            r.dayMin[i] = min.getDouble(i);
+            r.dayCode[i] = codes == null || codes.isNull(i) ? -1 : codes.optInt(i, -1);
+            r.dayRain[i] = rain == null || rain.isNull(i) ? -1 : rain.optInt(i, -1);
+        }
+        r.hi = r.dayMax[0];
+        r.lo = r.dayMin[0];
+        r.rain = Math.max(0, r.dayRain[0]);
         SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.ROOT);
         f.setTimeZone(TimeZone.getTimeZone(o.optString("timezone", TimeZone.getDefault().getID())));
         JSONArray sunrise = daily.getJSONArray("sunrise");

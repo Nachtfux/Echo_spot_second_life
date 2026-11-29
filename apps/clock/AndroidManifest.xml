@@ -12,13 +12,18 @@
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Timer, alarm and snooze survive a reboot (BootReceiver). -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- The ringing notification opens the ringing face when the screen is off. -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
 
-    <!-- Android 11 package visibility: the app screen lists all launchable apps. -->
+    <!-- Android 11 package visibility: the app screen lists all launchable apps; Spot Voice gets events. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <package android:name="ai.pocket.heyclaude" />
     </queries>
 
     <application
@@ -52,14 +57,55 @@
             android:excludeFromRecents="true"
             android:taskAffinity="" />
 
-        <!-- Timer / alarm control (sent by Spot Voice) and the AlarmManager callback. -->
+        <!-- Clock API for Spot Voice (SPOT) and adb shell (DUMP); call() checks the caller again:
+             adb shell content call -\-uri content://ai.pocket.spotclock.api -\-method state -->
+        <provider
+            android:name=".ClockApi"
+            android:authorities="ai.pocket.spotclock.api"
+            android:exported="true"
+            android:readPermission="android.permission.DUMP"
+            android:writePermission="ai.pocket.permission.SPOT" />
+
+        <!-- Timer / alarm broadcasts for adb shell (DUMP) ... -->
         <receiver
             android:name=".Timers"
-            android:exported="true">
+            android:exported="true"
+            android:permission="android.permission.DUMP">
             <intent-filter>
                 <action android:name="ai.pocket.spotclock.TIMER" />
                 <action android:name="ai.pocket.spotclock.ALARM" />
                 <action android:name="ai.pocket.spotclock.STOP_RINGING" />
+                <action android:name="ai.pocket.spotclock.SNOOZE" />
+            </intent-filter>
+        </receiver>
+
+        <!-- ... and the same for Spot Voice's fallback when the API is unreachable (SPOT). -->
+        <receiver
+            android:name=".TimersPeer"
+            android:exported="true"
+            android:permission="ai.pocket.permission.SPOT">
+            <intent-filter>
+                <action android:name="ai.pocket.spotclock.TIMER" />
+                <action android:name="ai.pocket.spotclock.ALARM" />
+                <action android:name="ai.pocket.spotclock.STOP_RINGING" />
+                <action android:name="ai.pocket.spotclock.SNOOZE" />
+            </intent-filter>
+        </receiver>
+
+        <!-- AlarmManager callbacks and the notification's Stop / Snooze: this app only. -->
+        <receiver
+            android:name=".AlarmFire"
+            android:exported="false" />
+
+        <!-- Puts timer, alarm and snooze back after boot, an update or a clock change (system broadcasts only). -->
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
 

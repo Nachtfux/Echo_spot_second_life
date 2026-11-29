@@ -8,7 +8,8 @@ import android.view.View;
 import android.view.WindowManager;
 
 /**
- * The clock as an app (tap to close). Also the place to set the weather location, e.g.:
+ * The clock as an app (tap to close) or home screen (tap for the apps screen); shown over the
+ * lock screen while a timer or alarm rings. Also the place to set the weather location, e.g.:
  *   adb shell am start -n ai.pocket.spotclock/.ClockActivity --es lat 52.52 --es lon 13.40 --es place Berlin
  */
 public class ClockActivity extends Activity {
@@ -16,8 +17,9 @@ public class ClockActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         handleConfig(getIntent());
+        showIfRinging();
         if (isHome()) ensureWallpaper();
-        ClockView view = new ClockView(this);
+        final ClockView view = new ClockView(this);
         view.setNightListener(new ClockView.NightListener() {
             @Override
             public void onNightChanged(boolean night, float brightness) {
@@ -29,8 +31,9 @@ public class ClockActivity extends Activity {
         view.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                if (RingService.ringing != null) RingService.stop(ClockActivity.this);
-                else if (isHome()) openApps();
+                // Ringing: Stop / Snooze; now playing: media zones; otherwise apps screen or close.
+                if (view.handleTap()) return;
+                if (isHome()) openApps();
                 else finish();
             }
         });
@@ -42,6 +45,14 @@ public class ClockActivity extends Activity {
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         handleConfig(intent);
+        showIfRinging();
+    }
+
+    /** RingService starts us when it rings: then show over the lock screen and switch the screen on. */
+    private void showIfRinging() {
+        boolean ringing = RingService.ringing != null;
+        setShowWhenLocked(ringing);
+        setTurnScreenOn(ringing);
     }
 
     @Override

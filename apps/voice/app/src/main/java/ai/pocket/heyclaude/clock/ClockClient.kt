@@ -58,7 +58,7 @@ object Clock {
     @Volatile var client: ClockClient = Unbound
 
     fun init(ctx: Context) {
-        if (client === Unbound) client = BroadcastClockClient(ctx.applicationContext)
+        if (client === Unbound) client = ProviderClockClient(ctx.applicationContext)
     }
 
     /** Before [init]: no clock. */
