@@ -107,6 +107,42 @@ class VoiceModeA11yService : AccessibilityService() {
             } ?: return false
             return svc.click(end)
         }
+
+        // --- Spotify play tap (strategy S3 of media.SpotifyPlayer), self-contained ---
+
+        private const val SPOTIFY_PKG = "com.spotify.music"
+        private const val SPOTIFY_TAP_RETRY_MS = 500L
+        /** Play controls below this share of the screen height belong to the mini player. */
+        private const val SPOTIFY_MINI_PLAYER_TOP = 0.82f
+        private val SPOTIFY_PLAY = Regex("^(play|abspielen|wiedergeben|wiedergabe|shuffle play|zufallswiedergabe)\\b", RegexOption.IGNORE_CASE)
+        private val SPOTIFY_NOT_PLAY = Regex("pause|now.?playing|mini", RegexOption.IGNORE_CASE)
+        private val SPOTIFY_CHIPS = setOf(
+            "kunstler", "kuenstler", "artists", "songs", "titel", "alben", "albums", "playlists", "podcasts",
+            "profile", "profiles", "genres", "folgen", "episodes", "horbucher", "audiobooks",
+        )
+
+        /** Spotify's window is in front; null without the service. */
+        fun spotifyInFront(): Boolean? {
+            val svc = instance ?: return null
+            return try {
+                svc.rootInActiveWindow?.packageName?.toString() == SPOTIFY_PKG
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        /**
+         * In Spotify's search for [query]: taps a play control, or first opens the result whose
+         * title fits [query] and taps play there. Main thread; [done] runs once (false on timeout).
+         */
+        fun tapSpotifyPlay(query: String, timeoutMs: Long, done: (Boolean) -> Unit) {
+            val svc = instance ?: return done(false)
+            svc.SpotifyTapper(query, timeoutMs, done).start()
+        }
+
+        private fun spotifyKey(s: CharSequence?): String =
+            java.text.Normalizer.normalize(s?.toString().orEmpty().lowercase(), java.text.Normalizer.Form.NFD)
+                .replace(Regex("[^a-z0-9]"), "")
     }
 
     private fun assistantRoot(): AccessibilityNodeInfo? {
@@ -649,5 +685,75 @@ class VoiceModeA11yService : AccessibilityService() {
             walk(root, 0)
         }
         Log.i(TAG, "A11y: DUMP_NODES done")
+    }
+
+    // ------------------------------------------------------------------
+    // Spotify play tap (see companion: tapSpotifyPlay)
+    // ------------------------------------------------------------------
+
+    private inner class SpotifyTapper(query: String, timeoutMs: Long, private val done: (Boolean) -> Unit) : Runnable {
+        private val want = spotifyKey(query)
+        private val until = SystemClock.elapsedRealtime() + timeoutMs
+        private var openedResult = false
+        private var finished = false
+
+        fun start() {
+            handler.post(this)
+        }
+
+        override fun run() {
+            if (finished) return
+            if (SystemClock.elapsedRealtime() > until) return finish(false)
+            val root = try {
+                rootInActiveWindow
+            } catch (_: Exception) {
+                null
+            }
+            if (root != null && root.packageName?.toString() == SPOTIFY_PKG) {
+                val screen = Rect()
+                root.getBoundsInScreen(screen)
+                val nodes = collect(root)
+                val play = playButton(nodes, screen)
+                if (play != null) {
+                    val ok = click(play)
+                    Log.i(TAG, "A11y: Spotify play ${describe(play)} -> ${if (ok) "ok" else "failed"}")
+                    if (ok) return finish(true)
+                } else if (!openedResult) {
+                    result(nodes)?.let {
+                        openedResult = click(it)
+                        Log.i(TAG, "A11y: Spotify result ${describe(it)} -> ${if (openedResult) "opened" else "failed"}")
+                    }
+                }
+            }
+            handler.postDelayed(this, SPOTIFY_TAP_RETRY_MS)
+        }
+
+        private fun finish(ok: Boolean) {
+            finished = true
+            handler.removeCallbacks(this)
+            done(ok)
+        }
+
+        /** Topmost visible play control above the mini player. */
+        private fun playButton(nodes: List<AccessibilityNodeInfo>, screen: Rect): AccessibilityNodeInfo? {
+            val limit = screen.top + screen.height() * SPOTIFY_MINI_PLAYER_TOP
+            return nodes.filter { n ->
+                val d = n.contentDescription?.toString() ?: return@filter false
+                val id = n.viewIdResourceName.orEmpty()
+                n.isVisibleToUser && d.length <= 40 && SPOTIFY_PLAY.containsMatchIn(d) &&
+                    !SPOTIFY_NOT_PLAY.containsMatchIn(d) && !SPOTIFY_NOT_PLAY.containsMatchIn(id) &&
+                    Rect().also { n.getBoundsInScreen(it) }.let { it.top < limit && !it.isEmpty }
+            }.minByOrNull { n -> Rect().also { n.getBoundsInScreen(it) }.top }
+        }
+
+        /** Topmost search result whose text fits the query (not the search field, not a filter chip). */
+        private fun result(nodes: List<AccessibilityNodeInfo>): AccessibilityNodeInfo? {
+            if (want.isEmpty()) return null
+            return nodes.filter { n ->
+                val t = spotifyKey(n.text)
+                n.isVisibleToUser && !n.isEditable && t.length >= 2 && t !in SPOTIFY_CHIPS &&
+                    (t == want || (t.length >= 4 && (t.startsWith(want) || want.startsWith(t))))
+            }.minByOrNull { n -> Rect().also { n.getBoundsInScreen(it) }.top }
+        }
     }
 }

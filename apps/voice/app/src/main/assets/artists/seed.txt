@@ -1,0 +1,1500 @@
+# Music artist names from Wikidata (CC0), built by tools/artists/fetch_seed.py
+17 Hippies
+2Cellos
+2NE1
+2raumwohnung
+3 Doors Down
+30 Seconds to Mars
+5 Seconds of Summer
+50 Cent
+:wumpscut:
+A Perfect Circle
+a-ha
+A. R. Rahman
+Aaliyah
+ABBA
+Abigor
+Abor & Tynna
+AC/DC
+Accept
+Ace of Base
+Adam Lambert
+Adam Levine
+Adam Sandler
+Adel Tawil
+Adele
+Adriano Celentano
+Aerosmith
+Aespa
+Agathodaimon
+Agnetha Fältskog
+Agnez Mo
+Ahab
+Air
+Akademie für Alte Musik Berlin
+AKB48
+Akon
+Alain Delon
+Alan Rickman
+Alan Walker
+Alanis Morissette
+Albert Mangelsdorff
+Alexander Klaws
+Alexander Rybak
+Alfred Brendel
+Alia Bhatt
+Alice Cooper
+Alice in Chains
+Alice Merton
+Alice Sara Ott
+Alicia Keys
+Alizée
+Alla Pugacheva
+Alle Farben
+Allen Ginsberg
+Alphaville
+Alter Bridge
+Alvaro Soler
+Amanda Seyfried
+Amitabh Bachchan
+Amon Amarth
+Amon Düül II
+Amy Adams
+Amy Lee
+Amy Macdonald
+Amy Winehouse
+Ana Mena
+Anastacia
+Anathema
+And One
+Andrea Berg
+Andrea Bocelli
+Andrea Jürgens
+Andreas Bourani
+Andreas Vollenweider
+Andrew Garfield
+Andrew Lloyd Webber
+András Schiff
+André Heller
+André Previn
+Andy Garcia
+Angela Gossow
+Angela Lansbury
+Angelique Kidjo
+Anggun
+Anita Traversi
+Anna F.
+Anna Kendrick
+Anna Loos
+Anna Maria Jopek
+Anna Netrebko
+Anne Hathaway
+Anne-Sophie Mutter
+AnnenMayKantereit
+Annett Louisan
+Anni-Frid Lyngstad
+Annie Lennox
+Anthony Hopkins
+Anthrax
+Anton LaVey
+Antônio Carlos Jobim
+Apocalyptica
+Apparat
+Aqua
+Arcade Fire
+Arch Enemy
+Arctic Monkeys
+Aretha Franklin
+Ariana Grande
+Arvo Pärt
+Asha Bhosle
+Ashley Tisdale
+ASP
+Atari Teenage Riot
+ATB
+ATC
+Ateez
+Atiye Deniz
+Atlantis 2000
+Atomic Kitten
+Au/Ra
+Audioslave
+Audrey Hepburn
+Aurèle Nicolet
+Ava Max
+Avenged Sevenfold
+Avicii
+Avril Lavigne
+Awkwafina
+Axel Rudi Pell
+Axl Rose
+Ayumi Hamasaki
+Ayọ
+Azad
+B. B. King
+Babymetal
+Backstreet Boys
+Bad Boys Blue
+Bad Bunny
+Bananarama
+Barbara Dennerlein
+Barbara Morgenstern
+Barbara Schöneberger
+Barbra Streisand
+Basshunter
+Bathory
+Bauhaus
+bbno$
+Beastie Boys
+Beat Furrer
+Beatsteaks
+Bebe Rexha
+Bee Gees
+Behemoth
+Bela B
+Bella Thorne
+Belphegor
+Benjamin Gedeon
+Benny Andersson
+Bethlehem
+Bette Midler
+Beyoncé
+Beyond the Black
+BigBang
+Billie Eilish
+Billie Joe Armstrong
+Billy Bob Thornton
+Billy Connolly
+Billy Crystal
+Billy Joel
+Billy Talent
+Birgit Sarrap
+Björk
+Björn Ulvaeus
+Black Eyed Peas
+Black Flag
+Black Sabbath
+Black Veil Brides
+Blackpink
+Blank & Jones
+Bleona
+Blind Guardian
+Blink-182
+Blixa Bargeld
+Bloc Party
+Blondie
+Bloodhound Gang
+Blue
+Blue System
+Blue Öyster Cult
+Blur
+Blutengel
+Bob Dylan
+Bob Marley
+Bon Iver
+Bon Jovi
+Boney M.
+Bonnie Tyler
+Bono
+Booka Shade
+Boris Brejcha
+Boston
+Boyzone
+Brainstorm
+Breaking Benjamin
+Brian Eno
+Brian Wilson
+Brie Larson
+Brigitte Bardot
+Brigitte Fassbaender
+Bring Me the Horizon
+Britney Spears
+Bruce Dickinson
+Bruce Springsteen
+Bruce Willis
+Bruno Mars
+Brutalismus 3000
+Bryan Adams
+BTS
+Buddy Holly
+Bullet for My Valentine
+Buranovskiye Babushki
+Burning Witches
+Burzum
+Bushido
+Böhse Onkelz
+C418
+Caliban
+Callejon
+Calvin Harris
+Camila Cabello
+Can
+Candies
+Cannibal Corpse
+Captain Hollywood Project
+Captain Jack
+Cara Delevingne
+Carcass
+Cardi B
+Carey Mulligan
+Carla Bruni
+Carlos Santana
+Carly Rae Jepsen
+Carole King
+Carrie Underwood
+Carsten Nicolai
+Cartel de Santa
+Cascada
+Cat Stevens
+Catherine Deneuve
+Catherine Zeta-Jones
+CeeLo Green
+Celebrate the Nun
+Celia Cruz
+Cellar Darling
+Celtic Frost
+Cesária Évora
+Charles Dutoit
+Charles Manson
+Charli XCX
+Charlie Puth
+Charlotte Gainsbourg
+Charlotte Perrelli
+Cher
+Cher Lloyd
+Chester Bennington
+Chicago
+Chick Corea
+Children of Bodom
+Cho Jung-seok
+Chow Yun-fat
+Chris Brown
+Chris Cornell
+Chris Hülsbeck
+Chris Martin
+Chris Rea
+Chris Roberts
+Christa Ludwig
+Christa Williams
+Christian Friedel
+Christian Zacharias
+Christina Aguilera
+Christina Stürmer
+Christoph Eschenbach
+Chuck Berry
+Cillian Murphy
+Clannad
+Claudio Abbado
+Clean Bandit
+Clueso
+Cocteau Twins
+Coldplay
+Colour Haze
+Concentus Musicus Wien
+Conchita Wurst
+Connie Francis
+Conny Plank
+Conrad Schnitzler
+Coolio
+Corbin Bleu
+Corinna May
+Coroner
+Corvus Corax
+Cosmic Gate
+Costa Cordalis
+Courtney Love
+Cradle of Filth
+Cream
+Creed
+Creedence Clearwater Revival
+Crematory
+Cro
+Culcha Candela
+Culture Beat
+Cyndi Lauper
+Cypress Hill
+Céline Dion
+D12
+Daft Punk
+Dalida
+Dannii Minogue
+Danny Elfman
+Dark Fortress
+Dark Tranquillity
+Darkthrone
+dArtagnan
+Das Ich
+Dave Grohl
+Dave Mustaine
+David Bowie
+David Gilmour
+David Guetta
+David Hasselhoff
+David Lynch
+De-Phazz
+Dead Can Dance
+Dead Kennedys
+Deadlock
+Death
+Debbie Harry
+Debbie Reynolds
+Debby Ryan
+Debrah Scarlett
+Deep Purple
+Def Leppard
+Deftones
+Deine Lakaien
+Demi Lovato
+Demis Roussos
+Depeche Mode
+Desaster
+Destiny's Child
+Destruction
+dEUS
+Deutsch Amerikanische Freundschaft
+Dew-Scented
+Dharius
+Dhurata Dora
+Diana Damrau
+Diana Ross
+Diary of Dreams
+Dido
+Die Antwoord
+Die Apokalyptischen Reiter
+Die Fantastischen Vier
+Die Happy
+Die Prinzen
+Die Toten Hosen
+Die Ärzte
+Dieter Bohlen
+Dieter Hallervorden
+Digitalism
+Dima Bilan
+Dimmu Borgir
+Dio
+Diorama
+Dire Straits
+Disturbed
+DJ Antoine
+DJ Ötzi
+DMX
+Doda
+Doja Cat
+Dolly Parton
+Domenico Modugno
+Donald Glover
+Donna Summer
+Donots
+Doro Pesch
+Dove Cameron
+Dr. Dre
+DragonForce
+Drake
+Dream Theater
+Dschinghis Khan
+Dua Lipa
+Duncan Laurence
+Dune
+Duran Duran
+E-Rotic
+Eagles
+Earth, Wind & Fire
+Eartha Kitt
+Eberhard Waechter
+Eberhard Weber
+Echo & the Bunnymen
+Ed Sheeran
+Eddie Murphy
+Eddie Van Halen
+Edenbridge
+Edgar Froese
+Edguy
+Edith Mathis
+Einstürzende Neubauten
+Eisbrecher
+Electric Callboy
+Electric Light Orchestra
+Elina Duni
+Elisabeth Leonskaja
+Ellen Allien
+Ellie Goulding
+Eloy
+Elton John
+Eluveitie
+Elvis Presley
+Embryo
+Emerson, Lake & Palmer
+Eminem
+Emmanuel Pahud
+Emmelie de Forest
+Emmy Rossum
+Emperor
+Empyrium
+Enhypen
+Enigma
+Ennio Morricone
+Enrique Iglesias
+Ensemble Modern
+Ensiferum
+Enya
+Epica
+Erasure
+Eric Clapton
+Eric Idle
+Erica Jong
+Eros Ramazzotti
+Erste Allgemeine Verunsicherung
+Estatic Fear
+Etta James
+Europe
+Eurythmics
+Eva Briegel
+Evan Rachel Wood
+Evanescence
+EXID
+EXO
+Faith Hill
+Faith No More
+Falco
+Fall Out Boy
+Farin Urlaub
+Fats Domino
+Faun
+Faust
+Felix Jaehn
+Fennesz
+Fergie
+Ferhat Tunç
+Fermín IV
+Ferry Graf
+Fettes Brot
+Feuerschwanz
+Fex
+Fifth Harmony
+Fleetwood Mac
+Fler
+Florence + the Machine
+Foo Fighters
+Fools Garden
+Foreigner
+Fragma
+France Gall
+Frank Peter Zimmermann
+Frank Zander
+Frank Zappa
+Franka Potente
+Franz Beckenbauer
+Franz Ferdinand
+Franz Hohler
+Franz Josef Degenhardt
+Françoise Hardy
+Fred Rogers
+Freddie Mercury
+Freddy Quinn
+Freedom Call
+Freshlyground
+Friedrich Gulda
+Fritz Kalkbrenner
+Fugees
+Fun Factory
+Funker Vogt
+Gamma Ray
+Garbage
+Gary Moore
+Genesis
+George Carlin
+George Floyd
+George Gruntz
+George Harrison
+George Michael
+George Takei
+Ghost
+Gidon Kremer
+Gipsy Kings
+Girls Aloud
+Girls' Generation
+Gjon's Tears
+Glenn Close
+Global Deejays
+Global Kryner
+Gloria Estefan
+Gloria Gaynor
+Go_A
+Godsmack
+Gojira
+Good Charlotte
+Goran Bregović
+Gorillaz
+Got7
+Gotthard
+Grateful Dead
+Grave Digger
+Green Day
+Gregorian
+Groove Coverage
+Guano Apes
+Guildo Horn
+Gundula Janowitz
+Guns N' Roses
+Guru Guru
+GUT
+Gwen Stefani
+Gwyneth Paltrow
+Gérard Depardieu
+Ha*Ash
+Haggard
+Hailee Steinfeld
+Halsey
+HammerFall
+Hande Yener
+Hans Clarin
+Hans Werner Henze
+Hans Zimmer
+Hansi Hinterseer
+Hansi Kürsch
+Hape Kerkeling
+Harakiri for the Sky
+Hardfloor
+Harold Faltermeyer
+Harry Belafonte
+Harry Styles
+Hauschka
+Hayden Panettiere
+Hayley Williams
+Heaven Shall Burn
+Heidi Brühl
+Heino
+Heinz Holliger
+Helena Paparizou
+Helene Fischer
+Helge Schneider
+Hellhammer
+Helloween
+Helmut Josef Geier
+Henri Dès
+Herbert Grönemeyer
+Herbie Hancock
+Hilary Duff
+Hildegard Knef
+HIM
+Hole
+Holy Moses
+Hoobastank
+Hubert von Goisern
+Hugh Jackman
+Hurts
+I-dle
+Ice Cube
+Ichirō Mizuki
+Idris Elba
+Iggy Azalea
+Iggy Pop
+Igor Levit
+Il Divo
+Il Volo
+Ilira
+Imagine Dragons
+Imelda Staunton
+Immortal
+In Extremo
+In Flames
+Incubus
+Inge Brück
+Ingrid Peters
+Ingrid Steeger
+Inna
+Interpol
+INXS
+Ireen Sheer
+Irmin Schmidt
+Iron Maiden
+Iron Savior
+Isaac Hayes
+Isaak Guderian
+Isabella Levina Lueen
+Isabelle Adjani
+IShowSpeed
+ItaloBrothers
+Itzy
+IU
+Ivan Rebroff
+J. J. Abrams
+Jacques Brel
+Jada Pinkett Smith
+Jaden Smith
+Jam & Spoon
+Jamala
+James Blunt
+James Brown
+James Horner
+Jamie Foxx
+Jamie-Lee Kriewitz
+Jamiroquai
+Jan Delay
+Jan Josef Liefers
+Jane Birkin
+Jane Fonda
+Jane Lynch
+Janet Jackson
+Janis Joplin
+Jasmin Tabatabai
+Jasmin Wagner
+Jay-Z
+Jayne Mansfield
+Jazzanova
+Jean-Michel Jarre
+Jeanette Biedermann
+Jedward
+Jeff Beck
+Jefferson Airplane
+Jendrik Sigwart
+Jennie
+Jennifer Connelly
+Jennifer Hudson
+Jennifer Lopez
+Jennifer Love Hewitt
+Jerry Goldsmith
+Jerry Lee Lewis
+Jessica Simpson
+Jessie J
+Jethro Tull
+Jim Morrison
+Jimi Blue Ochsenknecht
+Jimi Hendrix
+Jimin
+Jimmy Makulis
+Jimmy Page
+Jintara Poonlarp
+Jisoo
+Joachim Kühn
+Joachim Witt
+Joan Baez
+Joan Jett
+Joe Cocker
+Johanna von Koczian
+Johannes Pietsch
+John Barry
+John Cale
+John Carpenter
+John Denver
+John Goodman
+John Legend
+John Lennon
+John Lydon
+John Mayer
+John Travolta
+John Williams
+Johnny Cash
+Johnny Depp
+Johnny Hallyday
+Jolin Tsai
+Jon Bon Jovi
+Jon Lord
+Jonas Brothers
+Joni Mitchell
+Joshua Bassett
+Joss Whedon
+José Carreras
+Journey
+Joy Division
+Joy Fleming
+Juanes
+Judas Priest
+Judith Holofernes
+Juli
+Julia Fischer
+Julia Sanina
+Julie Andrews
+Juliette Lewis
+Julio Iglesias
+Jung Kook
+Justice
+Justin Bieber
+Kai Tracid
+Kaiser Chiefs
+Kaleen
+Kaliopi
+Kalush
+Kamelot
+Kang Seul-gi
+Kanye West
+Kara
+Karl Bartos
+Karl Dall
+Karl Richter
+Karlheinz Stockhausen
+Karmen Stavec
+Kasabian
+Kastelruther Spatzen
+Kate Bush
+Kate Winslet
+Katja Ebstein
+Katrina and the Waves
+Katy Perry
+Keane
+Keira Knightley
+Keith Richards
+Kelly Clarkson
+Kelly Rowland
+Kendrick Lamar
+Kenny Rogers
+Kesha
+Kessler Twins
+Kiefer Sutherland
+Killerpilze
+Kim Petras
+King Crimson
+Kingdom Come
+Kings of Leon
+Kino
+Kirill Petrenko
+Kirk Hammett
+Kiss
+Klaas Gerling
+Klaus Badelt
+Klaus Nomi
+Klaus Schulze
+KMFDM
+Knorkator
+Kool & The Gang
+Kool Savas
+Korn
+Korpiklaani
+Kraan
+Kraftklub
+Kraftwerk
+Kreator
+Kris Kristofferson
+Kristen Bell
+Krokus
+Krypteria
+Krzysztof Penderecki
+Kurt Cobain
+Kurt Masur
+Kylie Minogue
+La Bouche
+Lacrimas Profundere
+Lacuna Coil
+Lady A
+Lady Gaga
+LaFee
+Laibach
+Lamb of God
+Lana Del Rey
+Lara Fabian
+Lars Ulrich
+Lars Vogt
+Las Ketchup
+Lata Mangeshkar
+Laura Branigan
+Laura Pausini
+Layal Abboud
+Le Sserafim
+Leaves’ Eyes
+Led Zeppelin
+Lemmy
+Lena Meyer-Landrut
+Lena Valaitis
+Lenny Kravitz
+Leonard Cohen
+Leonard Nimoy
+Leonie Rysanek
+Lera Auerbach
+Liam Payne
+Liana Isakadze
+Liane Augustin
+Lil Wayne
+Lila Downs
+Lily Allen
+Limp Bizkit
+Linda Ronstadt
+Lindemann
+Lindsay Lohan
+Linkin Park
+Lionel Richie
+Liquido
+Lisa
+Lisa Gerrard
+Lisa Marie Presley
+Little Big
+Little Mix
+Little Richard
+LMFAO
+Loalwa Braz
+Lord of the Lost
+Lorde
+Lordi
+Loreen
+Loris Tjeknavorian
+Lou
+Lou Bega
+Lou Reed
+Louis Tomlinson
+Lovebugs
+Luca Hänni
+Luciano Pavarotti
+Lucie Jones
+Lucy Hale
+LUM!X
+Lunatica
+Lynyrd Skynyrd
+L’Âme Immortelle
+Machine Head
+Mad Sin
+Madonna
+Madsen
+Maggie Gyllenhaal
+Magic Affair
+Magnificat
+Majesty
+Malik Harris
+Mamamoo
+Mandy Capristo
+Mandy Moore
+Mandy Patinkin
+Manfred Honeck
+maNga
+Manic Street Preachers
+Manowar
+Manuel Göttsching
+Manuel Ortega
+Marek Grechuta
+Margot Eskens
+Mariah Carey
+Marianne Mendt
+Marianne Rosenberg
+Marija Šerifović
+Marilyn Manson
+Marilyn Monroe
+Mario Adorf
+Marius Bear
+Marius Müller-Westernhagen
+Marjorie Estiano
+Mark Forster
+Mark Knopfler
+Mark Medlock
+Markus Schulz
+Maroon 5
+Marquess
+Martin Garrix
+Martina Barta
+Marusha
+Marvin Gaye
+Mary Elizabeth Winstead
+Mary Roos
+Massive Attack
+Master Blaster
+Masterplan
+Mastodon
+Matthias Manasi
+Matthias Pintscher
+Matthias Reim
+Max Raabe
+Maxx
+Maya Angelou
+Mayhem
+Meat Loaf
+Megadeth
+Megaherz
+Meghan Trainor
+Mel Brooks
+Melotron
+Memphis Depay
+Meret Becker
+Meryl Streep
+Meshuggah
+Metallica
+MGMT
+Michael Bublé
+Michael Gielen
+Michael Jackson
+Michael Kiske
+Michael Schenker
+Michael Schulte
+Michael von der Heide
+Michail Wassiljewitsch Pletnjow
+Michelle
+Michelle Pfeiffer
+Mick Jagger
+Midnattsol
+Migos
+Mika
+Mike Candys
+Mike Krüger
+Mike Shinoda
+Mikis Theodorakis
+Miles Davis
+Miley
+Milky Chance
+Mille Petrozza
+Milli Vanilli
+Mina
+Miranda Cosgrove
+Mireille Mathieu
+Miriam Makeba
+Moby
+Moderat
+Modern Talking
+Modeselektor
+Mogwai
+Momoiro Clover Z
+Mono Inc.
+Monrose
+Monsta X
+Montserrat Caballé
+Morbid Angel
+Morrissey
+Motörhead
+Mouse on Mars
+Mstislav Rostropovich
+Mumford & Sons
+Muse
+My Chemical Romance
+Mylène Farmer
+Måneskin
+Måns Zelmerlöw
+Mötley Crüe
+Münchener Freiheit
+N.W.A.
+Namika
+Nana Mouskouri
+Nancy Ajram
+Nancy Sinatra
+Naomi Campbell
+Naomi Scott
+Napalm Death
+Nargaroth
+Natalia Oreiro
+Natalie Cole
+Natalie Imbruglia
+Nathalie Stutzmann
+Nathan Trent
+Nazareth
+NCT
+Neaera
+Necrophagist
+Neil Diamond
+Neil Young
+Nelly Furtado
+Nemo
+Nena
+Netta Barzilai
+Neu!
+Neutral Milk Hotel
+New Kids on the Block
+New Order
+NewJeans
+Nick Cave
+Nick Jonas
+Nickelback
+Nicki Minaj
+Nico
+Nicole
+Nicole Kidman
+Nicole Scherzinger
+Nightwish
+Nikolai Noskov
+Nikolaus Harnoncourt
+Nils Frahm
+Nina Badrić
+Nina Hagen
+Nina Simone
+Nine Inch Nails
+Nirvana
+Nneka
+No Angels
+No Doubt
+No Mercy
+Noel Gallagher
+Noemi
+NOFX
+Nora Nova
+Norah Jones
+NSYNC
+Nusrat Fateh Ali Khan
+O-Zone
+Oasis
+Obscura
+Oesch’s die Dritten
+OK Go
+Okean Elzy
+Olivia Newton-John
+Olivia Rodrigo
+Olsen Brothers
+One Direction
+OneRepublic
+Oomph!
+Opeth
+Orden Ogan
+Otto Waalkes
+OutKast
+Owl City
+Ozzy Osbourne
+P. Ramlee
+Paco de Lucía
+Panic! at the Disco
+Panik
+Pantera
+Paola Felix
+Papa Roach
+Paramore
+Paris Hilton
+Park Chan-yeol
+Parov Stelar
+Patricia Kopatchinskaja
+Patrick Juvet
+Patrick Moraz
+Patrick Stewart
+Patrick Swayze
+Patti Smith
+Patty Duke
+Patty Gurdy
+Paul Anka
+Paul Giamatti
+Paul Haslinger
+Paul Kalkbrenner
+Paul McCartney
+Paul Simon
+Paul van Dyk
+Paula Abdul
+Pearl Jam
+Pendulum
+Pentatonix
+Pet Shop Boys
+Pete Namlook
+Peter Alexander
+Peter Brötzmann
+Peter Fox
+Peter Gabriel
+Peter Horton
+Peter Maffay
+Peter Schilling
+Peter Schreier
+Peter Sellers
+Peter, Paul and Mary
+Peter, Sue & Marc
+Pharrell Williams
+Phil Collins
+Philip Glass
+Philipp Kirkorov
+Pia Maria
+Pierre Boulez
+Pink
+Pink Cream 69
+Pink Floyd
+Pitbull
+Pixies
+Placebo
+Plácido Domingo
+Polina Gagarina
+Porcupine Tree
+Portishead
+Post Malone
+Powerwolf
+Primal Fear
+Prince
+Priyanka Chopra
+Procol Harum
+Project Pitchfork
+Psy
+Public Enemy
+Puhdys
+Pussy Riot
+Pyogenesis
+PÆNDA
+Queen
+Queen Latifah
+Queens of the Stone Age
+Queensberry
+Quincy Jones
+R. Kelly
+R.E.M.
+R.I.O.
+Radiohead
+RAF Camora
+Rafael Orozco Maestre
+Rafet el Roman
+Rage
+Rage Against the Machine
+Rainbow
+Rainhard Fendrich
+Ramin Djawadi
+Rammstein
+Ramones
+Ray Charles
+RBD
+Real McCoy
+Reamonn
+Reba McEntire
+Red Hot Chili Peppers
+Red Velvet
+Reinhard Mey
+Remo Forrer
+René Clemencic
+René Kollo
+Renée Zellweger
+Revolverheld
+Rex Gildo
+Rhapsody of Fire
+Ricchi e Poveri
+Richard Chamberlain
+Richard Harris
+Richard Simmons
+Rick Astley
+Ricky Martin
+Rihanna
+Ringo Starr
+Rise Against
+Rita Ora
+Rita Pavone
+Riva
+Robbie Williams
+Robert Plant
+Robert Stadlober
+Robin Schulz
+Robin Williams
+Rod Stewart
+Rodion Shchedrin
+Roger Cicero
+Roger Waters
+Ronnie James Dio
+Rosalía
+Rosenstolz
+Rosé
+Roxette
+Roxy Music
+Roy Black
+Roy Orbison
+Rudolf Buchbinder
+Run-DMC
+Running Wild
+Rush
+Ruslana Lyzhychko
+Russell Crowe
+Russkaja
+Ryan Gosling
+Rykka
+Röyksopp
+Sabaton
+Sabine Meyer
+Sabrina Carpenter
+Sabrina Setlur
+Sade Adu
+Salena
+Salman Khan
+Saltatio Mortis
+Salvador Sobral
+Sam Cooke
+Sam Smith
+Samael
+Samy Deluxe
+Sandra
+Sandra Nasić
+Sandro Nicolas
+Sanna Nielsen
+Santana
+Santiano
+Sarah Connor
+Sarah Engels
+Sarah Toscano
+Sascha Lappessen
+Sascha Paeth
+Sasha
+Sasha Grey
+Savage Garden
+Scarlett Johansson
+Schandmaul
+Schiller
+Scooter
+Scorpions
+Sean Combs
+Sebalter
+Seeed
+Selena
+Selena Gomez
+Sepultura
+Serebro
+Serenity
+Serge Gainsbourg
+Serj Tankian
+Sertab Erener
+Seth MacFarlane
+Seventeen
+Sex Pistols
+Shah Rukh Khan
+Shakira
+Shania Twain
+Shaquille O'Neal
+Shawn Mendes
+Sheryl Crow
+SHINee
+Shirley MacLaine
+Shirley Temple
+Shlomo Carlebach
+Shraddha Kapoor
+Shreya Ghoshal
+Sia
+Sido
+Sigur Rós
+Silbermond
+Silver Convention
+Simon & Garfunkel
+Simone Stelzer
+Simple Minds
+Simple Plan
+Sinéad O'Connor
+Siouxsie and the Banshees
+Siti Nurhaliza
+Six4one
+Skillet
+Skrillex
+Slade
+Slash
+Slayer
+Slipknot
+Snap!
+Snoop Dogg
+Snow Patrol
+Soap&Skin
+Sodom
+Sofia Rotaru
+Sol Gabetta
+Sonakshi Sinha
+Sonata Arctica
+Sonic Youth
+Sopor Aeternus
+Soundgarden
+Spandau Ballet
+Spice Girls
+Sportfreunde Stiller
+Status Quo
+Steely Dan
+Stefan Eicher
+Stefan Raab
+Stefanie Heinzmann
+Stereo Total
+Steve Martin
+Steven Seagal
+Steven Tyler
+Stevie Nicks
+Stevie Ray Vaughan
+Stevie Wonder
+Sting
+Stone Temple Pilots
+Stratovarius
+Stray Kids
+Stromae
+Sugababes
+Suidakra
+Sum 41
+Summoning
+Super Junior
+Supertramp
+Susan Boyle
+Sven Väth
+Swedish House Mafia
+Sybreed
+Syd Barrett
+System of a Down
+T. Rex
+t.A.T.u.
+Tabea Zimmermann
+Take That
+Talking Heads
+Tame Impala
+Tangerine Dream
+Tankard
+Tanzwut
+Tarja Turunen
+Tarkan
+Taylor Momsen
+Taylor Swift
+Tears for Fears
+Tenacious D
+Teresa Teng
+Terminal Choice
+Testament
+Texas Lightning
+Teya
+Thalía
+The Allman Brothers Band
+The Animals
+The Band
+The Bangles
+The Baseballs
+The Beach Boys
+The Beatles
+The Black Keys
+The BossHoss
+The Byrds
+The Cardigans
+The Carpenters
+The Chainsmokers
+The Chemical Brothers
+The Clash
+The Corrs
+The Cranberries
+The Cure
+The Doors
+The Everly Brothers
+The Jackson 5
+The Killers
+The Kinks
+The Kooks
+The Les Humphries Singers
+The Makemakes
+The Mamas & the Papas
+The Mars Volta
+The Monkees
+The Moody Blues
+The Notorious B.I.G.
+The Notwist
+The Ocean
+The Offspring
+The Police
+The Pretenders
+The Prodigy
+The Pussycat Dolls
+The Rasmus
+The Rolling Stones
+The Roop
+The Script
+The Shadows
+The Smashing Pumpkins
+The Smiths
+The Stone Roses
+The Stooges
+The Strokes
+The Supremes
+The Velvet Underground
+The Verve
+The Weeknd
+The White Stripes
+The Whitest Boy Alive
+The Who
+The Yardbirds
+The Young Gods
+TheFatRat
+Theo Adam
+Therion
+Thin Lizzy
+Thom Yorke
+Thomas Anders
+Thomas Quasthoff
+Three Days Grace
+Thích Nhất Hạnh
+Till Brönner
+Till Lindemann
+Tilmann Otto
+Tim Bendzko
+Tim Curry
+Timbaland
+Timebelle
+Timna Brauer
+Tina Turner
+TLC
+Tocotronic
+Tokio Hotel
+Tom Felton
+Tom Hanks
+Tom Jones
+Tom Waits
+Tomorrow X Together
+Tony Bennett
+Tony Marshall
+Tool
+Tori Amos
+Toshio Hosokawa
+Toto
+Toto Cutugno
+Trackshittaz
+Tracy Chapman
+Traveling Wilburys
+Travis
+Trio
+Tupac Shakur
+TVXQ
+Twenty One Pilots
+Twice
+Type O Negative
+Tyra Banks
+U.D.O.
+U2
+U96
+UB40
+Udo Jürgens
+Udo Lindenberg
+Uli Jon Roth
+Ulla Wiesner
+Ulrich Schnauss
+Unheilig
+Unisonic
+Uriah Heep
+Uschi Glas
+Usher
+Vader
+Van Canto
+Van Halen
+Vanden Plas
+Vanessa Hudgens
+Vanessa Mai
+Vanessa Paradis
+Vangelis
+Vanilla Ninja
+Venom
+Veronica Fusaro
+Victoria Abril
+Victoria Beckham
+Victoria Justice
+Viktor Tsoi
+Village People
+Vincent Bueno
+Visions of Atlantis
+Vladimir Vysotsky
+Wanna One
+Warlock
+Weezer
+WestBam
+Westlife
+Wham!
+Whitesnake
+Whitney Houston
+Wiktorija Mullowa
+Wilfried
+Will Smith
+William Shatner
+Willie Nelson
+Wind
+Wings
+Wir sind Helden
+Within Temptation
+Wiz Khalifa
+Wladimir Dawidowitsch Aschkenasi
+Wolfgang Rihm
+Wolfsheim
+Wonder Girls
+Woody Allen
+Wu-Tang Clan
+Wyn Hoop
+X Japan
+Xandria
+Xavier Naidoo
+XXXTentacion
+Yeah Yeah Yeahs
+Yello
+Yes
+Yo-Yo Ma
+Yoko Ono
+Youssou N’Dour
+Yvonne Catterfeld
+Zac Efron
+Zara Larsson
+Zayn Malik
+Zedd
+Zemfira
+Zendaya
+ZiBBZ
+Zooey Deschanel
+Zoë Më
+Zoë Straub
+ZZ Top
