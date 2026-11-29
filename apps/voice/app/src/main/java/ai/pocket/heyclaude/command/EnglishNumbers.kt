@@ -1,6 +1,9 @@
 package ai.pocket.heyclaude.command
 
-/** English number words as Vosk (vosk-model-small-en-us) writes them ("ten", "twenty five"). */
+/**
+ * English number words as Vosk (vosk-model-small-en-us) writes them: "ten", "twenty five",
+ * "one hundred", "a hundred and twenty" (0..999).
+ */
 object EnglishNumbers {
     private val UNITS = mapOf(
         "zero" to 0, "one" to 1, "two" to 2, "three" to 3, "four" to 4, "five" to 5,
@@ -18,19 +21,46 @@ object EnglishNumbers {
     private val COMPOUND = Regex(
         "\\b(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)[ -](one|two|three|four|five|six|seven|eight|nine)\\b",
     )
+    private val HUNDRED = Regex(
+        "\\b(?:(a|one|two|three|four|five|six|seven|eight|nine) )?hundred(?:(?: and)? ([a-z]+(?:-[a-z]+)?|\\d{1,2}))?\\b",
+    )
 
-    /** "twenty five" -> "twenty-five", so every number is a single token. */
-    fun joinCompounds(text: String): String =
-        COMPOUND.replace(text) { it.groupValues[1] + "-" + it.groupValues[2] }
+    /**
+     * "twenty five" -> "twenty-five", so every number below 100 is a single token; hundreds
+     * become digits ("a hundred and twenty" -> "120", "one hundred" -> "100").
+     */
+    fun joinCompounds(text: String): String {
+        val t = COMPOUND.replace(text) { it.groupValues[1] + "-" + it.groupValues[2] }
+        if (!t.contains("hundred")) return t
+        return HUNDRED.replace(t) { m ->
+            val factor = when (val f = m.groupValues[1]) {
+                "", "a" -> 1
+                else -> UNITS[f] ?: 1
+            }
+            val restWord = m.groupValues[2]
+            val rest = if (restWord.isEmpty()) null else below100(restWord)?.takeIf { it > 0 }
+            when {
+                rest != null -> (factor * 100 + rest).toString()
+                // "hundred and" + a word that is no number: keep that word.
+                restWord.isNotEmpty() -> (factor * 100).toString() + m.value.substring(m.value.indexOf("hundred") + 7)
+                else -> (factor * 100).toString()
+            }
+        }
+    }
 
-    /** "7", "seven", "twenty-five", "hundred" -> Int; anything else -> null. */
+    /** "7", "seven", "twenty-five", "hundred", "120" -> Int; anything else -> null. */
     fun parse(word: String): Int? {
         val w = word.lowercase().trim()
-        w.toIntOrNull()?.let { return it }
+        w.toIntOrNull()?.let { return it.takeIf { n -> n >= 0 } }
+        if (w == "hundred") return 100
+        return below100(w)
+    }
+
+    private fun below100(w: String): Int? {
+        w.toIntOrNull()?.let { return it.takeIf { n -> n in 0..99 } }
         UNITS[w]?.let { return it }
         TEENS[w]?.let { return it }
         TENS[w]?.let { return it }
-        if (w == "hundred") return 100
         val dash = w.indexOf('-')
         if (dash > 0) {
             val t = TENS[w.substring(0, dash)]

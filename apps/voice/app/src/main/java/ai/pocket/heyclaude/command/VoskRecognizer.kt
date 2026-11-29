@@ -5,12 +5,11 @@ import ai.pocket.heyclaude.Prefs
 import android.content.Context
 import android.os.SystemClock
 import android.util.Log
-import org.json.JSONObject
 import org.vosk.Model
 import org.vosk.Recognizer
 import java.io.File
 
-/** What Vosk heard after the word: the best text ("" = nothing said) and other hypotheses. */
+/** What Vosk heard after the word: the best text ("" = nothing said) and the hypotheses, best first. */
 data class Heard(val text: String, val alternatives: List<String> = emptyList())
 
 /**
@@ -87,39 +86,38 @@ object VoskRecognizer {
     }
 
     /**
-     * Listens for one short utterance after the wake word. [read] fills the frame and returns
-     * false on mic errors. Text "" if nothing was said (a plain "Hey Claude").
+     * Listens for one short command after the wake word. [read] fills the frame and returns
+     * false on mic errors. Text "" if nothing was said within 2 s (a plain "Alexa"). A command
+     * that stops mid-way ([CommandParser.isIncomplete], "stell einen Timer auf") gets up to 4 s
+     * more and is joined with what follows; 8 s in all ([CaptureWindow]).
      */
     fun recognize(frame: ShortArray, read: (ShortArray) -> Boolean, stop: () -> Boolean): Heard {
         synchronized(modelLock) {
             val m = model ?: return Heard("")
             val rec = Recognizer(m, SAMPLE_RATE)
             try {
-                val start = SystemClock.elapsedRealtime()
-                var spoke = false
+                try {
+                    rec.setMaxAlternatives(VoskResults.MAX_ALTERNATIVES)
+                } catch (e: Throwable) {
+                    Log.w(Constants.TAG, "Vosk alternatives unavailable", e)
+                }
+                val parser = VoiceCommands.parser
+                val win = CaptureWindow({ parser.isIncomplete(it) }, SystemClock.elapsedRealtime())
                 while (!stop()) {
                     if (!read(frame)) break
                     val now = SystemClock.elapsedRealtime()
                     if (rec.acceptWaveForm(frame, frame.size)) {
-                        val text = textOf(rec.result, "text")
-                        if (text.isNotEmpty()) return Heard(text)
-                    } else if (!spoke && textOf(rec.partialResult, "partial").isNotEmpty()) {
-                        spoke = true
+                        win.final(VoskResults.heard(rec.result), now)?.let { return it }
+                    } else if (win.wantsPartial) {
+                        win.partial(VoskResults.partial(rec.partialResult))
                     }
-                    if (!spoke && now - start > 2_000) return Heard("")   // nothing said after the wake word
-                    if (now - start > 7_000) break                          // cap long utterances
+                    win.tick(now)?.let { return it }
+                    if (win.timedOut(now)) break
                 }
-                return Heard(textOf(rec.finalResult, "text"))
+                return win.finish(VoskResults.heard(rec.finalResult))
             } finally {
                 rec.close()
             }
         }
     }
-
-    private fun textOf(json: String, key: String): String =
-        try {
-            JSONObject(json).optString(key, "").trim()
-        } catch (_: Exception) {
-            ""
-        }
 }
