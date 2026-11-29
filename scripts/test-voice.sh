@@ -229,6 +229,9 @@ _tv_setup() {
   trap _tv_cleanup EXIT
   trap 'exit 130' INT TERM
   step "$(L "Preparing the Spot" "Spot vorbereiten")"
+  # A Spotify start logs a lot (system and accessibility); the default 256 KB ring buffer drops
+  # the session's first lines before the case is read. 4 MB keeps a whole case.
+  adb_q "" shell logcat -G 4M >/dev/null 2>&1 || true
   _tv_key 127                                         # KEYCODE_MEDIA_PAUSE
   _tv_clock_reset
   _tv_bcast SET_THRESHOLD --es wake_mode alexa

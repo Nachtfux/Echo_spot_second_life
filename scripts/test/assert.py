@@ -505,7 +505,13 @@ def main(argv):
     if cmd == "said":
         o, p = options(rest, {"utter"})
         for e in events(p[0]):
-            if e["t"] == "speak_done" and e.get("sid") == "say" and e.get("utter") == o["utter"]:
+            # The speech area's SAY hook logs {"t":"speak_done","src":"say","ms":..,"first_ms":..}
+            # without the utterance; the log window starts right before this SAY.
+            if e["t"] == "speak_done" and (e.get("sid") == "say" or e.get("src") == "say") and \
+                    e.get("utter", o["utter"]) == o["utter"]:
+                first = e.get("first_ms")
+                if first is not None:
+                    print("first sound after %s ms" % first)
                 return 0
             if e["t"] == "error" and e.get("utter") == o["utter"]:
                 print(e.get("error", "error"))
