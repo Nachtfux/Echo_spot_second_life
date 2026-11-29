@@ -36,6 +36,7 @@ internal class DebugReceiver(private val svc: WakeWordService) : BroadcastReceiv
             addAction(ACTION_SET_THRESHOLD)
             addAction(ACTION_SET_ASSISTANT)
             addAction(ACTION_SET_LANG)
+            Hooks.debugActions.keys.forEach { addAction(it) }
         }
 
         /**
@@ -119,6 +120,7 @@ internal class DebugReceiver(private val svc: WakeWordService) : BroadcastReceiv
             ACTION_SET_LANG -> if (saveSetting(context, intent)) {
                 VoiceCommands.setLanguage(context, Prefs.commandLang(context))
             }
+            else -> Hooks.debugActions[intent.action]?.invoke(context, intent)
         }
     }
 }
