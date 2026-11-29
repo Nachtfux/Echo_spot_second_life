@@ -104,7 +104,8 @@ class SpotifyPlayerTest {
     private val outcomes = mutableListOf<SpotifyPlayer.Outcome>()
 
     private fun play(query: String = "Coldplay", kind: SearchKind = SearchKind.ARTIST, vararg s: Strategy) {
-        val list = if (s.isEmpty()) MediaPrefs.parseStrategies(MediaPrefs.DEFAULT_STRATEGIES) else s.toList()
+        // The chain mechanics are tested with every strategy, not only the default order.
+        val list = if (s.isEmpty()) MediaPrefs.parseStrategies("S1,S2,S4,S3") else s.toList()
         player.play(SpotifyPlayer.Request(query, kind, list)) { outcomes += it }
     }
 
@@ -238,12 +239,27 @@ class SpotifyPlayerTest {
         play("Coldplay", SearchKind.ANY, Strategy.S4)
         assertEquals("lookup:Coldplay", env.calls.single())
         env.advance(1_200)
-        assertEquals("clock:PLAY_URI:spotify:artist:4gzpq5DPGxSnKTe4SA8HAU", env.calls.last())
-        env.advance(SpotifyPlayer.S4_URI_WAIT_MS)
+        // Without the accessibility service only the ":play" link is left.
         assertEquals("view:spotify:artist:4gzpq5DPGxSnKTe4SA8HAU:play", env.calls.last())
         env.emit(PlaybackState.STATE_PLAYING, "Clocks", "Coldplay")
         assertEquals(listOf(SpotifyPlayer.Outcome.PLAYING), outcomes)
         assertTrue(env.logs.contains("S4:playing"))
+    }
+
+    @Test
+    fun s4OpensTheArtistPageAndTapsTheFirstTrack() {
+        env.a11y = true
+        env.tapOk = true
+        env.lookupMs = 300
+        play("Coldplay", SearchKind.ANY, Strategy.S4)
+        env.advance(300)
+        assertEquals("view:spotify:artist:4gzpq5DPGxSnKTe4SA8HAU", env.calls.last())
+        env.advance(SpotifyPlayer.S3_TAP_DELAY_MS)
+        assertEquals("tap:", env.calls.last())
+        env.advance(500)
+        env.emit(PlaybackState.STATE_PLAYING, "Yellow", "Coldplay")
+        assertEquals(listOf(SpotifyPlayer.Outcome.PLAYING), outcomes)
+        assertTrue(env.logs.contains("S4:tapped"))
     }
 
     @Test

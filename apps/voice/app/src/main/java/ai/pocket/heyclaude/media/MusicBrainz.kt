@@ -38,8 +38,11 @@ object MusicBrainz {
         if (key.isEmpty()) return null
         synchronized(cache) { cache[key] }?.let { return it.ifEmpty { null } }
         val id = try {
-            val found = pick(parseSearch(get("$API?query=${URLEncoder.encode(searchQuery(name), "UTF-8")}&fmt=json&limit=5")), name)
-            found?.let { spotifyIdIn(get("$API/${it.mbid}?inc=url-rels&fmt=json")) }
+            val list = parseSearch(get("$API?query=${URLEncoder.encode(searchQuery(name), "UTF-8")}&fmt=json&limit=5"))
+            val found = pick(list, name)
+            val sid = found?.let { spotifyIdIn(get("$API/${it.mbid}?inc=url-rels&fmt=json")) }
+            Log.i(Constants.TAG, "MusicBrainz: '$name' -> ${found?.name ?: "no match"} (${list.size} candidates), spotify ${sid ?: "none"}")
+            sid
         } catch (e: Exception) {
             Log.w(Constants.TAG, "MusicBrainz lookup failed: $e")
             return null                                       // network trouble: not cached

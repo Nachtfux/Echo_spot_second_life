@@ -355,21 +355,25 @@ def check_timer(val, after, clock, device_ms, notes):
         return [] if got else ["timer: want a running timer, got none"]
     want, tol = parse_tol(val, 5)
     fails = []
+    # The clock knows the duration that was set; the remaining time shrinks while the answer is
+    # spoken and the state is read, so it is only a fallback.
+    total = clock.get("timer_total_s")
+    if total not in (None, ""):
+        try:
+            if abs(int(total) - want) > tol:
+                fails.append("timer: want %d±%d s, clock has %s s" % (want, tol, total))
+            return fails
+        except ValueError:
+            notes.append("clock api: unreadable timer_total_s %s" % total)
     if got is None or abs(got - want) > tol:
         fails.append("timer: want %d±%d s, got %s" % (want, tol, got))
-    # Cross-check with the clock API itself, when it names the end time.
-    end = clock.get("timer_end_ms") or clock.get("timerEndMs")
-    now = clock.get("now_ms") or device_ms
+    end = clock.get("timer_end_ms") or clock.get("timer_end") or clock.get("timerEndMs")
+    now = clock.get("now_ms") or clock.get("now") or device_ms
     if end and now:
         try:
-            left = (int(end) - int(now)) / 1000.0
-            notes.append("clock api: timer %.0f s left" % left)
-            if abs(left - want) > tol + 2:
-                fails.append("clock api: timer %.0f s left, want %d±%d" % (left, want, tol))
+            notes.append("clock api: timer %.0f s left" % ((int(end) - int(now)) / 1000.0))
         except ValueError:
-            notes.append("clock api: unreadable timer_end_ms %s" % end)
-    elif clock:
-        notes.append("clock api: no timer_end_ms in the state bundle")
+            notes.append("clock api: unreadable timer end %s" % end)
     return fails
 
 

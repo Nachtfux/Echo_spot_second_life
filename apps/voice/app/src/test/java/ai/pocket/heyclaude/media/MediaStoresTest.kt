@@ -15,8 +15,8 @@ class MediaStoresTest {
     @Test
     fun strategyParsing() {
         val s = Strategy.entries.associateBy { it.name }
-        assertEquals(listOf(s["S1"], s["S2"], s["S4"], s["S3"]), MediaPrefs.parseStrategies(null))
-        assertEquals(listOf(s["S1"], s["S2"], s["S4"], s["S3"]), MediaPrefs.parseStrategies(""))
+        assertEquals(listOf(s["S3"], s["S4"]), MediaPrefs.parseStrategies(null))
+        assertEquals(listOf(s["S3"], s["S4"]), MediaPrefs.parseStrategies(""))
         assertEquals(listOf(s["S2"], s["S1"]), MediaPrefs.parseStrategies("S2,S1"))
         assertEquals(listOf(s["S2"], s["S1"], s["S4"]), MediaPrefs.parseStrategies(" s2 ; S1  s4,"))
         assertEquals("duplicates and unknown names dropped", listOf(s["S3"], s["S1"]), MediaPrefs.parseStrategies("S3,x,S3,S9,s1"))

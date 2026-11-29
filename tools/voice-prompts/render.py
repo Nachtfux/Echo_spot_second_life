@@ -66,6 +66,11 @@ BACKENDS = {
 POST = {
     "lead_ms": 20, "tail_ms": 40, "fade_ms": 5, "rms_dbfs": -20.0, "peak_dbfs": -1.0,
     "gate_rel_db": -40.0, "gate_abs_dbfs": -55.0, "window_ms": 5,
+    # Sound preset chosen on the Spot ("smart speaker": slim lows, presence, air, light
+    # compression, 7 % faster), applied to the raw clip before trimming and normalising.
+    "af": "highpass=f=140,equalizer=f=250:t=q:w=1.0:g=-3,equalizer=f=3000:t=q:w=1.2:g=4,"
+          "equalizer=f=9000:t=q:w=1.0:g=3,"
+          "acompressor=threshold=-20dB:ratio=3:attack=5:release=80:makeup=3dB,atempo=1.07",
 }
 ENCODE = {"codec": "libopus", "rate": 24000, "bitrate": "20k", "application": "voip", "frame_ms": 20}
 
@@ -123,8 +128,9 @@ class Voice:
             self.args = ["--model", cfg["model"], "--voice", self.name,
                          "--cfg-scale", str(cfg["cfg_scale"])]
             self.model_name = cfg["model"]
-            self.env.update({"HF_HOME": cfg["hf_home"], "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1",
-                             "HF_HUB_DISABLE_TELEMETRY": "1", "PYTORCH_ENABLE_MPS_FALLBACK": "1"})
+            # Not offline: KugelAudio's processor asks the Hub about its tokenizer repo at load time.
+            self.env.update({"HF_HOME": cfg["hf_home"], "HF_HUB_DISABLE_TELEMETRY": "1",
+                             "PYTORCH_ENABLE_MPS_FALLBACK": "1", "TOKENIZERS_PARALLELISM": "false"})
         self.model_sha = "fake" if fake else self._model_sha()
         # Identity used in the cache key: voice name + model revision.
         self.identity = "%s@%s" % (self.name, self.model_sha[:16])
@@ -349,10 +355,18 @@ def finish_clip(raw_wav, opus_cache):
     if os.path.isfile(dst) and os.path.isfile(meta):
         with open(meta) as f:
             return dst, int(f.read().strip())
-    sr, x = read_wav(raw_wav)
-    y = process(sr, x)
     # Two clips can share a cache entry: unique temp names, atomic renames.
     tmp = "%s.%d.%d" % (dst, os.getpid(), threading.get_ident())
+    src = raw_wav
+    if POST.get("af"):
+        src = tmp + ".af.wav"
+        subprocess.run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-fflags", "+bitexact", "-i", raw_wav,
+                        "-map_metadata", "-1", "-af", POST["af"], "-ac", "1", "-c:a", "pcm_s16le",
+                        "-flags:a", "+bitexact", src], check=True)
+    sr, x = read_wav(src)
+    if src != raw_wav:
+        os.remove(src)
+    y = process(sr, x)
     write_wav(tmp + ".wav", sr, y)
     try:
         encode(tmp + ".wav", tmp + ".part")

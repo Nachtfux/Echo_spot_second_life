@@ -24,7 +24,10 @@ enum class Strategy {
 object MediaPrefs {
     const val KEY_STRATEGIES = "spotify_strategies"
     const val KEY_A11Y = "spotify_a11y"
-    const val DEFAULT_STRATEGIES = "S1,S2,S4,S3"
+    // Measured on the Spot (Spotify 9.2): S1 (playFromSearch) and S2 (MEDIA_PLAY_FROM_SEARCH) are
+    // ignored. Spotify's own search plus accessibility taps (S3) start artists, albums, songs and
+    // playlists; S4 needs MusicBrainz, which often answers 503 (rate limit), so it comes second.
+    const val DEFAULT_STRATEGIES = "S3,S4"
     private const val KEY_PREMUTE = "media_premute_index"
     private const val KEY_STATIONS = "media_stations"
     private const val KEY_FAVOURITES = "artist_favourites"

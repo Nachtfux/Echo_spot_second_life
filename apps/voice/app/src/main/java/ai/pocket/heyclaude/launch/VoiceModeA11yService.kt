@@ -112,10 +112,24 @@ class VoiceModeA11yService : AccessibilityService() {
 
         private const val SPOTIFY_PKG = "com.spotify.music"
         private const val SPOTIFY_TAP_RETRY_MS = 500L
+        /** No track row visible this long after a page opened: scroll once. */
+        private const val SPOTIFY_SCROLL_AFTER_MS = 3_000L
+        /** Labels in the row of the big green play button (artist, album and playlist pages). */
+        private val SPOTIFY_HEADER_ROW = Regex(
+            "^(folgen|gefolgt|follow|following|herunterladen|heruntergeladen|download|downloaded)$",
+            RegexOption.IGNORE_CASE,
+        )
+        /** The green play button's centre, as a share of the screen width from the right edge. */
+        private const val HEADER_PLAY_FROM_RIGHT = 0.065f
+        /** After the header tap: wait this long, then go on looking (first track, scrolling). */
+        private const val SPOTIFY_HEADER_CHECK_MS = 2_500L
+        /** No result fits the words heard this long after the search opened: take the top hit. */
+        private const val SPOTIFY_ANY_RESULT_MS = 3_500L
         /** Play controls below this share of the screen height belong to the mini player. */
         private const val SPOTIFY_MINI_PLAYER_TOP = 0.82f
-        private val SPOTIFY_PLAY = Regex("^(play|abspielen|wiedergeben|wiedergabe|shuffle play|zufallswiedergabe)\\b", RegexOption.IGNORE_CASE)
-        private val SPOTIFY_NOT_PLAY = Regex("pause|now.?playing|mini", RegexOption.IGNORE_CASE)
+        // "wiedergeben" (album), "Playlist wiedergeben", "Play", "Abspielen", "Shuffle play" …
+        private val SPOTIFY_PLAY = Regex("(^|\\s)(play|abspielen|wiedergeben|wiedergabe|shuffle play|zufallswiedergabe)(\\s|$)", RegexOption.IGNORE_CASE)
+        private val SPOTIFY_NOT_PLAY = Regex("pause|now.?playing|mini|läuft|hörmodus|kontextmenü", RegexOption.IGNORE_CASE)
         private val SPOTIFY_CHIPS = setOf(
             "kunstler", "kuenstler", "artists", "songs", "titel", "alben", "albums", "playlists", "podcasts",
             "profile", "profiles", "genres", "folgen", "episodes", "horbucher", "audiobooks",
@@ -133,7 +147,10 @@ class VoiceModeA11yService : AccessibilityService() {
 
         /**
          * In Spotify's search for [query]: taps a play control, or first opens the result whose
-         * title fits [query] and taps play there. Main thread; [done] runs once (false on timeout).
+         * title fits [query] and then starts its first track. An empty [query] means Spotify shows
+         * an artist/album page already: start its first track. Main thread; [done] runs once
+         * (false on timeout). Spotify 9.x exposes no label on the big green play button, so the
+         * first track row ("title_text") is the reliable target.
          */
         fun tapSpotifyPlay(query: String, timeoutMs: Long, done: (Boolean) -> Unit) {
             val svc = instance ?: return done(false)
@@ -606,6 +623,20 @@ class VoiceModeA11yService : AccessibilityService() {
         return tapAt(node)
     }
 
+    private fun tapXY(x: Float, y: Float): Boolean {
+        val path = Path().apply { moveTo(x, y) }
+        val gesture = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0, 60))
+            .build()
+        Log.i(TAG, "A11y: gesture tap at ${x.toInt()},${y.toInt()}")
+        return try {
+            dispatchGesture(gesture, null, null)
+        } catch (e: Exception) {
+            Log.w(TAG, "A11y: dispatchGesture failed", e)
+            false
+        }
+    }
+
     private fun tapAt(node: AccessibilityNodeInfo): Boolean {
         val r = Rect()
         node.getBoundsInScreen(r)
@@ -693,8 +724,12 @@ class VoiceModeA11yService : AccessibilityService() {
 
     private inner class SpotifyTapper(query: String, timeoutMs: Long, private val done: (Boolean) -> Unit) : Runnable {
         private val want = spotifyKey(query)
-        private val until = SystemClock.elapsedRealtime() + timeoutMs
+        private val startedAt = SystemClock.elapsedRealtime()
+        private val until = startedAt + timeoutMs
         private var openedResult = false
+        private var pageSince = if (query.isEmpty()) SystemClock.elapsedRealtime() else 0L
+        private var scrolled = false
+        private var headerTapped = false
         private var finished = false
 
         fun start() {
@@ -704,6 +739,11 @@ class VoiceModeA11yService : AccessibilityService() {
         override fun run() {
             if (finished) return
             if (SystemClock.elapsedRealtime() > until) return finish(false)
+            // The header tap worked: do not tap a track on top of it.
+            if (headerTapped && (getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).isMusicActive) {
+                Log.i(TAG, "A11y: Spotify plays after the header tap")
+                return finish(true)
+            }
             val root = try {
                 rootInActiveWindow
             } catch (_: Exception) {
@@ -714,13 +754,46 @@ class VoiceModeA11yService : AccessibilityService() {
                 root.getBoundsInScreen(screen)
                 val nodes = collect(root)
                 val play = playButton(nodes, screen)
+                val onPage = want.isEmpty() || openedResult
+                val track = if (play == null && onPage) firstTrack(nodes, screen) else null
+                val anchor = if (play == null && onPage && !headerTapped) headerAnchor(nodes, screen) else null
+                if (play == null && anchor != null) {
+                    // The big green play button has no accessibility label in Spotify 9.x; it sits at
+                    // the right edge of the row with "Folgen" / "Herunterladen".
+                    val r = Rect().also { anchor.getBoundsInScreen(it) }
+                    headerTapped = tapXY(screen.right - screen.width() * HEADER_PLAY_FROM_RIGHT, r.exactCenterY())
+                    Log.i(TAG, "A11y: Spotify header play next to '${anchor.text ?: anchor.contentDescription}' -> ${if (headerTapped) "tapped" else "failed"}")
+                    if (headerTapped) {
+                        handler.postDelayed(this, SPOTIFY_HEADER_CHECK_MS)
+                        return
+                    }
+                }
                 if (play != null) {
                     val ok = click(play)
                     Log.i(TAG, "A11y: Spotify play ${describe(play)} -> ${if (ok) "ok" else "failed"}")
                     if (ok) return finish(true)
-                } else if (!openedResult) {
-                    result(nodes)?.let {
+                } else if (track != null) {
+                    val ok = click(track)
+                    Log.i(TAG, "A11y: Spotify first track ${describe(track)} -> ${if (ok) "ok" else "failed"}")
+                    if (ok) return finish(true)
+                } else if ((want.isEmpty() || openedResult) && !scrolled && pageSince > 0 &&
+                    SystemClock.elapsedRealtime() - pageSince >= SPOTIFY_SCROLL_AFTER_MS
+                ) {
+                    // Artist and album pages start with a large header; the tracks come below it.
+                    scrolled = true
+                    // The vertical content list, not the horizontal tab pager next to it.
+                    val list = nodes.filter { n ->
+                        n.isScrollable && Rect().also { n.getBoundsInScreen(it) }.left > screen.left + screen.width() / 5 &&
+                            !n.viewIdResourceName.orEmpty().contains("pager") && n.className?.toString()?.contains("Horizontal") != true
+                    }.maxByOrNull { n -> Rect().also { n.getBoundsInScreen(it) }.height() }
+                    val ok = list?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) == true || swipeUp(screen)
+                    Log.i(TAG, "A11y: Spotify page scrolled to the tracks -> ${if (ok) "ok" else "failed"}")
+                } else if (!openedResult && want.isNotEmpty()) {
+                    // Spotify's top hit is usually right even when its title differs from the words heard.
+                    val any = SystemClock.elapsedRealtime() - startedAt >= SPOTIFY_ANY_RESULT_MS
+                    (result(nodes, screen) ?: if (any) firstResult(nodes, screen) else null)?.let {
                         openedResult = click(it)
+                        if (openedResult) pageSince = SystemClock.elapsedRealtime()
                         Log.i(TAG, "A11y: Spotify result ${describe(it)} -> ${if (openedResult) "opened" else "failed"}")
                     }
                 }
@@ -746,14 +819,71 @@ class VoiceModeA11yService : AccessibilityService() {
             }.minByOrNull { n -> Rect().also { n.getBoundsInScreen(it) }.top }
         }
 
-        /** Topmost search result whose text fits the query (not the search field, not a filter chip). */
-        private fun result(nodes: List<AccessibilityNodeInfo>): AccessibilityNodeInfo? {
+        /** "Folgen" / "Herunterladen" in the page header: the green play button is in the same row. */
+        private fun headerAnchor(nodes: List<AccessibilityNodeInfo>, screen: Rect): AccessibilityNodeInfo? =
+            nodes.filter { n ->
+                val label = (n.text ?: n.contentDescription)?.toString()?.trim().orEmpty()
+                n.isVisibleToUser && SPOTIFY_HEADER_ROW.matches(label) &&
+                    Rect().also { n.getBoundsInScreen(it) }.let {
+                        !it.isEmpty && it.left > screen.left + screen.width() / 5 && it.centerY() < screen.top + screen.height() * 0.75f
+                    }
+            }.minByOrNull { n -> Rect().also { n.getBoundsInScreen(it) }.top }
+
+        /** First track row of an artist/album/playlist page, outside the left sidebar (mini player). */
+        private fun firstTrack(nodes: List<AccessibilityNodeInfo>, screen: Rect): AccessibilityNodeInfo? =
+            nodes.filter { n ->
+                n.isVisibleToUser && n.viewIdResourceName.orEmpty().endsWith("/title_text") &&
+                    !n.text.isNullOrBlank() &&
+                    Rect().also { n.getBoundsInScreen(it) }.let {
+                        !it.isEmpty && it.left > screen.left + screen.width() / 5 && it.top < screen.bottom - 8
+                    }
+            }.minByOrNull { n -> Rect().also { n.getBoundsInScreen(it) }.top }
+
+        /**
+         * Topmost search result whose text fits the query (not the search field, not a filter chip,
+         * not the mini player / sidebar on the left of the Spot's tablet layout).
+         */
+        private fun result(nodes: List<AccessibilityNodeInfo>, screen: Rect): AccessibilityNodeInfo? {
             if (want.isEmpty()) return null
             return nodes.filter { n ->
                 val t = spotifyKey(n.text)
+                val id = n.viewIdResourceName.orEmpty()
                 n.isVisibleToUser && !n.isEditable && t.length >= 2 && t !in SPOTIFY_CHIPS &&
-                    (t == want || (t.length >= 4 && (t.startsWith(want) || want.startsWith(t))))
+                    !id.contains("track_info_view") &&
+                    Rect().also { n.getBoundsInScreen(it) }.let { !it.isEmpty && it.left > screen.left + screen.width() / 5 } &&
+                    (t == want || (t.length >= 4 && (t.startsWith(want) || want.startsWith(t))) ||
+                        (want.length >= 5 && t.contains(want)))
+            }.minWithOrNull(
+                // The exact name first ("Queen" the artist before "Queen: Greatest Hits"), then the topmost.
+                compareBy<AccessibilityNodeInfo> { if (spotifyKey(it.text) == want) 0 else 1 }
+                    .thenBy { n -> Rect().also { n.getBoundsInScreen(it) }.top },
+            )
+        }
+
+        /** The topmost search result row ("title"), whatever its text. */
+        private fun firstResult(nodes: List<AccessibilityNodeInfo>, screen: Rect): AccessibilityNodeInfo? =
+            nodes.filter { n ->
+                n.isVisibleToUser && n.viewIdResourceName.orEmpty().endsWith("/title") && !n.text.isNullOrBlank() &&
+                    spotifyKey(n.text) !in SPOTIFY_CHIPS &&
+                    Rect().also { n.getBoundsInScreen(it) }.let { !it.isEmpty && it.left > screen.left + screen.width() / 5 }
             }.minByOrNull { n -> Rect().also { n.getBoundsInScreen(it) }.top }
+
+        /** Swipes the page content (right of the sidebar) up by about half a screen. */
+        private fun swipeUp(screen: Rect): Boolean {
+            val x = screen.left + screen.width() * 0.62f
+            val path = Path().apply {
+                moveTo(x, screen.top + screen.height() * 0.78f)
+                lineTo(x, screen.top + screen.height() * 0.30f)
+            }
+            val gesture = GestureDescription.Builder()
+                .addStroke(GestureDescription.StrokeDescription(path, 0, 280))
+                .build()
+            return try {
+                dispatchGesture(gesture, null, null)
+            } catch (e: Exception) {
+                Log.w(TAG, "A11y: swipe failed", e)
+                false
+            }
         }
     }
 }

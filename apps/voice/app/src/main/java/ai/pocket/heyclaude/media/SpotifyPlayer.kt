@@ -51,15 +51,14 @@ internal class SpotifyPlayer(private val env: SpotifyEnv) {
     enum class Outcome { PLAYING, FAILED, CANCELLED }
 
     companion object {
-        const val BUDGET_MS = 15_000L
+        const val BUDGET_MS = 22_000L
         /** A strategy only starts with at least this much budget left. */
         const val MIN_ATTEMPT_MS = 1_500L
-        val WAIT_MS = mapOf(Strategy.S1 to 4_000L, Strategy.S2 to 9_000L, Strategy.S3 to 10_000L, Strategy.S4 to 8_000L)
+        val WAIT_MS = mapOf(Strategy.S1 to 4_000L, Strategy.S2 to 9_000L, Strategy.S3 to 16_000L, Strategy.S4 to 10_000L)
         const val POLL_MS = 250L
         const val ACTIVE_NO_EVENTS_MS = 1_000L
         const val ACTIVE_WITH_EVENTS_MS = 3_000L
         const val KILL_SETTLE_MS = 400L
-        const val S4_URI_WAIT_MS = 3_500L
         const val S3_TAP_DELAY_MS = 1_500L
         const val BLIND_NUDGE_MS = 5_000L
         const val SPOTIFY = "com.spotify.music"
@@ -211,17 +210,31 @@ internal class SpotifyPlayer(private val env: SpotifyEnv) {
 
         private fun s4Go() {
             val id = artistId ?: return skip("no_artist")
-            if (env.clockMedia(MediaOp.PLAY_URI, uri = artistUri(id))) {
-                later(S4_URI_WAIT_MS) { s4View(id) }
-            } else {
-                s4View(id)
-            }
+            s4View(id)   // playFromUri on Spotify's session is ignored as well (measured)
         }
 
+        /**
+         * Spotify 9.x ignores ":play" and every remote play request from other apps (measured on the
+         * Spot), but opens the artist page; starting its first track by accessibility works.
+         */
         private fun s4View(id: String) {
-            if (!env.startView(artistUri(id) + ":play")) return skip("start_failed")
+            if (!env.a11yAvailable()) {
+                if (!env.startView(artistUri(id) + ":play")) return skip("start_failed")
+                launchedUi = true
+                blindNudgeLater()
+                return
+            }
+            if (!env.startView(artistUri(id))) return skip("start_failed")
             launchedUi = true
-            blindNudgeLater()
+            later(S3_TAP_DELAY_MS) {
+                val left = startedAt + BUDGET_MS - env.now()
+                env.a11yTap("", left) { ok ->
+                    if (!finished && current == Strategy.S4) {
+                        log(if (ok) "tapped" else "no_button")
+                        if (!ok) next()
+                    }
+                }
+            }
         }
 
         private fun s3() {
