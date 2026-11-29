@@ -258,6 +258,7 @@ class WakeWordService : Service() {
         Speech.init(this)
         Clock.init(this)
         CommandExecutor.init(this)
+        ai.pocket.heyclaude.media.MediaActions.preload(this)   // artist list in the background
         // Exported, but only senders holding the permission get through: adb shell (DUMP) for the
         // debug hooks, this app and the Spot Clock (SPOT, signature) for the peer broadcasts.
         ContextCompat.registerReceiver(

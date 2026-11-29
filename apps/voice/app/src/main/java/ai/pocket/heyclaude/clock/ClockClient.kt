@@ -76,9 +76,9 @@ object Clock {
 }
 
 /**
- * Interim client: the v1.0 broadcasts TIMER (seconds, 0 = cancel), ALARM (hour/minute, hour -1 =
- * cancel; the old clock rings once, [setAlarm] ignores repeat) and STOP_RINGING. No state,
- * overlay, media or snooze.
+ * Fallback when the clock has no provider (older Spot Clock): the broadcasts TIMER (seconds,
+ * 0 = cancel), ALARM (hour/minute/repeat, hour -1 = cancel; an old clock ignores repeat),
+ * SNOOZE (minutes) and STOP_RINGING. No state, overlay or media.
  */
 class BroadcastClockClient(private val app: Context) : ClockClient {
     private val clockPkg = Constants.CLOCK_PACKAGE
@@ -90,13 +90,13 @@ class BroadcastClockClient(private val app: Context) : ClockClient {
     override fun cancelTimer() = send(Intent("$clockPkg.TIMER").putExtra("seconds", 0L))
 
     override fun setAlarm(hour: Int, minute: Int, repeat: Int) =
-        send(Intent("$clockPkg.ALARM").putExtra("hour", hour).putExtra("minute", minute))
+        send(Intent("$clockPkg.ALARM").putExtra("hour", hour).putExtra("minute", minute).putExtra("repeat", repeat))
 
     override fun cancelAlarm() = send(Intent("$clockPkg.ALARM").putExtra("hour", -1))
 
     override fun stopRinging() = send(Intent("$clockPkg.STOP_RINGING"))
 
-    override fun snooze(minutes: Int) = false
+    override fun snooze(minutes: Int) = send(Intent("$clockPkg.SNOOZE").putExtra("minutes", minutes))
 
     override fun overlay(text: String, kind: OverlayKind, ms: Int) {}
 

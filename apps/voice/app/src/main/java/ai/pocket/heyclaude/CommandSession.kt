@@ -7,6 +7,7 @@ import ai.pocket.heyclaude.command.CommandContext
 import ai.pocket.heyclaude.command.CommandExecutor
 import ai.pocket.heyclaude.command.CommandResult
 import ai.pocket.heyclaude.command.Heard
+import ai.pocket.heyclaude.command.parseHeard
 import ai.pocket.heyclaude.command.ResumePolicy
 import ai.pocket.heyclaude.command.VoiceCommands
 import ai.pocket.heyclaude.command.VoskRecognizer
@@ -97,10 +98,10 @@ internal class CommandSession(
 
     /** Decides and acts on what [capture] heard (null for a button trigger / no Vosk). Worker thread. */
     fun handle(mode: String, source: TriggerSource, cap: Capture?): WakeOutcome {
-        val text = cap?.heard?.text
-        val action = text?.let { parse(it) }
+        val (heard, action) = parseHeard(cap?.heard)
+        val text = heard?.text
         val outcome = WakeDecision.decide(mode, source, text, action != null, looksLikeCommand(text, action))
-        act(cap?.sid ?: 0, outcome, cap?.heard, action, "voice")
+        act(cap?.sid ?: 0, outcome, heard, action, "voice")
         return outcome
     }
 
@@ -154,6 +155,7 @@ internal class CommandSession(
         val music: Boolean
         val duck: Boolean
         val paused: Boolean
+        if (Speech.feedback.isSpeaking) safely("barge-in") { Speech.feedback.stop() }
         synchronized(lock) {
             id = ++sid
             open = true
@@ -215,6 +217,19 @@ internal class CommandSession(
         null
     }
 
+    /** Best text first, then Vosk's alternatives; the returned Heard carries the text that parsed. */
+    private fun parseHeard(h: Heard?): Pair<Heard?, Action?> {
+        if (h == null || h.text.isBlank()) return h to null
+        val p = try {
+            VoiceCommands.parser.parseHeard(h)
+        } catch (e: Exception) {
+            Log.e(Constants.TAG, "Parsing '${h.text}' failed", e)
+            null
+        } ?: return h to null
+        if (p.text != h.text) Log.i(Constants.TAG, "Command found in alternative '${p.text}' (best was '${h.text}')")
+        return h.copy(text = p.text) to p.action
+    }
+
     private fun looksLikeCommand(text: String?, action: Action?): Boolean =
         action == null && !text.isNullOrBlank() && try {
             VoiceCommands.parser.looksLikeCommand(text)
@@ -223,9 +238,10 @@ internal class CommandSession(
             true
         }
 
-    private fun decideHeard(id: Int, mode: String, h: Heard, ccSource: String) {
-        val action = parse(h.text)
-        val outcome = WakeDecision.decideHeard(mode, h.text, action != null, looksLikeCommand(h.text, action))
+    private fun decideHeard(id: Int, mode: String, heard: Heard, ccSource: String) {
+        val (h, action) = parseHeard(heard)
+        val text = h?.text.orEmpty()
+        val outcome = WakeDecision.decideHeard(mode, text, action != null, looksLikeCommand(text, action))
         act(id, outcome, h, action, ccSource)
     }
 
@@ -296,10 +312,11 @@ internal class CommandSession(
             }
         }
         Evt.log("speak", "sid" to id, "say" to say.toString())
+        val t0 = android.os.SystemClock.elapsedRealtime()
         main.postDelayed(timeout, SPEECH_TIMEOUT_MS)
         try {
             Speech.feedback.speak(say) {
-                Evt.log("speak_done", "sid" to id, "say" to say.toString())
+                Evt.log("speak_done", "sid" to id, "say" to say.toString(), "ms" to android.os.SystemClock.elapsedRealtime() - t0)
                 if (once.compareAndSet(false, true)) {
                     main.removeCallbacks(timeout)
                     then()

@@ -38,4 +38,11 @@ object VoiceCommands {
 
     /** Parses with the current command language's [CommandParser]. */
     fun parse(raw: String): Action? = parser.parse(raw)
+
+    /** Best text first, then the alternatives (see [parseHeard]). */
+    fun parseHeard(h: Heard): ParsedHeard? = parser.parseHeard(h)
+
+    fun looksLikeCommand(text: String): Boolean = parser.looksLikeCommand(text)
+
+    fun isIncomplete(text: String): Boolean = parser.isIncomplete(text)
 }
