@@ -522,7 +522,9 @@ object GermanParser : CommandParser {
         }
     }
 
-    override fun stationQuery(spoken: String): String = GermanNumbers.digitsAndLetters(spoken)
+    /** German Vosk writes the English "live" as "life" ("eins life" = 1LIVE). */
+    override fun stationQuery(spoken: String): String =
+        GermanNumbers.digitsAndLetters(spoken.replace(Regex("\\blife\\b"), "live"))
 
     // ---------------------------------------------------------------- miss handling
 

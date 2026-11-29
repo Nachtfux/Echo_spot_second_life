@@ -249,6 +249,7 @@ class DurationClockTest {
         assertEquals("swr3", GermanNumbers.digitsAndLetters("s w r drei"))
         assertEquals("bayern 3", GermanNumbers.digitsAndLetters("bayern drei"))
         assertEquals("1 live", GermanNumbers.digitsAndLetters("eins live"))
+        assertEquals("1 live", GermanParser.stationQuery("eins life"))
     }
 
     @Test

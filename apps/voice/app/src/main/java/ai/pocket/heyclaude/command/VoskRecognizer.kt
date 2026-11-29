@@ -124,11 +124,15 @@ object VoskRecognizer {
             } catch (e: Throwable) {
                 Log.w(Constants.TAG, "Vosk alternatives unavailable", e)
             }
-            val win = CaptureWindow({ parser.isIncomplete(it) }, SystemClock.elapsedRealtime())
+            // Time in the window is audio time (samples heard), not wall-clock time: test audio fed
+            // faster than real time and a busy CPU must not cut "nothing said" short.
+            val win = CaptureWindow({ parser.isIncomplete(it) }, 0L)
+            var samples = 0L
             while (!stop()) {
                 if (!read(frame)) break
                 pcm.append(frame)
-                val now = SystemClock.elapsedRealtime()
+                samples += frame.size
+                val now = samples * 1000L / RATE
                 if (rec.acceptWaveForm(frame, frame.size)) {
                     win.final(VoskResults.heard(rec.result), now)?.let { return it }
                 } else if (win.wantsPartial) {
