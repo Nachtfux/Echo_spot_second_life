@@ -134,3 +134,52 @@ internal class CaptureWindow(private val isIncomplete: (String) -> Boolean, priv
     /** At the cap or when the mic stops: what is pending, joined with Vosk's final result. */
     fun finish(last: Heard): Heard = pending?.let { VoskResults.join(it, last) } ?: last
 }
+
+/**
+ * The 16 kHz samples of one utterance, kept in memory only (never written anywhere) so that
+ * [VoskRecognizer] can decode them a second time with the command grammar. Holds at most
+ * [capacity] samples; [overflow] tells that more came. [clear] zeroes and forgets them.
+ */
+internal class PcmBuffer(private val capacity: Int) {
+    private var data = ShortArray(minOf(capacity, INITIAL))
+
+    var size = 0
+        private set
+    var overflow = false
+        private set
+
+    /** Appends the first [n] samples of [frame]; what does not fit is dropped and sets [overflow]. */
+    fun append(frame: ShortArray, n: Int = frame.size) {
+        val k = minOf(n, capacity - size)
+        if (k < n) overflow = true
+        if (k <= 0) return
+        if (size + k > data.size) data = data.copyOf(minOf(capacity, maxOf(size + k, data.size * 2)))
+        System.arraycopy(frame, 0, data, size, k)
+        size += k
+    }
+
+    fun millis(sampleRate: Int): Long = size * 1000L / sampleRate
+
+    /** Hands the samples to [fn] in pieces copied into [chunk], with the number of valid samples. */
+    fun forEachChunk(chunk: ShortArray, fn: (ShortArray, Int) -> Unit) {
+        var i = 0
+        while (i < size) {
+            val n = minOf(chunk.size, size - i)
+            System.arraycopy(data, i, chunk, 0, n)
+            fn(chunk, n)
+            i += n
+        }
+        chunk.fill(0)
+    }
+
+    fun clear() {
+        data.fill(0)
+        size = 0
+        overflow = false
+    }
+
+    private companion object {
+        /** 2 s; grows up to [capacity] for longer commands. */
+        const val INITIAL = 32_000
+    }
+}

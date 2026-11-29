@@ -129,4 +129,51 @@ class VoskResultsTest {
         assertNull(w.final(Heard(""), 500))
         assertEquals(Heard(""), w.tick(2_100))
     }
+
+    @Test
+    fun pcmBufferKeepsTheUtterance() {
+        val pcm = PcmBuffer(100_000)
+        val frame = ShortArray(1280)
+        var next = 0
+        repeat(40) {                                      // 51 200 samples: grows past the first 2 s
+            for (i in frame.indices) frame[i] = (next++ % 30_000).toShort()
+            pcm.append(frame)
+        }
+        assertEquals(51_200, pcm.size)
+        assertEquals(3_200L, pcm.millis(16_000))
+        assertFalse(pcm.overflow)
+        val got = ArrayList<Short>()
+        val sizes = ArrayList<Int>()
+        pcm.forEachChunk(ShortArray(4000)) { chunk, n ->
+            sizes.add(n)
+            for (i in 0 until n) got.add(chunk[i])
+        }
+        assertEquals(List(12) { 4000 } + 3200, sizes)
+        assertEquals(List(51_200) { (it % 30_000).toShort() }, got)
+        pcm.clear()
+        assertEquals(0, pcm.size)
+        var calls = 0
+        pcm.forEachChunk(ShortArray(4000)) { _, _ -> calls++ }
+        assertEquals(0, calls)
+    }
+
+    @Test
+    fun pcmBufferStopsAtItsCapacity() {
+        val pcm = PcmBuffer(3000)
+        pcm.append(ShortArray(1280) { 1 })
+        pcm.append(ShortArray(1280) { 2 })
+        assertFalse(pcm.overflow)
+        pcm.append(ShortArray(1280) { 3 })
+        assertTrue(pcm.overflow)
+        assertEquals(3000, pcm.size)
+        val got = ArrayList<Short>()
+        pcm.forEachChunk(ShortArray(1000)) { chunk, n -> for (i in 0 until n) got.add(chunk[i]) }
+        assertEquals(List(1280) { 1.toShort() } + List(1280) { 2.toShort() } + List(440) { 3.toShort() }, got)
+        pcm.append(ShortArray(10), 5)
+        assertEquals(3000, pcm.size)
+        pcm.clear()
+        assertFalse(pcm.overflow)
+        pcm.append(ShortArray(100), 40)
+        assertEquals(40, pcm.size)
+    }
 }

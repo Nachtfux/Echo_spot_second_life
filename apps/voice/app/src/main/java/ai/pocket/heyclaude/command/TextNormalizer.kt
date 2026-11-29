@@ -58,6 +58,22 @@ internal object TextNormalizer {
         return s
     }
 
+    /**
+     * Replaces whole words of [splits] ("spielmusik" -> "spiel musik"): compounds Vosk writes for
+     * two command words. Other words, and words that merely contain a key, stay as they are.
+     */
+    fun splitWords(t: String, splits: Map<String, String>): String {
+        if (t.isEmpty() || splits.keys.none { it in t }) return t
+        return words(t).joinToString(" ") { splits[it] ?: it }
+    }
+
+    /** [t] without its first word when that is one of [first] and more words follow, else null. */
+    fun dropFirstWord(t: String, first: Set<String>): String? {
+        val i = t.indexOf(' ')
+        if (i <= 0 || t.substring(0, i) !in first) return null
+        return t.substring(i + 1).trim().ifEmpty { null }
+    }
+
     fun words(t: String): List<String> = if (t.isEmpty()) emptyList() else t.split(' ')
 
     /** [t] with the words of [drop] removed from its start. */

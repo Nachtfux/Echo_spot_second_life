@@ -19,6 +19,9 @@ data class Heard(val text: String, val alternatives: List<String> = emptyList())
  */
 object VoskRecognizer {
     private const val SAMPLE_RATE = 16000f
+    private const val RATE = 16000
+    /** Samples per acceptWaveForm call in the grammar pass (0.25 s). */
+    private const val CHUNK = 4000
 
     /** Guards [model] while [recognize] uses it, so a language switch never closes it mid-use. */
     private val modelLock = Any()
@@ -90,34 +93,98 @@ object VoskRecognizer {
      * false on mic errors. Text "" if nothing was said within 2 s (a plain "Alexa"). A command
      * that stops mid-way ([CommandParser.isIncomplete], "stell einen Timer auf") gets up to 4 s
      * more and is joined with what follows; 8 s in all ([CaptureWindow]).
+     *
+     * When the text is no command ("palma fünf minuten") or only a one-word station ("radio shop"),
+     * the same audio (kept in memory, at most 8 s, cleared afterwards) is decoded once more with
+     * the command words only ([grammarPass]): "timer fünf minuten", "radio stopp".
      */
     fun recognize(frame: ShortArray, read: (ShortArray) -> Boolean, stop: () -> Boolean): Heard {
         synchronized(modelLock) {
             val m = model ?: return Heard("")
-            val rec = Recognizer(m, SAMPLE_RATE)
+            val parser = VoiceCommands.parser
+            val pcm = PcmBuffer((CaptureWindow.TOTAL_MS * RATE / 1000).toInt())
             try {
-                try {
-                    rec.setMaxAlternatives(VoskResults.MAX_ALTERNATIVES)
-                } catch (e: Throwable) {
-                    Log.w(Constants.TAG, "Vosk alternatives unavailable", e)
-                }
-                val parser = VoiceCommands.parser
-                val win = CaptureWindow({ parser.isIncomplete(it) }, SystemClock.elapsedRealtime())
-                while (!stop()) {
-                    if (!read(frame)) break
-                    val now = SystemClock.elapsedRealtime()
-                    if (rec.acceptWaveForm(frame, frame.size)) {
-                        win.final(VoskResults.heard(rec.result), now)?.let { return it }
-                    } else if (win.wantsPartial) {
-                        win.partial(VoskResults.partial(rec.partialResult))
-                    }
-                    win.tick(now)?.let { return it }
-                    if (win.timedOut(now)) break
-                }
-                return win.finish(VoskResults.heard(rec.finalResult))
+                val first = listen(m, parser, pcm, frame, read, stop)
+                return if (stop()) first else grammarPass(m, parser, first, pcm)
             } finally {
-                rec.close()
+                pcm.clear()
             }
+        }
+    }
+
+    /** The first pass with the full vocabulary; every frame also goes to [pcm]. */
+    private fun listen(
+        m: Model, parser: CommandParser, pcm: PcmBuffer,
+        frame: ShortArray, read: (ShortArray) -> Boolean, stop: () -> Boolean,
+    ): Heard {
+        val rec = Recognizer(m, SAMPLE_RATE)
+        try {
+            try {
+                rec.setMaxAlternatives(VoskResults.MAX_ALTERNATIVES)
+            } catch (e: Throwable) {
+                Log.w(Constants.TAG, "Vosk alternatives unavailable", e)
+            }
+            val win = CaptureWindow({ parser.isIncomplete(it) }, SystemClock.elapsedRealtime())
+            while (!stop()) {
+                if (!read(frame)) break
+                pcm.append(frame)
+                val now = SystemClock.elapsedRealtime()
+                if (rec.acceptWaveForm(frame, frame.size)) {
+                    win.final(VoskResults.heard(rec.result), now)?.let { return it }
+                } else if (win.wantsPartial) {
+                    win.partial(VoskResults.partial(rec.partialResult))
+                }
+                win.tick(now)?.let { return it }
+                if (win.timedOut(now)) break
+            }
+            return win.finish(VoskResults.heard(rec.finalResult))
+        } finally {
+            rec.close()
+        }
+    }
+
+    /**
+     * [first] parsed to no command ([GrammarPass.wanted]): decode [pcm] again with [CommandGrammar]
+     * (command words + "[unk]") and take that text when [GrammarPass.judge] accepts it. Free-form
+     * names (artists, stations) never come from here. Any failure keeps [first].
+     */
+    private fun grammarPass(m: Model, parser: CommandParser, first: Heard, pcm: PcmBuffer): Heard {
+        if (first.text.isEmpty()) return first
+        return try {
+            val parsed = parser.parseHeard(first)
+            if (!GrammarPass.wanted(parsed)) return first
+            val audioMs = pcm.millis(RATE)
+            GrammarPass.skipReason(first, audioMs, pcm.overflow)?.let { why ->
+                Log.i(Constants.TAG, "Grammar pass: '${first.text}' skipped ($why)")
+                return first
+            }
+            val t0 = SystemClock.elapsedRealtime()
+            val second = decode(m, CommandGrammar.json(parser.lang), pcm)
+            val verdict = GrammarPass.judge(parser, first, second, parsed?.action)
+            Log.i(
+                Constants.TAG,
+                "Grammar pass: '${first.text}' -> '$second' ($verdict) " +
+                    "${SystemClock.elapsedRealtime() - t0} ms for $audioMs ms of audio",
+            )
+            if (verdict.accepted) GrammarPass.heard(first, second) else first
+        } catch (e: Throwable) {
+            Log.w(Constants.TAG, "Grammar pass failed", e)
+            first
+        }
+    }
+
+    /** All of [pcm] through a recognizer limited to [grammar]; its results joined. */
+    private fun decode(m: Model, grammar: String, pcm: PcmBuffer): String {
+        val rec = Recognizer(m, SAMPLE_RATE, grammar)
+        try {
+            val parts = ArrayList<String>()
+            pcm.forEachChunk(ShortArray(CHUNK)) { chunk, n ->
+                if (rec.acceptWaveForm(chunk, n)) parts.add(VoskResults.heard(rec.result).text)
+            }
+            parts.add(VoskResults.heard(rec.finalResult).text)
+            return parts.filter { it.isNotEmpty() }.joinToString(" ")
+        } finally {
+            rec.close()
         }
     }
 }

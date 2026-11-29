@@ -48,12 +48,18 @@ object GermanParser : CommandParser {
         Regex("\\büber morgen\\b") to "übermorgen",
         Regex("\\bwochen ende\\b") to "wochenende",
         Regex("\\bweiter spielen\\b") to "weiterspielen",
+        // Vosk hears "weck mich" as "weg mich" (both sound [vɛk]).
+        Regex("\\bweg mich\\b") to "weck mich",
     )
+    /** One word in Vosk's vocabulary for two command words: "spielmusik von den toten hosen". */
+    private val SPLITS = mapOf("spielmusik" to "spiel musik", "spielradio" to "spiel radio")
+    /** A stray article before the command ("die pause"): the tail of the wake word or a misheard "wie". */
+    private val ARTICLE_RESIDUE = setOf("die", "der")
 
     /** Lower case, numbers as single tokens, word joins, no wake-word residue. */
     private fun prepare(raw: String): String {
-        val t = TextNormalizer.join(GermanNumbers.joinCompounds(TextNormalizer.clean(raw)), JOINS)
-        return TextNormalizer.trimEdges(t, WAKE, emptyList())
+        val t = TextNormalizer.splitWords(TextNormalizer.clean(raw), SPLITS)
+        return TextNormalizer.trimEdges(TextNormalizer.join(GermanNumbers.joinCompounds(t), JOINS), WAKE, emptyList())
     }
 
     /** [prepare] plus no filler words at the edges ("bitte", "kannst du", "auf Spotify"). */
@@ -87,6 +93,13 @@ object GermanParser : CommandParser {
 
     override fun parse(raw: String): Action? {
         val t0 = prepare(raw)
+        parsePrepared(t0)?.let { return it }
+        // "die pause" -> "pause"; only for commands without a name ("der sender ist gut" is no station).
+        val rest = TextNormalizer.dropFirstWord(t0, ARTICLE_RESIDUE) ?: return null
+        return parsePrepared(rest)?.takeIf { it !is Action.PlaySearch && it !is Action.Radio }
+    }
+
+    private fun parsePrepared(t0: String): Action? {
         val t = TextNormalizer.trimEdges(t0, LEAD, TRAIL)
         if (t.isEmpty()) return null
         if (NEVERMIND.matches(t0) || NEVERMIND.matches(t)) return Action.Nevermind
