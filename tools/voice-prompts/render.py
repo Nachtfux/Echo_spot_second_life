@@ -482,11 +482,13 @@ def report(lang, table, results):
     odd = []
     for k, text in table.items():
         ms = results[k][1]
-        per_char = ms / max(1, len(text))
-        if per_char > 160 or per_char < 25:
+        expected = 120 + 70 * len(text)              # same rule as pick_takes.py
+        if ms > 2.0 * expected + 200 or ms < 0.45 * expected:
             odd.append("%s (%d ms for %d chars)" % (k, ms, len(text)))
     if odd:
         log("%s: %d clips to listen to: %s" % (lang, len(odd), "; ".join(odd[:20])))
+        log("%s: python3 tools/voice-prompts/pick_takes.py --backend <backend> --lang %s keeps the best of several takes"
+            % (lang, lang))
 
 
 def main(argv=None):

@@ -1,7 +1,7 @@
 {
   "de": {
-    "backend": "piper",
-    "bytes": 1810259,
+    "backend": "kugel",
+    "bytes": 2018651,
     "clips": 614,
     "encode": {
       "application": "voip",
@@ -10,17 +10,18 @@
       "frame_ms": 20,
       "rate": 24000
     },
-    "license": "CC0-1.0",
-    "model": "de_DE-thorsten-medium",
-    "model_sha": "fd270eb3d1ebf91d763f8a0f949b1b1bebdfefaea18c3aaf8577dd34536e064f",
+    "license": "MIT",
+    "model": "kugelaudio/kugelaudio-0-open",
+    "model_sha": "55a171ae0208a57fa8853209989e8c0d95572e89",
     "params": {
-      "length_scale": 0.95,
-      "noise_scale": 0.5,
-      "noise_w_scale": 0.333,
-      "sentence_silence": 0.25
+      "cfg_scale": 3.0,
+      "device": "mps",
+      "dtype": "bfloat16",
+      "seed": "sha256(text)"
     },
     "phrases_sha256": "ae263128d66566f684934d30fd387d6b3cc5f130256e8d18ff6ef382e25e97ca",
     "post": {
+      "af": "highpass=f=140,equalizer=f=250:t=q:w=1.0:g=-3,equalizer=f=3000:t=q:w=1.2:g=4,equalizer=f=9000:t=q:w=1.0:g=3,acompressor=threshold=-20dB:ratio=3:attack=5:release=80:makeup=3dB,atempo=1.07",
       "fade_ms": 5,
       "gate_abs_dbfs": -55.0,
       "gate_rel_db": -40.0,
@@ -30,12 +31,27 @@
       "tail_ms": 40,
       "window_ms": 5
     },
-    "takes": {},
-    "voice": "de_DE-thorsten-medium"
+    "takes": {
+      "e.month.3": 4,
+      "e.month.5": 9,
+      "e.month.6": 3,
+      "e.month.7": 3,
+      "e.num.1": 5,
+      "e.num.12": 3,
+      "e.num.3": 4,
+      "e.num.5": 3,
+      "e.num.8": 5,
+      "e.num.9": 3,
+      "p.timer_left": 5,
+      "v.at": 3,
+      "v.hour.2": 2,
+      "v.hour.8": 2
+    },
+    "voice": "clear"
   },
   "en": {
-    "backend": "piper",
-    "bytes": 2137095,
+    "backend": "kugel",
+    "bytes": 2016481,
     "clips": 665,
     "encode": {
       "application": "voip",
@@ -44,17 +60,18 @@
       "frame_ms": 20,
       "rate": 24000
     },
-    "license": "CC0-1.0",
-    "model": "en_US-joe-medium",
-    "model_sha": "abf4b998e34045cbd00eaf050de2de620f81ded6eb8b85a24b022a1c2b3f08d2",
+    "license": "MIT",
+    "model": "kugelaudio/kugelaudio-0-open",
+    "model_sha": "55a171ae0208a57fa8853209989e8c0d95572e89",
     "params": {
-      "length_scale": 1.0,
-      "noise_scale": 0.5,
-      "noise_w_scale": 0.333,
-      "sentence_silence": 0.25
+      "cfg_scale": 3.0,
+      "device": "mps",
+      "dtype": "bfloat16",
+      "seed": "sha256(text)"
     },
     "phrases_sha256": "95faf24357a54d36168e9754a3fc4f68560f0a812e140f6b0d7d0e24adde92a8",
     "post": {
+      "af": "highpass=f=140,equalizer=f=250:t=q:w=1.0:g=-3,equalizer=f=3000:t=q:w=1.2:g=4,equalizer=f=9000:t=q:w=1.0:g=3,acompressor=threshold=-20dB:ratio=3:attack=5:release=80:makeup=3dB,atempo=1.07",
       "fade_ms": 5,
       "gate_abs_dbfs": -55.0,
       "gate_rel_db": -40.0,
@@ -64,7 +81,45 @@
       "tail_ms": 40,
       "window_ms": 5
     },
-    "takes": {},
-    "voice": "en_US-joe-medium"
+    "takes": {
+      "e.and_m.44": 2,
+      "e.dur_m.1": 2,
+      "e.dur_s.8": 2,
+      "e.hour.12": 2,
+      "e.num.1": 5,
+      "e.num.2": 9,
+      "e.num.3": 3,
+      "e.num.5": 10,
+      "e.num.6": 5,
+      "e.num.7": 4,
+      "e.num.9": 2,
+      "e.ord.20": 3,
+      "e.ord.3": 2,
+      "e.ord.4": 2,
+      "e.ord.7": 2,
+      "e.ord.8": 2,
+      "p.time": 5,
+      "s.ok": 2,
+      "v.at": 6,
+      "v.days.fri": 2,
+      "v.dur_m.9": 2,
+      "v.h12.1": 3,
+      "v.h12.10": 3,
+      "v.h12.11": 3,
+      "v.h12.12": 2,
+      "v.h12.2": 8,
+      "v.h12.3": 2,
+      "v.h12.5": 5,
+      "v.h12.6": 4,
+      "v.h12.7": 3,
+      "v.h12.8": 2,
+      "v.h12.9": 3,
+      "v.month.11": 2,
+      "v.month.5": 3,
+      "v.month.6": 3,
+      "v.month.7": 3,
+      "v.month.8": 3
+    },
+    "voice": "english_female"
   }
 }

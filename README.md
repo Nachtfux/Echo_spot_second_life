@@ -9,7 +9,8 @@
 Echo Spot Second Life turns an Amazon Echo Spot of the **first generation (2017/2018)** into an open device.
 Fire OS is replaced by LineageOS 18.1 (Android 11). Say a wake word, and the Spot opens the **voice mode of
 Claude or ChatGPT**, so you can talk to it hands-free. Short **offline voice commands** handle music, internet radio,
-timers and alarms. When nobody is talking, the Spot shows a calm **round clock**. One script, `./install.sh`,
+timers and alarms and tell you the time and the weather, with short spoken answers like a smart speaker. When nobody is
+talking, the Spot shows a calm **round clock**. One script, `./install.sh`,
 guides you through every step, from unlocking the bootloader to a final check. You need a free afternoon, a USB data
 cable and a Mac or Linux computer.
 
@@ -61,11 +62,14 @@ cable and a Mac or Linux computer.
 - **A new chat every time, and easy to end.** Every session starts in a new chat. When nobody talks to the
   assistant for 10 seconds, it is parked (low tone); "Hey Claude" continues. Say "Danke Claude" or "Stopp Claude",
   wait a minute while parked, or press the middle button on top. The Spot goes back to the clock and listens again.
-- **Offline voice commands in German or English.** Say "Alexa" (or the wake word), then a short command: "set a
-  timer for 5 minutes", "wake me up at half past six", "play radio SWR3", "play Miles Davis on Spotify", "louder",
-  "next". The speech is recognised on the Spot itself (Vosk); only the radio search and Spotify use the internet.
+- **Offline voice commands in German or English, with spoken answers.** Say "Alexa" (or the wake word), then a short
+  command: "set a timer for 5 minutes", "wake me up on weekdays at half past six", "play radio SWR3", "play the album
+  Thriller by Michael Jackson", "what's the weather tomorrow", "volume five", "next". The speech is recognised on the
+  Spot itself (Vosk), and the Spot answers with short recorded sentences ("Okay, timer for five minutes."); nothing is
+  synthesized in the cloud. Only the radio search, Spotify and the weather use the internet.
 - **A clock made for the round screen.** Weather and rain chance (Open-Meteo, no account needed), sunrise and
-  sunset, date and moon phase, now playing with cover art, timer and alarm rings. A dim night face and the screen
+  sunset, date and moon phase, now playing with cover art and touch controls, timer and alarm rings, repeating alarms
+  and snooze. A dim night face and the screen
   brightness follow the room light (light sensor). The clock is the home screen and the screensaver.
 - **One install script.** `./install.sh` checks your computer, unlocks, backs up, flashes and sets up the Spot.
   It shows numbered instructions for every step you do by hand, checks every download with SHA-256, has a dry-run
@@ -117,7 +121,7 @@ next `./install.sh` offers it again.
 > It needs no device, downloads nothing and saves nothing, so the real run asks its questions again.
 
 <p align="center">
-  <img src="docs/images/install-flow.en.svg" alt="The nine phases of ./install.sh: doctor; unlock, backup and flash once with the USB cable; setup and apps on the Spot's screen; voice, clock and verify repeatable over Wi-Fi" width="900">
+  <img src="docs/images/install-flow.en.svg" alt="The ten phases of ./install.sh: doctor; unlock, backup and flash once with the USB cable; setup and apps on the Spot's screen; voice, clock, button (optional) and verify repeatable over Wi-Fi" width="900">
 </p>
 
 Useful commands later on:
@@ -143,7 +147,7 @@ Useful commands later on:
 | [3 · LineageOS: backup and install](docs/en/03-lineageos.md) | Full partition backup, then LineageOS 18.1 | `backup`, `flash` |
 | [4 · Android setup](docs/en/04-setup.md) | Setup wizard, developer options, language, Aurora Store, adb over Wi-Fi | `setup` |
 | [5 · Voice assistant: Claude or ChatGPT](docs/en/05-voice-assistant.md) | Install and log in, wake word, echo cancellation and interrupting, parking and ending a conversation, tuning | `apps`, `voice` |
-| [6 · Voice commands](docs/en/06-voice-commands.md) | All offline commands in German and English | `voice` |
+| [6 · Voice commands](docs/en/06-voice-commands.md) | All offline commands in German and English, the spoken answers, radio and Spotify | `voice` |
 | [7 · The clock](docs/en/07-clock.md) | Faces, weather, now playing, timers and alarms | `clock` |
 | [8 · Train your own wake word](docs/en/08-wakeword-training.md) | Train a wake word or stop word on your own computer | `train` |
 | [9 · Troubleshooting and FAQ](docs/en/09-troubleshooting.md) | Checks, common problems, restoring the backup | `verify` |
@@ -157,7 +161,8 @@ Useful commands later on:
 | Phases `voice`, `clock`, `verify` | Run end to end against a real Spot on 2026-11-24: all checks green, and the live test opened Claude voice mode. The steps behind `setup` and `apps` were done and checked on the same Spot. |
 | Claude voice mode | Works hands-free: wake word, automatic tap on the voice button, a new chat per session, parking when nobody talks to it, ending by stop word. Echo cancellation tested on a real Spot on 2026-11-24: Claude finished its answers without interrupting itself, and it could be interrupted. |
 | ChatGPT voice mode | **New, tested less than Claude.** The ChatGPT app installs and runs on the Spot. The labels of its voice-mode buttons are still being calibrated; parking and interrupting in half duplex depend on its mic-button labels. Trained "Hey ChatGPT" and "Danke ChatGPT" models ship in `models/`. |
-| Voice commands | German commands tested on the Spot (timer, alarm, radio). The English commands are unit-tested and have been used less on a real Spot. |
+| Voice commands | German and English tested on a real Spot on 2026-11-29 with `scripts/test-voice.sh`: the English text cases 76 of 76, the German ones 87 of 90 (the three misses were a log-buffer problem of the test script, since fixed), the clock cases 11 of 11, every kind of spoken answer 34 of 34. The text cases skip the microphone and the speech recognition; the results with synthetic speech are in [chapter 6](docs/en/06-voice-commands.md#check). |
+| Spotify by voice | Measured with Spotify 9.2 and a Premium account: Spotify ignores play requests from other apps, so Spot Voice opens Spotify's search and presses play with its accessibility service. Artists, albums, songs and playlists started in 6–13 s. A free account was not tested. |
 | Wake word "Hey Claude" | At the default sensitivity it recognised 55 % of 400 synthetic test clips and woke up falsely 0.28 times per hour on 10.7 hours of real-world audio. Real rooms are harder than the test clips. Details and tuning: [chapter 5](docs/en/05-voice-assistant.md). |
 | "Alexa" for commands, middle button for Claude | **New, still being tested on a real Spot**, in particular how well "Alexa" hears you there. On openWakeWord's validation audio "Alexa" fired falsely 0.56 times per hour at the default rule (0.5 / 3 frames); that set was probably used to tune the model, so real rooms can be worse. Details: [chapter 5](docs/en/05-voice-assistant.md#false-alarms). |
 | Computers | macOS tested. Linux should work but is untested. Windows is not supported by `install.sh` (amonet itself ships Windows scripts for the unlock). |
@@ -175,7 +180,11 @@ Useful commands later on:
   middle button and let "Alexa" run only the voice commands.
 - **The middle button needs the `button` phase.** It needs "Rooted debugging", adds a key layout file and restarts
   the Spot. Until then, and after a factory reset, the middle button is the power button.
-- **Voice commands use small offline models** for German or English. They know a fixed set of commands.
+- **Voice commands use small offline models** for German or English. They know a fixed set of commands, and artist
+  names the small models do not know can come out wrong.
+- **Spotify is started by taps.** Spotify ignores play requests from other apps, so "play …" needs the accessibility
+  service, which presses play inside Spotify. This was measured with Spotify 9.2; another Spotify version can change
+  its buttons. The taps can be switched off in the Spot Voice app.
 - **No Google services.** Apps come from Google Play through Aurora Store. "Sign in with Google" does not work.
 - **adb over Wi-Fi switches off when the Spot restarts**, also after `./install.sh button`. The installer notices
   and asks for the cable once. Answer `Y` to its question to keep adb over Wi-Fi on permanently, then it survives
@@ -185,9 +194,11 @@ More: [9 · Troubleshooting and FAQ](docs/en/09-troubleshooting.md).
 
 ## Privacy and safety
 
-- Wake word and voice commands are processed **on the Spot**. Audio only goes to Anthropic or OpenAI while their
+- Wake word and voice commands are processed **on the Spot**, and the spoken answers are recordings inside the app.
+  The audio of a command stays in memory and is never written. Audio only goes to Anthropic or OpenAI while their
   voice mode is open, as with their phone apps.
-- The weather request contains only the coordinates of your place.
+- The weather request contains only the coordinates of your place. The radio search sends only the station name,
+  the Spotify fallback only the artist name (MusicBrainz).
 - Login data never appears on the command line. `./install.sh open-link` reads the link hidden and does not store it.
 - The partition backup stays on your computer in `backups/` (ignored by git). It contains device-unique data:
   never share it.
@@ -208,10 +219,13 @@ This project stands on the work of others. Thank you to:
 the [amazon-oss](https://github.com/amazon-oss/releases/releases/tag/lineage-18.1-rook-v0.3) LineageOS 18.1 port for rook,
 [openWakeWord](https://github.com/dscripka/openWakeWord),
 [Vosk](https://alphacephei.com/vosk/),
-[Piper](https://github.com/rhasspy/piper-sample-generator) (synthetic voices for training),
+[Piper](https://github.com/rhasspy/piper-sample-generator) (synthetic voices for training and for test speech),
+[KugelAudio](https://huggingface.co/kugelaudio/kugelaudio-0-open) (the voice of the spoken answers),
 [Aurora Store](https://gitlab.com/AuroraOSS/AuroraStore),
-[Open-Meteo](https://open-meteo.com) and
-[radio-browser.info](https://www.radio-browser.info).
+[Open-Meteo](https://open-meteo.com),
+[radio-browser.info](https://www.radio-browser.info),
+[MusicBrainz](https://musicbrainz.org) and
+[Wikidata](https://www.wikidata.org) (the artist list for the name correction).
 Licences and details: [THIRD_PARTY.md](THIRD_PARTY.md).
 
 ## Licence

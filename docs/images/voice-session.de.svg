@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1400" height="500" viewBox="0 0 1400 500" role="img" aria-labelledby="voice-session-title voice-session-desc" xml:lang="de">
   <title id="voice-session-title">Ablauf eines Sprachgesprächs</title>
-  <desc id="voice-session-desc">Zeitleiste: Du sagst Hey Claude und hörst einen hohen Ton. Der Spot wacht auf, ein neuer Chat öffnet sich und der Sprachmodus startet in etwa 3 Sekunden. Claude spricht, du sprichst, und dank Echounterdrückung kannst du Claude jederzeit ins Wort fallen. Redet 10 Sekunden niemand mit Claude, pausiert das Gespräch mit einem tiefen Ton, bis du wieder Hey Claude sagst. Es endet mit Danke Claude, Stopp, einer Minute Pause oder der Power-Taste. Danach zeigt der Spot wieder die Uhr und hört zu. Mit ChatGPT genauso.</desc>
+  <desc id="voice-session-desc">Zeitleiste: Du sagst Hey Claude und hörst einen hohen Ton. Der Spot wacht auf, ein neuer Chat öffnet sich und der Sprachmodus startet in etwa 3 Sekunden. Claude spricht, du sprichst, und dank Echounterdrückung kannst du Claude jederzeit ins Wort fallen. Redet 10 Sekunden niemand mit Claude, pausiert das Gespräch mit einem tiefen Ton, bis du wieder Hey Claude sagst. Es endet mit Danke Claude, Stopp, einer Minute Pause oder der mittleren Taste. Danach zeigt der Spot wieder die Uhr und hört zu. Mit ChatGPT genauso.</desc>
   <style>
     .sans { font-family: -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
     .serif { font-family: Georgia, 'Times New Roman', serif; }
@@ -44,7 +44,7 @@
   <circle cx="1036" cy="250" r="24" fill="#FFFFFF" stroke="#141413" stroke-width="2.5"/>
   <rect x="1028" y="242" width="16" height="16" rx="3" fill="#141413"/>
   <text x="1006" y="314" class="sans" font-size="18" fill="#141413" font-weight="700">Ende durch</text>
-  <text x="1006" y="340" class="sans" font-size="17" fill="#5E5D59"><tspan x="1006">„Danke Claude“</tspan><tspan x="1006" dy="24">oder „Stopp“</tspan><tspan x="1006" dy="24">oder 1 min Pause</tspan><tspan x="1006" dy="24">oder Power-Taste</tspan></text>
+  <text x="1006" y="340" class="sans" font-size="17" fill="#5E5D59"><tspan x="1006">„Danke Claude“</tspan><tspan x="1006" dy="24">oder „Stopp“</tspan><tspan x="1006" dy="24">oder 1 min Pause</tspan><tspan x="1006" dy="24">oder mittlere Taste</tspan></text>
   <path d="M1066 250 L1235 250" fill="none" stroke="#B0AEA5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="M1242 250 L1232 256.2 L1232 243.8 Z" fill="#B0AEA5" stroke="#B0AEA5" stroke-width="2" stroke-linejoin="round"/>
   <circle cx="1288" cy="250" r="39" fill="#0B0B0A" stroke="#3A3936" stroke-width="2"/>

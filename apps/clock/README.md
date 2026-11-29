@@ -40,7 +40,7 @@ No Gradle: `build.sh` runs aapt2, javac, d8, zipalign and apksigner directly.
 
 ```sh
 cd apps/clock
-VERSION_CODE=10 VERSION_NAME=1.0.0 bash build.sh
+VERSION_CODE=11 VERSION_NAME=1.1.0 bash build.sh
 # -> build/spot-clock.apk
 ```
 
@@ -57,8 +57,8 @@ Environment variables (all optional):
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `VERSION_CODE` | `10` | integer version code |
-| `VERSION_NAME` | `1.0.0` | version name |
+| `VERSION_CODE` | `11` | integer version code |
+| `VERSION_NAME` | `1.1.0` | version name |
 | `ESL_KEYSTORE`, `ESL_KEYSTORE_PASS`, `ESL_KEY_ALIAS`, `ESL_KEY_PASS` | unset | release signing key. Used only when **all four** are set (passwords are handed to apksigner through the environment, not the command line). Otherwise the APK is signed with the standard debug key `~/.android/debug.keystore` (alias `androiddebugkey`, password `android`), which is created with `keytool` if it is missing. |
 
 `build.sh` warns when a German string is missing and prints the locales in the APK at the end. Check by

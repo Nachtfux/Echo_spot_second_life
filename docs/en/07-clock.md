@@ -45,6 +45,12 @@ On the night face the centre is a small dot: dim orange while Spot Voice listens
 
 ---
 
+## The band: what Spot Voice heard
+
+After a voice command (chapter 6) a band appears across the middle of the clock for a few seconds (3.5 seconds by default). It shows what Spot Voice heard and did, with a small icon in front: listening, heard, done, error, music, volume or info. For example `Listening …` while it waits for your command, `Spotify: Queen` while Spotify starts, `Volume 5`, or the words it did not understand. The band appears on every face, dimmed on the night face. Its text is never written to the log.
+
+---
+
 ## Night face and brightness
 
 The Spot has a **light sensor**. Spot Clock reads it and sets the screen brightness in four levels:
@@ -72,6 +78,7 @@ While music plays on the Spot, the clock switches to the **now-playing face**. T
 - **Title** and **artist** at the bottom, the current time at the top.
 - A **progress ring** along the rim, for tracks with a known length. Live radio has no length, so there is no progress.
 - **PAUSED** under the title while playback is paused. 20 seconds after a pause the clock returns to the normal face.
+- **Touch controls:** tap the centre to pause or play, the left third for the previous track, the right third for the next track. A tap on the time at the top opens the apps screen.
 
 This face needs **notification access** for Spot Clock. Android only lets an app see other apps' media sessions (title, artist, cover, position) through notification access. Notification access could technically read all notifications; Spot Clock ignores them and reads only the media session. The code is open: `apps/clock/src/ai/pocket/spotclock/NowPlayingService.java`. The installer asks before it allows it ([What the installer does for you](#what-the-installer-does-for-you)). Without it the clock works normally; only the now-playing face stays off.
 
@@ -87,11 +94,20 @@ Timers and alarms are set by voice (chapter 6) and live in Spot Clock.
 <p align="center"><sub>Timer with 4:53 left and an alarm at 06:30 (German UI: WECKER = ALARM).</sub></p>
 
 - **Timer:** an orange **arc along the rim** that shrinks as time runs out, and the **remaining time** at the top (`4:53`, or `1:05:00` for longer timers).
-- **Alarm:** a line at the bottom, **ALARM 06:30**.
-- When one goes off, Spot Clock brings its face to the front. It shows **pulsing orange rings**, the word **TIMER** or **ALARM**, the time and **"Tap to stop"**. The Spot's default alarm sound plays in a loop for at most **2 minutes**. A notification says "Timer finished" or "Alarm" with the hint "Tap the clock or say “Hey Claude, stop”". If you use ChatGPT, it says "Hey ChatGPT".
-- **To stop it:** tap the screen, or say the wake word and "stop" ("stopp" in German).
+- **Alarm:** a line at the bottom, **ALARM 06:30**. A repeating alarm shows its days: **ALARM 06:30 Mon–Fri**, **ALARM 06:30 Mon, Wed, Fri** or **ALARM 08:00 daily**.
+- **Snooze:** **SNOOZE UNTIL 07:09** at the bottom while a snoozed alarm or timer waits.
+- **Missed alarm:** an alarm that could not ring because the Spot was off, or that rang for 10 minutes without anyone stopping it, shows **MISSED 06:30** for 6 hours.
 
-There is one timer and one alarm at a time. Both keep working when the clock is not on screen.
+When one goes off, Spot Clock brings its face to the front:
+
+- It shows **pulsing orange rings**, the word **TIMER** or **ALARM**, the time, a big **Stop** button and, for alarms, **Snooze** (9 minutes). Below, the hint `Say “Alexa, stop”` with the command word of Spot Voice (in mode `hey_jarvis` it says "Hey Jarvis"); without a command word, "Tap to stop".
+- The Spot's default alarm sound plays in a loop. It starts at a quarter of the volume and gets louder over 30 seconds. Music that was playing pauses and comes back afterwards. While Spot Voice listens to a command, the sound turns down so that your "stop" is understood.
+- An alarm rings for at most **10 minutes** (then it shows as missed), a timer for at most **3 minutes**.
+- A notification says "Timer finished" or "Alarm", with Stop (and Snooze) buttons and the hint `Tap the clock or say “Alexa, stop”`.
+
+**To stop it:** tap Stop (or anywhere outside Snooze), say the wake word and "stop" ("stopp" in German), or press the middle button (after `./install.sh button`). To snooze: tap Snooze, or say "snooze" or "five more minutes" (a ringing timer has no Snooze button; snooze it by voice).
+
+There is one timer and one alarm at a time. Both keep working when the clock is not on screen, and they survive a restart of the Spot, an app update and a change of the time or the time zone.
 
 ---
 
@@ -114,7 +130,8 @@ What a tap on the clock does:
 | Situation | A tap … |
 |---|---|
 | The clock is the home screen (normal case) | opens the apps screen |
-| A timer or alarm is ringing | stops it |
+| A timer or alarm is ringing | stops it (except a tap on Snooze) |
+| The now-playing face is shown | pauses or plays (centre), previous or next track (left or right third), opens the apps screen (the time at the top) |
 | You opened Spot Clock from the app list as a normal app | closes it |
 
 ---
@@ -124,13 +141,13 @@ What a tap on the clock does:
 The installer makes Spot Clock both:
 
 - **Home screen.** After a conversation, after pressing Home and after a reboot you land on the clock. The screen stays on while the clock is in front. As the home screen, Back does nothing, because there is nothing to go back to. The first time it runs as home screen, it also sets a plain dark wallpaper (seen behind the lock screen) to match.
-- **Screensaver.** When the Spot is idle, Android's screensaver shows the same clock face, with the same automatic brightness. A tap ends the screensaver.
+- **Screensaver.** When the Spot is idle, Android's screensaver shows the same clock face, with the same automatic brightness. Stop, Snooze and the now-playing touch controls work there too; any other tap ends the screensaver.
 
 ---
 
 ## The weather place
 
-Weather and sun times come from [Open-Meteo](https://open-meteo.com/), a free weather service without account or API key. The clock asks for new data at most every 15 minutes and keeps the last answer, so it has data right after a restart. The request contains only the coordinates of your weather place.
+Weather and sun times come from [Open-Meteo](https://open-meteo.com/), a free weather service without account or API key. The clock asks for new data at most every 15 minutes while a face is on screen, and when you ask Spot Voice for the weather ("what's the weather tomorrow", chapter 6). It keeps the last answer, so it has data right after a restart. The request contains only the coordinates of your weather place.
 
 There is **no default place**. Until you set one, the clock shows no weather.
 
@@ -193,7 +210,11 @@ Spot Clock speaks **English** or **German**. It follows the Spot's system langua
 | NO LOCATION / LOADING … | ORT FEHLT / LÄDT … |
 | PAUSED | PAUSE |
 | ALARM 06:30 | WECKER 06:30 |
-| Tap to stop | Tippen zum Beenden |
+| ALARM 06:30 Mon–Fri / daily | WECKER 06:30 Mo–Fr / täglich |
+| SNOOZE UNTIL 07:09 | SCHLUMMERN BIS 07:09 |
+| MISSED 06:30 | VERPASST 06:30 |
+| Stop / Snooze | Stopp / Schlummern |
+| Say “Alexa, stop” / Tap to stop | Sag: „Alexa, stopp“ / Tippen zum Stoppen |
 | Back to clock | Zur Uhr |
 | Spot Clock (app name) | Spot-Uhr |
 
@@ -210,13 +231,28 @@ For tests and automation from your computer. If `adb devices` lists nothing, con
 | Set a timer | `adb shell am broadcast -a ai.pocket.spotclock.TIMER -p ai.pocket.spotclock --el seconds 600` | Starts a 10-minute timer and replaces a running one. `seconds` must be a **long** (`--el`); `0` cancels. |
 | Cancel the timer | `adb shell am broadcast -a ai.pocket.spotclock.TIMER -p ai.pocket.spotclock --el seconds 0` | Cancels the countdown. |
 | Set an alarm | `adb shell am broadcast -a ai.pocket.spotclock.ALARM -p ai.pocket.spotclock --ei hour 6 --ei minute 30` | Alarm at the next 06:30, today or tomorrow. |
+| Set a repeating alarm | `adb shell am broadcast -a ai.pocket.spotclock.ALARM -p ai.pocket.spotclock --ei hour 6 --ei minute 30 --ei repeat 31` | `repeat` = the days as a bit mask: Monday 1, Tuesday 2, Wednesday 4, Thursday 8, Friday 16, Saturday 32, Sunday 64, added up. `31` = Monday to Friday, `96` = weekend, `127` = every day, `0` = once. |
 | Cancel the alarm | `adb shell am broadcast -a ai.pocket.spotclock.ALARM -p ai.pocket.spotclock --ei hour -1` | Cancels the alarm. |
 | Stop ringing | `adb shell am broadcast -a ai.pocket.spotclock.STOP_RINGING -p ai.pocket.spotclock` | Silences a ringing timer or alarm. |
-| Show an assistant state | `adb shell am broadcast -a ai.pocket.heyclaude.STATE -p ai.pocket.spotclock --es state active --es assistant ChatGPT` | `state` = `off`, `listening` or `active`. Spot Voice normally sends this itself; the assistant name is used in the ringing notification. |
+| Snooze | `adb shell am broadcast -a ai.pocket.spotclock.SNOOZE -p ai.pocket.spotclock --ei minutes 5` | Snoozes what is ringing (default 9 minutes). |
+| Show an assistant state | `adb shell am broadcast -a ai.pocket.heyclaude.STATE -p ai.pocket.spotclock --es state active --es wake Alexa` | `state` = `off`, `listening` or `active`. Spot Voice normally sends this itself; `wake` is the command word shown in the ringing hint (empty = "Tap to stop"). |
 | Set the weather place | `adb shell am start -n ai.pocket.spotclock/.ClockActivity --es lat 52.52 --es lon 13.40 --es place Berlin` | See [Set it by hand](#set-it-by-hand). |
 
 > [!IMPORTANT]
 > Always include `-p ai.pocket.spotclock`. Android does not deliver these broadcasts to the app without it. Also watch the type: `--ei seconds 600` (an int instead of a long) is read as "no value" and **cancels** the timer.
+
+The timer and alarm broadcasts only work from `adb shell` (they need the permission `android.permission.DUMP`, which adb holds and other apps do not) and from Spot Voice (through the shared permission `ai.pocket.permission.SPOT`).
+
+**The clock API.** Spot Voice talks to the clock through a small content provider, `content://ai.pocket.spotclock.api`. You can call it from adb too, for example to read the state (timer, alarm, ringing, weather, now playing) or to set a timer:
+
+```bash
+adb shell content call --uri content://ai.pocket.spotclock.api --method state
+adb shell content call --uri content://ai.pocket.spotclock.api --method timer_set --arg 600
+adb shell content call --uri content://ai.pocket.spotclock.api --method alarm_set --arg 06:30,31
+adb shell content call --uri content://ai.pocket.spotclock.api --method overlay --arg "Hello" --extra kind:s:INFO
+```
+
+All methods and fields are listed in [apps/clock/README.md](../../apps/clock/README.md#clock-api-clockapi-content-provider).
 
 The clock logs to `adb logcat -s SpotClock`.
 

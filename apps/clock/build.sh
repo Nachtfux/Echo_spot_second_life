@@ -8,7 +8,7 @@
 # Environment (all optional):
 #   ANDROID_HOME / ANDROID_SDK_ROOT  SDK location; otherwise ~/Library/Android/sdk or ~/Android/Sdk
 #   JAVA_HOME                        a JDK 17+; otherwise the usual install locations are searched
-#   VERSION_CODE / VERSION_NAME      default 10 / 1.0.0
+#   VERSION_CODE / VERSION_NAME      default 11 / 1.1.0
 #   ESL_KEYSTORE, ESL_KEYSTORE_PASS, ESL_KEY_ALIAS, ESL_KEY_PASS
 #                                    release key. Only used when all four are set; otherwise the
 #                                    standard debug key ~/.android/debug.keystore signs the APK
@@ -105,8 +105,8 @@ PLATFORM="$SDK/platforms/android-$API/android.jar"
 command -v zip >/dev/null 2>&1 || die "zip not found (Debian/Ubuntu: apt install zip)."
 
 # ---------------------------------------------------------------- version --
-VERSION_CODE="${VERSION_CODE:-10}"
-VERSION_NAME="${VERSION_NAME:-1.0.0}"
+VERSION_CODE="${VERSION_CODE:-11}"
+VERSION_NAME="${VERSION_NAME:-1.1.0}"
 case "$VERSION_CODE" in '' | *[!0-9]*) die "VERSION_CODE must be a positive integer, got '$VERSION_CODE'." ;; esac
 [ -n "$VERSION_NAME" ] || die "VERSION_NAME must not be empty."
 

@@ -24,8 +24,8 @@ android {
         minSdk = 26
         // LineageOS 18.1 on the Echo Spot is Android 11 (API 30).
         targetSdk = 30
-        versionCode = 10
-        versionName = "1.0.0"
+        versionCode = 11
+        versionName = "1.1.0"
         // The Echo Spot runs 32-bit ARM; leaving out the other ABIs shrinks the APK a lot.
         ndk { abiFilters += "armeabi-v7a" }
     }

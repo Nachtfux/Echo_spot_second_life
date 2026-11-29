@@ -61,10 +61,10 @@ _voice_a11y() {
     ok "$(L "already enabled" "schon aktiviert")"
     return 0
   fi
-  msg "Spot Voice needs its accessibility service to tap the voice-mode button inside the $name app for you." \
-      "Spot Voice braucht seine Bedienungshilfe, um in der $name-App für dich auf den Sprachmodus-Button zu tippen."
-  hint "$(L "An accessibility service can read the screen and tap. Spot Voice only acts inside the assistant app; the code is open (apps/voice/.../launch/VoiceModeA11yService.kt)." \
-            "Eine Bedienungshilfe kann den Bildschirm lesen und tippen. Spot Voice handelt nur in der Assistenten-App; der Code ist offen (apps/voice/.../launch/VoiceModeA11yService.kt).")"
+  msg "Spot Voice needs its accessibility service to tap the voice-mode button inside the $name app for you, and to press play in Spotify for \"play ...\"." \
+      "Spot Voice braucht seine Bedienungshilfe, um in der $name-App für dich auf den Sprachmodus-Button zu tippen und für \"spiel ...\" in Spotify auf Abspielen zu drücken."
+  hint "$(L "An accessibility service can read the screen and tap. Spot Voice only acts inside the assistant app and Spotify; the Spotify taps can be switched off in the Spot Voice app (\"Operate Spotify automatically\"). The code is open (apps/voice/.../launch/VoiceModeA11yService.kt)." \
+            "Eine Bedienungshilfe kann den Bildschirm lesen und tippen. Spot Voice handelt nur in der Assistenten-App und in Spotify; das Tippen in Spotify lässt sich in der App Spot Voice abschalten (\"Spotify automatisch bedienen\"). Der Code ist offen (apps/voice/.../launch/VoiceModeA11yService.kt).")"
   if ask_yes_no "$(L "Enable the accessibility service for Spot Voice now via adb?" \
                      "Bedienungshilfe für Spot Voice jetzt per adb aktivieren?")" N; then
     cur="$(adb_shq "null" settings get secure enabled_accessibility_services)"

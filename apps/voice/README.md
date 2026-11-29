@@ -3,14 +3,20 @@
 Wake-word companion app for an Echo Spot (1st gen) running LineageOS 18.1 (Android 11).
 It listens on the device with [openWakeWord](https://github.com/dscripka/openWakeWord) (ONNX Runtime),
 wakes the screen, opens **Claude** or **ChatGPT** and taps its voice-mode button through an
-accessibility service. Short offline voice commands (Spotify, radio, timer, alarm) are recognised with
-[Vosk](https://alphacephei.com/vosk/) in German or English.
+accessibility service. Short offline voice commands (Spotify, radio, volume, timer, alarm, time, date, weather,
+sleep timer) are recognised with [Vosk](https://alphacephei.com/vosk/) in German or English and answered with
+pre-recorded voice prompts (no TTS on the device).
 
 What listens outside a conversation is the **wake mode** (pref `wake_mode`): `alexa` or `hey_jarvis` (that
 pre-trained word only starts the voice commands, never the assistant), `assistant` ("Hey Claude" / "Hey ChatGPT"
 opens the assistant or runs a command; the default) or `off` (microphone closed). After `./install.sh button` the
-middle button on top sends `F12`, which the accessibility service hands to `CenterButton`: a short press starts or
-ends a conversation, holding it for 1 s turns the screen off.
+middle button on top sends `F12`, which the accessibility service hands to `CenterButton`: a short press stops a
+ringing timer or alarm, otherwise starts or ends a conversation; holding it for 1 s turns the screen off. For
+"play …" the same accessibility service opens Spotify's search result and presses play (Spotify ignores remote play
+requests); the pref `spotify_a11y` switches that off.
+
+The command flow (`CommandSession`), the contracts (`Action`, `CommandParser`, `CommandExecutor`, `Utterance`,
+`Feedback`, `ClockClient`, `Evt`) and the debug hooks are specified in [docs/SPEC.md §5a](../../docs/SPEC.md#5a-voice-command-architecture-v11).
 
 * Package `ai.pocket.heyclaude`, launcher label "Spot Voice", minSdk 26, targetSdk 30, `armeabi-v7a` only.
 * End users don't need this file: `./install.sh` in the repo root builds or downloads the APK and sets
@@ -32,8 +38,16 @@ Needs JDK 17 and the Android SDK (platform 34, build-tools). Set `ANDROID_HOME` 
   CC BY-NC-SA 4.0 and therefore not committed.
 * Release signing: set `ESL_KEYSTORE`, `ESL_KEYSTORE_PASS`, `ESL_KEY_ALIAS` and `ESL_KEY_PASS` to sign
   with your own key. Without all four the release APK is signed with the debug key (fine for sideloading).
-* Unit tests (`app/src/test`, plain JVM): German/English command parsers, duration and clock parsing,
-  assistant label regexes, openWakeWord windowing, and `WakeDecisionTest` (every wake mode × trigger source).
+* Unit tests (`app/src/test`, plain JVM): German/English command parsers, duration and clock parsing, miss handling
+  (`looksLikeCommand`, `isIncomplete`), the Vosk result handling and the grammar pass, the command executor and the
+  session flow, the speech composers, prompt coverage and lint (they read the committed `assets/prompts/<lang>/index.tsv`),
+  artist matching, Spotify strategies, play routing, the clock client and events, assistant label regexes,
+  openWakeWord windowing, and `WakeDecisionTest` (every wake mode × trigger source).
+* Assets besides the models: `assets/prompts/de|en/` (voice prompts, Ogg Opus, made with `tools/voice-prompts/`, see
+  its README) and `assets/artists/seed.txt` (artist names from Wikidata, CC0, made with `tools/artists/fetch_seed.py`).
+  Both are committed; the build does not create them.
+* On-device tests: `scripts/test-voice.sh` (suites `heard`, `wav`, `wav_wake`, `spotify`, `clock`, `prompts`, `unit`),
+  see [docs/en/10-architecture.md](../../docs/en/10-architecture.md#testing-on-the-spot).
 
 ## Model files on the device
 
@@ -59,7 +73,11 @@ Claude labels were calibrated on a real Spot. The ChatGPT labels are best guesse
 
 Settings live in `shared_prefs/hey_claude.xml`, among them `wake_mode` (`alexa`, `hey_jarvis`, `assistant`, `off`;
 unknown → `assistant`), `threshold` / `trigger_frames` (assistant wake word, also used during a conversation) and
-`command_word_threshold` (default 0.5, 0.05–0.99) / `command_word_frames` (default 3, 1–10) for the command word.
+`command_word_threshold` (default 0.5, 0.05–0.99) / `command_word_frames` (default 3, 1–10) for the command word,
+`speech_on` (default true), `speech_mode` (`assistant` default, `alarm`, `a11y`), `speech_gain` (0–2, default 1.0),
+`spotify_a11y` (default true), `spotify_strategies` (default `S3,S4`), `artist_favourites` and the radio stations played
+before (at most 12). Artists learned from now-playing reports (at most 300) are kept in an app-private file; all of this
+stays on the Spot.
 
 For quick experiments on a rooted device the prefs can override
 `<id>_package`, `<id>_voice_button_pattern` and `<id>_new_chat_pattern`. Claude also still honours the older
@@ -73,22 +91,32 @@ All of them: `adb shell am broadcast -p ai.pocket.heyclaude -a ai.pocket.heyclau
 |---|---|---|
 | `SET_ASSISTANT` | `--es assistant claude\|chatgpt` | switch assistant, reload wake + stop models |
 | `SET_LANG` | `--es lang de\|en` | switch command language, load `vosk-<lang>` |
-| `SET_THRESHOLD` | `--ef wake 0.6 --ef stop 0.5 --ei frames 4`; `--es wake_mode alexa\|hey_jarvis\|assistant\|off`, `--ef cmd_wake 0.5`, `--ei cmd_frames 3`; `--ez duplex`, `--es wake_in_session interrupt\|end`, `--ei idle_sec`, `--ei park_sec`, `--ez earcons`, `--ez new_chat` | assistant wake word and stop word; wake mode (invalid value → warning, ignored) and command word; conversation settings. Every extra is optional; logs `Thresholds: … wakeMode=… cmdWake=…/…` |
-| `COMMAND` | `--es text "play queen"` | parse + run a voice command as if spoken |
+| `SET_THRESHOLD` | `--ef wake 0.6 --ef stop 0.5 --ei frames 4`; `--es wake_mode alexa\|hey_jarvis\|assistant\|off`, `--ef cmd_wake 0.5`, `--ei cmd_frames 3`; `--ez duplex`, `--es wake_in_session interrupt\|end`, `--ei idle_sec`, `--ei park_sec`, `--ez earcons`, `--ez new_chat`; `--ez speech`, `--es speech_mode`, `--ez spotify_a11y` | assistant wake word and stop word; wake mode (invalid value → warning, ignored) and command word; conversation settings; speech and Spotify switches. Every extra is optional; logs `Thresholds: … wakeMode=… cmdWake=…/…` (and `Speech: on=… mode=… spotifyA11y=…` for the last three) |
+| `SET_SPEECH` | `--ez on true\|false`, `--es mode assistant\|alarm\|a11y`, `--ef gain 1.0` | spoken answers on/off, output channel, gain (0–2) |
+| `SET_MEDIA` | `--es spotify_strategies "S3,S4"`, `--ez spotify_a11y true\|false`, `--es artist_favourites "A; B"` | Spotify start order, taps in Spotify, favourite artists |
+| `COMMAND` | `--es text "play queen"` | parse + run a voice command as if spoken (executor and answer only) |
+| `HEARD` | `--es text "timer fünf minuten"` | the whole command path as if Vosk heard the text after the command word (never the assistant) |
+| `FEED_WAV` | `--es file <name>.wav --ez wake false\|true` | a 16 kHz mono 16-bit WAV from `files/test/` replaces the mic (after the command word, or with the wake word) |
+| `SAY` | `--es utter "TimerSet:300"` or `--es keys "p.time,v.hour.7,e.num.5"`, `--es lang de\|en` | speak an utterance (syntax: `speech/UtteranceSyntax.kt`) or raw prompt keys; logs `EVT speak_done` with `ms` and `first_ms` |
+| `DUMP_STATE` | – | log one `EVT {"t":"state",…}` line |
 | `RESUME` | – | listen for the wake word again |
-| `QUERY_STATE` | – | resend `STATE` to the clock |
 | `MIC_MUTE` | `--ez on true\|false` | press the assistant's mic mute button (EchoGuard test) |
 | `LEVEL_LOG` | `--ez on true\|false` | log mic and speaker levels |
 | `DUMP_NODES` | – | dump the accessibility tree of all windows to logcat |
 
-`SET_ASSISTANT` and `SET_LANG` are also stored while the service is stopped (`SettingsReceiver`).
-`SET_THRESHOLD` only reaches the running service.
+All of these need `android.permission.DUMP` (adb shell has it, apps do not). `SET_ASSISTANT` and `SET_LANG` are also
+stored while the service is stopped (`SettingsReceiver`); the others only reach the running service. `QUERY_STATE`
+(resend `STATE`) and `CLOCK_EVENT` are only accepted from holders of the signature permission `ai.pocket.permission.SPOT`,
+i.e. Spot Clock.
 
 Trigger a session without speaking:
 `adb shell am start-foreground-service -n ai.pocket.heyclaude/.WakeWordService -a ai.pocket.heyclaude.TRIGGER_NOW`
 
 To the clock (`ai.pocket.spotclock`) the app sends `ai.pocket.heyclaude.STATE` with
-`--es state off|listening|active` and `--es assistant Claude|ChatGPT`.
+`--es state off|listening|active`, `--es assistant Claude|ChatGPT` and `--es wake Alexa|"Hey Jarvis"|""` (the command
+word for the clock's ringing hint). Timers, alarms, snooze, the overlay band, media commands and the weather go through
+the clock's content provider `content://ai.pocket.spotclock.api` (`clock/ProviderClockClient.kt`); the v1.0 broadcasts
+`TIMER` / `ALARM` / `STOP_RINGING` / `SNOOZE` are only the fallback.
 
 ## Logs
 
@@ -97,21 +125,28 @@ adb logcat -s HeyClaude OpenWakeWord
 ```
 
 `HeyClaude` is the app's tag. `A11y: voice-mode button tapped` means the auto-tap worked.
-`Wake word detected (word=alexa, …)` names the word that fired; `alexa without a command -> nothing to do` is a
-command word with nothing after it (no tone). The middle button logs `Center button -> start conversation`,
-`Center button -> end conversation` and `Center button held -> screen off`.
+`Wake word detected (word=alexa, …)` names the word that fired; `Word without a command -> nothing to do` is a
+command word with nothing after it (no tone), `No command in '…' -> probably a false alarm, ignored` is room talk
+(silent), `'…' sounds like a command, but none matched -> not understood` gets the spoken "not understood". The middle
+button logs `Center button -> start conversation`, `Center button -> end conversation` and
+`Center button held -> screen off`. Lines starting with `EVT {` are for `scripts/test-voice.sh` (`Evt.kt`).
 
 ## Code map
 
 | Path | What |
 |---|---|
 | `WakeWordService.kt` | foreground service: mic → SilenceGate → openWakeWord (wake mode) → command or assistant launch |
-| `WakeDecision.kt` | what happens after a trigger: `RUN_COMMAND`, `FALSE_ALARM`, `QUIET` or `LAUNCH`, per wake mode and source (wake word or button); plain Kotlin |
-| `CenterButton.kt` | middle button (`F12` from the key layout): short press starts or ends a conversation, hold 1 s = screen off |
+| `CommandSession.kt` | after a trigger: duck/pause music, capture with Vosk, decide, run, answer, resume the music |
+| `WakeDecision.kt` | what happens after a trigger: `RUN_COMMAND`, `NOT_UNDERSTOOD`, `FALSE_ALARM`, `QUIET` or `LAUNCH`, per wake mode and source (wake word or button), and `ResumeRule`; plain Kotlin |
+| `CenterButton.kt` | middle button (`F12` from the key layout): short press stops ringing or starts/ends a conversation, hold 1 s = screen off |
 | `Prefs.kt` | settings (assistant, language, wake mode, thresholds of wake word and command word, conversation) |
 | `Assistant.kt` | assistant profiles (all assistant-specific labels and regexes) |
 | `EchoGuard.kt` | duplex, parking and barge-in; ends conversations (stop phrase/word, middle button, parking, wake word with `wake_in_session end`) |
-| `launch/` | `AssistantLauncher` (opens the app), `VoiceModeA11yService` (taps buttons, notices leaving, receives the middle button) |
+| `launch/` | `AssistantLauncher` (opens the app), `VoiceModeA11yService` (taps buttons, notices leaving, receives the middle button, presses play in Spotify) |
 | `wake/` | openWakeWord port (mel → embedding → classifier) |
-| `command/` | Vosk recognition, `GermanParser` / `EnglishParser` → `Action`, radio player |
-| `MainActivity.kt` | status and setup screen (assistant, command language and wake word choice, threshold of the active word, mic test) |
+| `command/` | Vosk recognition (alternatives, capture window, grammar pass with `CommandGrammar`), `GermanParser` / `EnglishParser` → `Action`, `CommandExecutor`, radio player and radio-browser lookup |
+| `speech/` | `Utterance`, `Composer` (utterance → prompt keys), `PromptFeedback` (Opus clips + earcons via one AudioTrack), `SpeechPrefs`, `SpeechDebug` (`SET_SPEECH`, `SAY`) |
+| `media/` | `MediaActions` (music, radio, volume, sleep timer, `SET_MEDIA`), `SpotifyPlayer`, `ArtistMatcher` / `ArtistStore` / `Phonetics`, `MusicBrainz`, `StationStore`, `Volume` |
+| `clock/` | `ClockClient` / `ProviderClockClient` (clock API), `ClockActions`, `InfoActions`, `ClockEvents` |
+| `Evt.kt`, `DebugReceiver.kt`, `Hooks.kt` | EVT log lines; adb hooks (DUMP) and the peer receiver (SPOT); hooks between the areas |
+| `MainActivity.kt` | status and setup screen (assistant, command language and wake word choice, spoken answers and their output channel, Spotify automation, threshold of the active word, mic test) |

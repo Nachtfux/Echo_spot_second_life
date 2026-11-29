@@ -105,13 +105,14 @@ decoded at start) and the earcons (LISTEN, ACK, NACK, VOLUME) as synthesized ton
 gain (prefs `speech_mode`, `speech_on`, `speech_gain`):
 
 ```sh
-adb shell am broadcast -a ai.pocket.heyclaude.SET_SPEECH -p ai.pocket.heyclaude --es mode a11y --ez on true --ef gain 1.0
+adb shell am broadcast -a ai.pocket.heyclaude.SET_SPEECH -p ai.pocket.heyclaude --es mode assistant --ez on true --ef gain 1.0
 adb shell am broadcast -a ai.pocket.heyclaude.SAY -p ai.pocket.heyclaude --es utter "TimeNow:19:30"
 adb shell am broadcast -a ai.pocket.heyclaude.SAY -p ai.pocket.heyclaude --es keys "p.time,v.hour.7,e.num.5" --es lang de
 ```
 
-Modes: `a11y` (default; accessibility stream, its own volume thanks to `flagEnableAccessibilityVolume`, so
-answers are audible at media volume 0; `--ei a11y_vol N` sets that volume), `alarm` (alarm stream, scaled by the
-media volume, at least 0.3), `assistant` (follows the media volume). SAY logs `EVT speak` and
+Modes: `assistant` (default; follows the music volume like an Echo), `alarm` (alarm stream, scaled by the
+media volume, at least 0.3, so answers stay audible at music volume 0), `a11y` (accessibility stream; it follows the
+music volume because the accessibility service does not declare `flagEnableAccessibilityVolume` — that flag put a
+separate accessibility slider into the volume panel). SAY logs `EVT speak` and
 `EVT speak_done` with `ms` (request to done) and `first_ms` (to the first sound). `utter` syntax:
 `speech/UtteranceSyntax.kt`.

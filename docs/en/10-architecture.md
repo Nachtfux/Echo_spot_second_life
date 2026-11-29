@@ -23,9 +23,11 @@ It describes the code as it is; the contracts between the parts are in [docs/SPE
 
 What runs where:
 
-- On the Spot, **offline**: the wake word, the stop word, the speech recognition for voice commands, timers and alarms.
+- On the Spot, **offline**: the wake word, the stop word, the speech recognition for voice commands, the spoken
+  answers (recorded clips inside the app), timers and alarms.
 - **Online**, with little data: the radio station lookup (only the spoken name goes to radio-browser.info), the
-  weather (only the coordinates go to Open-Meteo), Spotify.
+  weather (only the coordinates go to Open-Meteo), Spotify, and the artist lookup of Spotify's fallback (only the
+  artist name goes to MusicBrainz).
 - **In the cloud**: only the conversation itself, inside the official Claude or ChatGPT app, after the wake word.
 
 ## Spot Voice (`apps/voice`)
@@ -35,16 +37,21 @@ Package `ai.pocket.heyclaude`, launcher label "Spot Voice", minSdk 26, targetSdk
 | File | Role |
 |---|---|
 | `WakeWordService.kt` | foreground service with the listening loop |
-| `WakeDecision.kt` | what happens after a trigger (run a command, false alarm, nothing to do, open the assistant); plain Kotlin, no Android imports |
-| `CenterButton.kt` | the middle button as talk button: short press starts or ends a conversation, hold 1 s = screen off |
+| `CommandSession.kt` | everything after a trigger up to the answer: quiet the music, beep, hear (Vosk), decide, run, answer, bring the music back |
+| `WakeDecision.kt` | what happens after a trigger (run a command, not understood, false alarm, nothing to do, open the assistant) and when the music comes back (`ResumeRule`); plain Kotlin, no Android imports |
+| `CenterButton.kt` | the middle button as talk button: short press stops a ringing timer or alarm, otherwise starts or ends a conversation; hold 1 s = screen off |
 | `wake/` | openWakeWord port: `SilenceGate`, `FeatureBuffer`, `OnnxFeatureModels`, `OpenWakeWordDetector` |
-| `command/` | `VoiceCommands` (Vosk), `GermanParser` / `EnglishParser` → `Action`, `RadioBrowser`, `RadioService` |
-| `launch/` | `AssistantLauncher` (opens the app), `VoiceModeA11yService` (taps buttons, notices leaving), `LaunchState` |
+| `command/` | `VoiceCommands` and `VoskRecognizer` (Vosk with alternatives and the grammar pass, `CommandGrammar`), `GermanParser` / `EnglishParser` → `Action`, `CommandExecutor` (runs an action through its handler), `RadioBrowser`, `RadioService` |
+| `speech/` | the spoken answers: `Utterance` (what is said), `Composer` (utterance → prompt keys), `PromptFeedback` (plays the clips and the earcons), `SpeechPrefs` (output mode, on/off, gain) |
+| `media/` | `MediaActions` (music, radio, volume, sleep timer), `SpotifyPlayer` (start strategies), `ArtistMatcher` / `ArtistStore` (name correction), `StationStore` (stations played before), `MusicBrainz`, `Volume` |
+| `clock/` | `ClockActions` and `InfoActions` (timer, alarm, snooze, time, date, weather), `ClockClient` (the clock API), `ClockEvents` (events from the clock) |
+| `launch/` | `AssistantLauncher` (opens the app), `VoiceModeA11yService` (taps buttons, notices leaving, presses play in Spotify), `LaunchState` |
+| `Evt.kt`, `DebugReceiver.kt` | `EVT {…}` log lines for the test scripts; the adb hooks (they need `android.permission.DUMP`) |
 | `EchoGuard.kt`, `MicMeter.kt` | duplex (half duplex mutes the assistant while it talks), parking, barge-in and the end-of-conversation logic |
 | `Earcons.kt` | the three tones: high beep "listening", low beep "parked", falling double beep "ended" (sine tones, no audio files) |
 | `Assistant.kt` | one profile per assistant: package, labels, names, model files; `StopPhrases` (goodbyes, bare stop lines, "not addressed") |
 | `Prefs.kt` | settings (assistant, command language, wake mode, thresholds of the wake word and the command word, duplex, parking, tones, overrides) in `shared_prefs/hey_claude.xml` |
-| `MainActivity.kt` | status screen: start/stop, choice of assistant, wake word and language, threshold slider, mic test, launch test |
+| `MainActivity.kt` | status screen: start/stop, choice of assistant, wake word and language, spoken answers and their output channel, Spotify automation, threshold slider, mic test, launch test |
 | `BootReceiver.kt`, `SettingsReceiver.kt` | start after boot or update; store `SET_ASSISTANT` / `SET_LANG` while the service is stopped |
 
 ### WakeWordService: the listening loop
@@ -64,12 +71,13 @@ conversation, or the mode changes. In every other mode it runs `listen()`, this 
 4. Ignore the first 12 frames (about 1 s) after every (re)start.
 5. When the score stays above the threshold long enough (see [Trigger rule](#trigger-rule)), log
    `Wake word detected (word=…, score=…, threshold=…, frames=…)`, set the trigger source to `WAKE_WORD`, keep the
-   microphone open and capture a possible voice command (`captureCommand`: a short beep, then Vosk; the clock pulses
-   meanwhile). Without a Vosk model there is nothing to capture (`cmd` = null): in mode `assistant` the high earcon
+   microphone open and capture a possible voice command (`CommandSession.capture`: a short beep, then Vosk; the clock
+   pulses meanwhile). Without a Vosk model there is nothing to capture (`cmd` = null): in mode `assistant` the high earcon
    plays before the assistant opens, in the command-word modes nothing plays at all. A manual trigger (middle button,
    `TRIGGER_NOW`, the app's launch test) sets the source to `BUTTON` and skips the command capture.
-6. Decide with `WakeDecision.decide(mode, source, cmd, hasAction)` (rules below): run the command, ignore a false
-   alarm, do nothing, or release the microphone and open the assistant. Only opening the assistant makes the state
+6. Decide with `WakeDecision.decide(mode, source, cmd, hasAction, looksLikeCommand)` (`CommandSession.handle`, rules
+   below): run the command, say "not understood", ignore a false alarm, do nothing, or release the microphone and open
+   the assistant. Only opening the assistant makes the state
    `PAUSED` (`launchAssistant`); after the other outcomes the loop goes straight back to step 1. Before that it sends
    `listening` to the clock, which ends the pulse of the command capture.
 7. While `PAUSED`, run the [stop listener](#stop-listener-listenforstop) on our own microphone (stop word ends the
@@ -86,14 +94,17 @@ button starts a conversation. The app then shows the word as `alexa_v0.1 (missin
 | # | Condition | Outcome |
 |---|---|---|
 | 1 | source `BUTTON` | `LAUNCH`: open the assistant |
-| 2 | the text is a command (`VoiceCommands.parse`) | `RUN_COMMAND` |
-| 3 | command-word mode, nothing said or no Vosk model (`cmd` empty or null) | `QUIET`: log `<word> without a command -> nothing to do`, no tone, resume music that was paused for the command |
-| 4 | command-word mode, any other text | `FALSE_ALARM`: `ignoreFalseAlarm`, low error tone |
-| 5 | mode `off` (should not happen) | `QUIET` |
-| 6 | mode `assistant`, more than `FALSE_ALARM_WORDS` (2) words | `FALSE_ALARM` |
-| 7 | mode `assistant`, otherwise | `LAUNCH` |
+| 2 | the text is a command (`VoiceCommands.parseHeard`: the best text, then the Vosk alternatives) | `RUN_COMMAND` |
+| 3 | command-word mode, nothing said or no Vosk model (`cmd` empty or null) | `QUIET`: log `Word without a command -> nothing to do`, no tone, resume music that was paused for the command |
+| 4 | command-word mode, the text looks like a command (`CommandParser.looksLikeCommand`: starts with a command verb or names a timer, alarm, radio, volume, weather …) | `NOT_UNDERSTOOD`: say `NotUnderstood` ("Sorry, I didn't catch that."), resume music |
+| 5 | command-word mode, any other text | `FALSE_ALARM`: silent, resume music |
+| 6 | mode `off` (should not happen) | `QUIET` |
+| 7 | mode `assistant`, more than `FALSE_ALARM_WORDS` (2) words | `NOT_UNDERSTOOD` or `FALSE_ALARM`, as in 4 and 5 |
+| 8 | mode `assistant`, otherwise | `LAUNCH` |
 
-A command word therefore never opens the assistant; only the button does.
+A command word therefore never opens the assistant; only the button does. The test hooks `HEARD` and `FEED_WAV` use
+`decideHeard`, which applies the command-word rules (mode `alexa` when the mode is `assistant` or `off`), so a test never
+opens the assistant.
 
 Microphone errors are retried with a back-off from 1 s up to 30 s. A `SET_ASSISTANT` broadcast makes the worker drop
 and reload the models for the new assistant, also in the middle of a conversation.
@@ -144,12 +155,15 @@ scores with the official openWakeWord package frame by frame.
 | Rule | score > threshold on **N consecutive frames** | extra-model score > command-word threshold on **N consecutive frames** | the same rule as the wake word (same threshold, same N) | score > stop threshold on **2 consecutive frames** (ChatGPT: 3; `stopFrames` in `Assistant.kt`) |
 | Defaults set by the installer | threshold 0.6, N = 3 / 4 / 5 for `--sensitivity high / normal / low` | threshold 0.5, N = 2 / 3 / 4 for `--sensitivity high / normal / low` | as the wake word | stop threshold 0.5 |
 | Built-in defaults (no broadcast) | threshold 0.5, N = 4 | threshold 0.5, N = 3 (`command_word_threshold`, `command_word_frames`) | as the wake word | 0.5 |
-| After a trigger | microphone released for the session | `captureCommand`, then `WakeDecision` (never `LAUNCH`) | `EchoGuard.onWakeWord()` ("listen to me"), or end with `wake_in_session=end`; 3 s cooldown | `EchoGuard.endFromStopWord()`; 4 s cooldown for stop and wake word |
+| After a trigger | microphone released for the session | `CommandSession.capture`, then `WakeDecision` (never `LAUNCH`) | `EchoGuard.onWakeWord()` ("listen to me"), or end with `wake_in_session=end`; 3 s cooldown | `EchoGuard.endFromStopWord()`; 4 s cooldown for stop and wake word |
 
 The number of frames matters much more than the threshold. Measurements: [chapter 8](08-wakeword-training.md#sensitivity-what-the-numbers-mean-on-the-spot),
 for "Alexa" and "Hey Jarvis" [chapter 5](05-voice-assistant.md#false-alarms).
 Change at runtime: `SET_THRESHOLD --ef wake 0.6 --ef stop 0.5 --ei frames 4`, for the command word
 `SET_THRESHOLD --ef cmd_wake 0.5 --ei cmd_frames 3`.
+While Spot Voice speaks an answer, and for 300 ms after it, the threshold of whichever word is listening is raised by
+0.15 (at most 0.99; `WakeDecision.SPEAKING_BOOST`), so its own voice cannot trigger it. A trigger in that time still
+works ("Alexa" said over the answer) and stops the answer (barge-in).
 
 ### Stop listener (`listenForStop`)
 
@@ -170,20 +184,122 @@ the room also while the assistant talks and while the conversation is parked.
 
 ### After the wake word: commands with Vosk
 
-`captureCommand` runs while the microphone is still open:
+`CommandSession` takes over while the microphone is still open. Every step logs an `EVT` line with the session
+number `sid` ([Testing on the Spot](#testing-on-the-spot)).
 
-1. If music is playing, pause it, so the command can be understood.
-2. Tell the clock `active` (its centre pulses) and play a short beep. Without voice commands (no Vosk model) the
-   high earcon plays instead, so the wake word is confirmed in both cases.
-3. Feed the audio to Vosk (`vosk-model-small-de-0.15` or `vosk-model-small-en-us-0.15`, unpacked to
-   `files/vosk-de/` or `files/vosk-en/`). Return `""` if nobody speaks within 2 s; stop after 7 s at most.
-4. Parse the text with `GermanParser` or `EnglishParser` (the `CommandParser` of the command language). Both produce
-   the same `Action`s: play/search, radio, radio off, pause, resume, next, previous, volume, timer, cancel timer,
-   alarm, cancel alarm. Spelled letters and digits are joined ("s w r drei" → "swr3").
-5. `VoiceCommands.execute` runs the action: media keys for playback, a Spotify play-from-search intent, `RadioService`,
-   volume steps, or a broadcast to Spot Clock for timers and alarms. A short confirmation tone means done; a low error tone means it failed.
+1. **Capture** (`capture`): if Spot Voice is speaking, stop it (barge-in). Quiet the music: our own radio only ducks
+   (`Hooks.duckForCapture`), other music (Spotify) is paused with a media key. Tell the clock `active` (its centre
+   pulses, a ringing alarm turns down), play `Earcon.LISTEN`, show the overlay band `LISTENING`. Without voice commands
+   (no Vosk model) the high earcon plays instead, so the wake word is confirmed in both cases.
+2. **Hear** (`VoskRecognizer.recognize`): feed the audio to Vosk (`vosk-model-small-de-0.15` or
+   `vosk-model-small-en-us-0.15`, unpacked to `files/vosk-de/` or `files/vosk-en/`) with `setMaxAlternatives(3)`. The
+   result is `Heard(text, alternatives)`, best text first. The capture window (`CaptureWindow` in `VoskResults.kt`):
+   `""` if nobody speaks within 2 s; a final result that `CommandParser.isIncomplete` calls unfinished ("stell einen
+   Timer auf", "play") waits up to 4 s more and is joined with the next one; 8 s at most.
+3. **Grammar pass**: the samples of the utterance stay in memory (`PcmBuffer`, never written). If the first pass gives
+   no command (or only a one-word station such as "radio shop"), Vosk decodes the same samples again with a grammar of
+   the command words (`CommandGrammar`: 552 German and 324 English words plus `[unk]`, all checked against the model
+   vocabularies). `GrammarPass.judge` takes the second text only if it has no `[unk]`, parses to an action without a
+   free-form name (never `PlaySearch` or `Radio(station)`), has at most one word more and re-reads the first pass
+   (one word always; two or three words share a key word; longer texts share at least half the words). Audio longer
+   than 6 s or a first pass of more than 10 words is not decoded again. Log:
+   `Grammar pass: 'heimat fünf minuten' -> 'timer fünf minuten' (accepted: …) … ms for … ms of audio`.
+4. **Decide** (`handle`): `CommandParser.parseHeard` tries the best text, then the alternatives, and returns the
+   action and the text that parsed. Then `WakeDecision` (rules above).
+5. **Run**: `CommandExecutor.run` hands the action to the handler registered for its class (`clock/ClockActions`,
+   `clock/InfoActions`, `media/MediaActions`; `Help` says the help text, `Nevermind` is silent). A handler answers
+   exactly once with a `CommandResult(say, earcon, resume, overlay, overlayKind, ok)`; an unknown action gives
+   `Error(NOT_SUPPORTED)`, an exception or no answer within 20 s `Error(GENERIC)`. While the clock rings, `Pause`,
+   `TimerCancel`, `AlarmCancel`, `Nevermind` and `RadioStop` only stop the ringing, and `Snooze` snoozes.
+6. **Answer**: the overlay band on the clock, then `Speech.feedback.speak(say)` or the earcon
+   ([Spoken answers](#spoken-answers-speech)).
+7. **Music back**: 300 ms after the answer, `ResumeRule` restores what the capture held, per `ResumePolicy`: `RESUME`
+   (unduck, media key play if we paused), `KEEP_PAUSED` (pause, radio off, failed play) or `NEW_PLAYBACK` (the command
+   started music). A safety net counts the answer as finished after 20 s.
+
+`GermanParser` and `EnglishParser` (the `CommandParser` of the command language) produce the same `Action`s: music
+(`PlaySearch(query, kind)` with `ANY`, `ARTIST`, `ALBUM`, `SONG`, `PLAYLIST`; play, pause, next, previous, what's
+playing), radio (station, resume, next, stop), volume (relative, `VolumeSet` 0–10, mute, unmute), timer (set, cancel,
+query), alarm (`Alarm(hour, minute, repeat)` with a day mask, cancel, query, snooze), info (time, date, weather with a
+day offset), sleep timer, help, never mind. Spelled letters and digits are joined ("s w r drei" → "swr3"). The
+contracts are in [docs/SPEC.md §5a](../SPEC.md#5a-voice-command-architecture-v11).
 
 Without a Vosk model the voice commands are off and the assistant opens directly.
+
+### Spoken answers (`speech/`)
+
+Spot Voice does not synthesize speech on the Spot. It plays short recorded clips that ship in the APK
+(`assets/prompts/<lang>/`, Ogg Opus, mono, 24 kHz, about 20 kbps, stored uncompressed like the `.onnx` models):
+about 610 German and 660 English clips, about 2 MB per language.
+
+- `Utterance` says what to answer, independent of the language (`TimerSet(300)`, `AlarmSet(6, 30, repeat, dayOffset)`,
+  `Weather(…)`, `Error(SPOTIFY_FAILED)`, `NotUnderstood` …). `Composer` (German or English) turns it into prompt keys:
+  `TimeNow(19, 30)` → `p.time v.hour.19 e.num.30` ("Es ist" + "neunzehn Uhr" + "dreißig."). A whole-sentence clip
+  (`w.timer_set.300`) is used when the set has one. `Durations.kt` rounds durations the way people say them.
+- `PromptFeedback` (installed by `Speech.init`) decodes the clips with `MediaCodec` on the `spot-speech` thread (a
+  PCM cache of about 3 MB, the most common clips decoded at start) and plays them, and the synthesized earcons, through
+  one `AudioTrack`. Measured on the Spot: the first sound comes about 160–220 ms after the request. With speech off or a
+  clip missing it answers with tones (ACK, NACK for errors).
+- Output mode (prefs `speech_mode`, `speech_on`, `speech_gain`; `SET_SPEECH`, or the app): `assistant` (default,
+  `USAGE_ASSISTANT`, follows the music volume like an Echo), `alarm` (`USAGE_ALARM`, scaled with the music volume but at
+  least 0.3) or `a11y` (`USAGE_ASSISTANCE_ACCESSIBILITY`; follows the music volume too). The earcons use the same
+  mode. An earlier build declared `flagEnableAccessibilityVolume` so that answers had their own accessibility volume;
+  that put a second slider into the volume panel while the hardware keys still moved the music volume, so the panel
+  looked stuck at 50 %. It was removed.
+- No clip contains "Alexa", "Jarvis", "Claude", "ChatGPT" or "alles klar" (lint in `phrases.py`, `verify.sh` and
+  `PromptLintTest`), so the Spot cannot wake itself or another speaker. `PromptCoverageTest` composes every utterance
+  (all times, durations, repeat masks, dates, temperatures, conditions and errors) and checks that every key exists.
+
+**How the clips are made** (`tools/voice-prompts/`, on the maintainer's Mac, never on the Spot; neither the models
+nor the tools ship in the app): `phrases.py` holds every key and its German and English text, `render.py` synthesizes,
+post-processes and encodes the clips (backends `piper` and `kugel`), `verify.sh` checks the committed set, and
+`PROMPTS.lock` records backend, voice, model hash, licence and parameters per language. Both languages:
+[KugelAudio](https://huggingface.co/kugelaudio/kugelaudio-0-open) `kugelaudio-0-open` (MIT), voice `clear` (German) and
+`english_female` (English), with the sound preset "smart speaker" (high-pass at 140 Hz, −3 dB at 250 Hz,
++4 dB at 3 kHz, +3 dB at 9 kHz, light compression, 7 % faster). KugelAudio puts an inaudible AudioSeal watermark into
+its output. The Piper backend (voices `de_DE-thorsten-medium`, `en_US-joe-medium`, CC0) made the earlier development
+set and stays for quick test renders. `render.py` only accepts voices under CC0, public domain, CC BY or MIT. Details:
+[tools/voice-prompts/README.md](../../tools/voice-prompts/README.md).
+
+### Media: Spotify and radio
+
+`media/MediaActions` handles music, radio, volume and the sleep timer.
+
+- **Routing** (`PlayRouter`): "play X" goes to a known station, to radio-browser.info with the strict rule (exact
+  name, at least 20 votes) and then Spotify, or straight to Spotify; "play radio" resumes the radio. Log:
+  `Play '<query>' -> RADIO|RADIO_OR_SPOTIFY|SPOTIFY|RADIO_RESUME (N ms)`.
+- **Artist names** (`ArtistMatcher`, `Phonetics`, `ArtistStore`): for `ANY` and `ARTIST` searches the heard text and
+  the Vosk alternatives are compared by sound with the artist list: about 1500 seed artists (`assets/artists/seed.txt`,
+  from Wikidata, CC0, built by `tools/artists/fetch_seed.py`), up to 300 artists learned from the clock's now-playing
+  reports (stored only on the Spot) and the favourites (pref `artist_favourites`). Log:
+  `Artist: '<heard>' -> '<name>' (0.93)`.
+- **Spotify** (`SpotifyPlayer`): a chain of start strategies, order from the pref `spotify_strategies`
+  (`SET_MEDIA --es spotify_strategies "S3,S4"`, default `S3,S4`), 22 s budget in all. `S1` = the clock's media
+  controller (`playFromSearch`), `S2` = `MEDIA_PLAY_FROM_SEARCH` to a freshly started Spotify, `S3` = open
+  `spotify:search:<query>` and let `VoiceModeA11yService.tapSpotifyPlay` open the best result (exact name first, after
+  3.5 s the top hit) and press play (a "Play" / "Wiedergeben" / "Playlist wiedergeben" button, the unlabelled green
+  button in the row with "Follow" / "Folgen", or the first track after scrolling), `S4` = MusicBrainz artist id (only
+  the name is sent) → `spotify:artist:<id>` → the same tap. Success = a now-playing report of Spotify in state
+  `PLAYING` with new metadata (without reports: other music active for 1 s); then back to the clock. Measured on the
+  Spot with Spotify 9.2: `S1`, `S2` and the `spotify:artist:<id>:play` link are ignored by Spotify; `S3` starts artists,
+  albums, songs and playlists in 6–13 s. The pref `spotify_a11y` (`SET_MEDIA --ez spotify_a11y false`, or the app
+  switch "Operate Spotify automatically") forbids the taps. Each attempt logs
+  `EVT {"t":"spotify","strategy":"S3","result":"playing","ms":…}`.
+- **Volume** (`Volume`): relative steps on `STREAM_MUSIC` (0–15), `VolumeSet` 0–10 scaled to it, mute remembers the
+  level for unmute.
+- **Sleep timer** (`SleepTimer`): stops the music after up to 24 h.
+
+### Clock link (`clock/`)
+
+`Clock.client` is a `ProviderClockClient`: it calls the clock's content provider `content://ai.pocket.spotclock.api`
+(`state`, `timer_set`, `timer_cancel`, `alarm_set` with a repeat mask, `alarm_cancel`, `stop_ringing`, `snooze`,
+`overlay`, `media`, `weather_refresh`). When the provider is missing it falls back to the v1.0 broadcasts
+(`BroadcastClockClient`). The clock reports back with the broadcast `ai.pocket.heyclaude.CLOCK_EVENT` (`evt` =
+`now_playing`, `ringing`, `alarm_changed`) into `ClockEvents`; the now-playing reports also tell `SpotifyPlayer` that
+Spotify really plays. `ClockActions` and `InfoActions` turn timer, alarm, snooze, time, date and weather actions into
+calls and answers; weather comes from the clock's cached Open-Meteo data (today and tomorrow; refreshed first when it is
+older than 1 h, "no weather data" when it is older than 12 h, the current temperature only when it is at most 3 h
+old).
 
 ### Opening the assistant: AssistantLauncher and VoiceModeA11yService
 
@@ -252,7 +368,7 @@ The times in the log follow the settings: with `--ei idle_sec 15` the reason rea
 `no answer in 20 s` or `30 s` when one of the longer limits applied.
 
 <p align="center">
-  <img src="../images/voice-session.en.svg" alt="Timeline of one voice conversation: Hey Claude, voice mode starts in a new chat within about 3 seconds, Claude speaks, you speak, and so on, without the wake word between questions. When nobody talks to Claude for 10 seconds, the conversation is parked; it ends with Danke Claude, after 60 seconds parked or with the power button" width="900">
+  <img src="../images/voice-session.en.svg" alt="Timeline of one voice conversation: Hey Claude, voice mode starts in a new chat within about 3 seconds, Claude speaks, you speak, and so on, without the wake word between questions. When nobody talks to Claude for 10 seconds, the conversation is parked; it ends with Danke Claude, after 60 seconds parked or with the middle button" width="900">
 </p>
 
 ### Stop phrases in the transcript
@@ -325,7 +441,12 @@ hand, see [chapter 5](05-voice-assistant.md#echo-cancellation-talking-over-the-a
 A foreground service (type `mediaPlayback`) with a `MediaPlayer` and a `MediaSession`. Because it has a media session,
 the media keys (pause, resume) work as for Spotify, and Spot Clock shows the station name and logo on its now-playing
 face. `RadioBrowser` searches radio-browser.info by name (country of the command language first, then worldwide).
-"play X" only plays a station whose name matches exactly and that has at least 20 votes; otherwise Spotify searches for X.
+It asks several servers of the directory in turn (`de1`, `de2`, `fi1`, `at1`, `all.api.radio-browser.info`) with
+short timeouts, at most 7.5 s per lookup; when none answers, the Spot says "no internet". "play X" only plays a station
+whose name matches exactly and that has at least 20 votes; otherwise Spotify searches for X. `StationStore` keeps the
+last 12 stations in the app's prefs: a known name plays without a lookup, "radio on" (`RadioResume`) plays the last one,
+"next station" (`RadioNext`) cycles through them. While a command is captured, the radio only ducks. A short loss of
+audio focus mutes it, a permanent one (another music app) ends it.
 
 ### Broadcasts
 
@@ -333,10 +454,22 @@ All broadcasts name the target package. Sent by Spot Voice:
 
 | Broadcast | To | Extras | Meaning |
 |---|---|---|---|
-| `ai.pocket.heyclaude.STATE` | `ai.pocket.spotclock` | `state` = `off` / `listening` / `active`, `assistant` = display name | centre cap of the clock |
-| `ai.pocket.spotclock.TIMER` | `ai.pocket.spotclock` | `seconds` (long, 0 = cancel) | timer |
-| `ai.pocket.spotclock.ALARM` | `ai.pocket.spotclock` | `hour`, `minute` (int, `hour -1` = cancel) | alarm |
-| `ai.pocket.spotclock.STOP_RINGING` | `ai.pocket.spotclock` | none | stop a ringing timer or alarm |
+| `ai.pocket.heyclaude.STATE` | `ai.pocket.spotclock` | `state` = `off` / `listening` / `active`, `assistant` = display name, `wake` = command word for the ringing hint ("Alexa", "Hey Jarvis", empty) | centre cap of the clock; `active` also ducks a ringing alarm |
+| `ai.pocket.spotclock.TIMER` | `ai.pocket.spotclock` | `seconds` (long, 0 = cancel) | timer (fallback when the clock API is missing) |
+| `ai.pocket.spotclock.ALARM` | `ai.pocket.spotclock` | `hour`, `minute`, `repeat` (int, `hour -1` = cancel) | alarm (fallback) |
+| `ai.pocket.spotclock.STOP_RINGING` | `ai.pocket.spotclock` | none | stop a ringing timer or alarm (fallback) |
+| `ai.pocket.spotclock.SNOOZE` | `ai.pocket.spotclock` | `minutes` (int, default 9) | snooze (fallback) |
+
+Sent by Spot Clock to Spot Voice, only to holders of `ai.pocket.permission.SPOT`: `ai.pocket.heyclaude.CLOCK_EVENT`
+(`evt` = `now_playing` with `pkg`, `state`, `title`, `artist`, `album`; `ringing` with `kind`; `alarm_changed`) and
+`ai.pocket.heyclaude.QUERY_STATE` (when a face appears).
+
+**Receivers and permissions.** Both apps declare and use the signature permission `ai.pocket.permission.SPOT`, so
+only apps signed with the same key can use the peer broadcasts and the clock API's write methods
+(`scripts/build-apps.sh` checks that both APKs carry the same certificate). Every debug and settings broadcast needs
+`android.permission.DUMP`: `adb shell` has it, other apps do not, so the installer and the adb commands in these docs
+keep working. `QUERY_STATE`, `RESUME` from the accessibility service and `CLOCK_EVENT` go through the SPOT receiver;
+`RESUME` also works from adb.
 
 Received by Spot Voice (`adb shell am broadcast -p ai.pocket.heyclaude -a ai.pocket.heyclaude.<ACTION> …`):
 
@@ -347,12 +480,21 @@ Received by Spot Voice (`adb shell am broadcast -p ai.pocket.heyclaude -a ai.poc
 | `SET_THRESHOLD` | `--ef wake 0.6 --ef stop 0.5 --ei frames 4` | detection thresholds and frame count of the assistant's wake word and the stop word |
 | `SET_THRESHOLD` | `--es wake_mode alexa\|hey_jarvis\|assistant\|off`, `--ef cmd_wake 0.5` (0.05–0.99), `--ei cmd_frames 3` (1–10) | [wake mode](05-voice-assistant.md#alexa-for-commands-claude-via-the-button) (an invalid value is logged as a warning and ignored) and the command word's threshold and frames |
 | `SET_THRESHOLD` | `--ez duplex true\|false`, `--es wake_in_session interrupt\|end`, `--ei idle_sec 10` (3–120), `--ei park_sec 60` (0–600, 0 = end instead of parking), `--ez earcons true\|false`, `--ez new_chat true\|false` | conversation settings ([chapter 5](05-voice-assistant.md#conversation-settings)); every extra is optional, the service logs `Thresholds: wake=… stop=… frames=… newChat=… duplex=… wakeInSession=… idle=…s park=…s earcons=… wakeMode=… cmdWake=…/…` |
-| `COMMAND` | `--es text "…"` | parse and run a voice command as if spoken |
+| `SET_THRESHOLD` | `--ez speech true\|false`, `--es speech_mode assistant\|alarm\|a11y`, `--ez spotify_a11y true\|false` | the same switches as in the app; logged on a separate `Speech: on=… mode=… spotifyA11y=…` line |
+| `SET_SPEECH` | `--ez on true\|false`, `--es mode assistant\|alarm\|a11y`, `--ef gain 1.0` (0–2) | spoken answers ([chapter 6](06-voice-commands.md#spoken-answers)); logs `Speech: on=… mode=… gain=…` |
+| `SET_MEDIA` | `--es spotify_strategies "S3,S4"`, `--ez spotify_a11y true\|false`, `--es artist_favourites "A; B"` | Spotify start order, taps in Spotify, favourite artists for the name correction; logs `Media: spotify_strategies=… spotify_a11y=… favourites=…` |
+| `COMMAND` | `--es text "…"` | parse and run a voice command as if spoken (executor and answer only, the music is not touched) |
+| `HEARD` | `--es text "…"` | the whole path as if Vosk had heard the text after the command word: music pause, decision, answer, music back; never opens the assistant |
+| `FEED_WAV` | `--es file <name>.wav --ez wake false\|true` | a 16 kHz mono 16-bit WAV from `files/test/` replaces the microphone: `false` = after the command word (Vosk only), `true` = with the wake word, in real time |
+| `SAY` | `--es utter "TimerSet:300"` or `--es keys "p.time,v.hour.19,e.num.30"`, optional `--es lang de\|en` | speak an utterance or raw prompt keys; logs `EVT speak` and `EVT speak_done` with `ms` and `first_ms` (time to the first sound) |
+| `DUMP_STATE` | – | one `EVT {"t":"state",…}` line: wake mode, language, last heard text and outcome, speaking, music, volume, clock |
 | `RESUME` | – | listen for the wake word again |
-| `QUERY_STATE` | – | send `STATE` to the clock again (the clock asks this when it starts) |
 | `MIC_MUTE` | `--ez on true\|false` | press the assistant's mute button (EchoGuard test) |
 | `LEVEL_LOG` | `--ez on true\|false` | log microphone and speaker levels |
 | `DUMP_NODES` | – | dump the accessibility tree of all windows to logcat |
+
+`QUERY_STATE` is no longer accepted from adb (only from Spot Clock). Since version 1.1 all of the actions above need
+`android.permission.DUMP`, so they only work from `adb shell`.
 
 Start a session without speaking:
 `adb shell am start-foreground-service -n ai.pocket.heyclaude/.WakeWordService -a ai.pocket.heyclaude.TRIGGER_NOW`.
@@ -364,12 +506,14 @@ Package `ai.pocket.spotclock`, label "Spot Clock" (German "Spot-Uhr"). It is the
 
 | Class | Role |
 |---|---|
-| `ClockView` | draws every face in a 480-unit coordinate space: day face with four complications (sun, weather, rain ring, date with moon), night face, now playing, timer/alarm ring, ringing. Centre cap = assistant state (gray off, orange with halo listening, pulsing active). Registers the `STATE` receiver while visible and sends `QUERY_STATE`. |
+| `ClockView` | draws every face in a 480-unit coordinate space: day face with four complications (sun, weather, rain ring, date with moon), night face, now playing (touch zones: centre play/pause, left previous, right next, top apps), timer/alarm ring, ringing with Stop and Snooze, and the overlay band. Centre cap = assistant state (gray off, orange with halo listening, pulsing active). |
+| `VoiceLink` | receives `STATE` (state and the `wake` word for the ringing hint) and sends `QUERY_STATE` when a face appears; sends `CLOCK_EVENT` to Spot Voice. |
+| `ClockApi` | the content provider `content://ai.pocket.spotclock.api` for Spot Voice and adb (methods in [apps/clock/README.md](../../apps/clock/README.md#clock-api-clockapi-content-provider)); callers need `ai.pocket.permission.SPOT` or `android.permission.DUMP`. |
 | light sensor (in `ClockView`) | room light in four levels (bounds 4, 30, 250 lux) → screen brightness 5 %, 25 %, 60 % or the system setting. The darkest level shows the night face. Without a light sensor: night face from 22:00 to 07:00. |
 | `Weather` | Open-Meteo forecast (no key) for the stored coordinates; at most every 15 minutes, retry after 60 s, cached for restarts. WMO weather code → label and icon. No default location. |
 | `Moon` | moon phase from a reference new moon (2000-01-06 18:14 UTC) and the mean synodic month. |
 | `NowPlayingService`, `NowPlaying` | a notification listener, because that is what Android requires to read other apps' media sessions. Reads title, artist, cover and position only; notifications are ignored. The face stays for 20 s after a pause. |
-| `Timers`, `RingService` | one timer and one alarm, set by broadcast, fired by `AlarmManager` (exact, allowed while idle). `RingService` plays the default alarm sound for at most 2 minutes and brings the clock to the front. |
+| `Timers`, `AlarmFire`, `BootReceiver`, `RingService` | one timer, one alarm (with a repeat day mask) and one snooze, set through `ClockApi` or broadcast, fired by `AlarmManager` (exact, allowed while idle). After boot, an app update or a change of time or time zone they are scheduled again; a one-off alarm that passed while the Spot was off shows as missed. `RingService` takes transient audio focus (music pauses and comes back), ramps the alarm sound from 25 % to 100 % over 30 s, ducks to 15 % while Spot Voice listens (`STATE active`), rings at most 10 min (alarm) or 3 min (timer) and brings the clock to the front. |
 | `ClockDream` | the same face as a `DreamService` (screensaver). |
 | `ClockActivity` | the clock as an activity (home or app), takes the location (`--es lat --es lon --es place`), sets the brightness. A tap stops ringing, opens the apps screen (as home) or closes the clock (as app). |
 | `AppsActivity` | apps screen in the clock's look; favourites first (Claude, ChatGPT, Spotify, Spot Voice, Aurora, Settings), "Back to clock" button. |
@@ -379,7 +523,7 @@ Texts are in `res/values` (English) and `res/values-de` (German) and follow the 
 ## The installer (`install.sh`)
 
 <p align="center">
-  <img src="../images/install-flow.en.svg" alt="The nine phases of ./install.sh: doctor, then unlock, backup, flash (once, with the USB cable), setup and apps (Android setup, hands needed), voice, clock, verify (repeatable, over Wi-Fi)" width="900">
+  <img src="../images/install-flow.en.svg" alt="The ten phases of ./install.sh: doctor, then unlock, backup, flash (once, with the USB cable), setup and apps (Android setup, hands needed), voice, clock, button (optional), verify (repeatable, over Wi-Fi)" width="900">
 </p>
 
 ```
@@ -452,7 +596,7 @@ Excerpt of a real dry run (`./install.sh --dry-run --yes --lang en --assistant c
 | | Spot Voice | Spot Clock |
 |---|---|---|
 | Build | Gradle 8.10.2, Android Gradle Plugin 8.7.3, Kotlin 2.0.21, JDK 17 | `apps/clock/build.sh`: aapt2 → javac → d8 → zipalign → apksigner, no Gradle |
-| Command | `cd apps/voice && ./gradlew testDebugUnitTest assembleRelease` | `cd apps/clock && VERSION_CODE=10 VERSION_NAME=1.0.0 bash build.sh` |
+| Command | `cd apps/voice && ./gradlew testDebugUnitTest assembleRelease` | `cd apps/clock && VERSION_CODE=11 VERSION_NAME=1.1.0 bash build.sh` |
 | Output | `app/build/outputs/apk/release/app-release.apk` | `build/spot-clock.apk` |
 | Notes | the first build downloads openWakeWord's `melspectrogram.onnx`, `embedding_model.onnx`, `hey_jarvis_v0.1.onnx` and `alexa_v0.1.onnx` into `assets/models/` (CC BY-NC-SA 4.0, not committed). Dependencies: ONNX Runtime Android 1.20.0, Vosk Android 0.3.75. | Java 8 syntax and **no lambdas or method references**: compiled with javac against `android.jar`, which lacks `LambdaMetafactory` with this toolchain. Use anonymous classes. |
 
@@ -481,7 +625,8 @@ The line `Signer #1 certificate SHA-256 digest` must read
 
 | Constraint | What it means here | What the code does |
 |---|---|---|
-| Package visibility (Android 11) | An app cannot see or launch other apps it has not declared. | Spot Voice declares `com.anthropic.claude` and `com.openai.chatgpt` in `<queries>`. Spot Clock declares the launcher intent, so its apps screen can list all apps. |
+| Package visibility (Android 11) | An app cannot see or launch other apps it has not declared. | Spot Voice declares `com.anthropic.claude`, `com.openai.chatgpt`, `ai.pocket.spotclock` and `com.spotify.music` in `<queries>`. Spot Clock declares the launcher intent, so its apps screen can list all apps. |
+| Exported receivers | Any app could send broadcasts to an exported receiver. | Debug and settings broadcasts need `android.permission.DUMP` (only `adb shell` has it); the traffic between the two apps uses the signature permission `ai.pocket.permission.SPOT`. |
 | Background activity starts (Android 10+) | A service cannot simply bring an app to the front. | Allowed because Spot Voice hosts a bound accessibility service. The installer also grants "display over other apps" (`appops set … SYSTEM_ALERT_WINDOW allow`). |
 | Low-RAM device (`ro.config.low_ram=true`) | Android does not offer the "display over other apps" switch in Settings on low-RAM devices. | The installer sets it with `appops` over adb; the wake-word launch does not depend on it. |
 | Microphone in the background (Android 11 "while-in-use") | A microphone service started from the background can receive silence. | Foreground service of type `microphone`. After boot, `BootReceiver` starts the service through `MainActivity` when it may start activities, otherwise directly. The app warns "Mic delivers only silence". |
@@ -510,14 +655,57 @@ The line `Signer #1 certificate SHA-256 digest` must read
 
 The Spot Voice app's assistant picker and the `SET_ASSISTANT` broadcast use the enum, so they need no change.
 
+## Testing on the Spot
+
+`scripts/test-voice.sh` tests Spot Voice on a connected Spot over adb. It sends the test hooks (`HEARD`, `FEED_WAV`,
+`SAY`, `DUMP_STATE`) and checks the `EVT` log lines with `scripts/test/assert.py` against the cases in
+`scripts/test/cases.de.tsv` and `cases.en.tsv` (text as Vosk writes it, expected action, expected answer, extra
+checks such as the volume, the clock's timer or Spotify's media session).
+
+```bash
+scripts/test-voice.sh heard --lang de          # every case as if heard after "Alexa"
+scripts/test-voice.sh clock prompts            # timer and alarm cases; every kind of spoken answer once
+scripts/test/render-utterances.sh --lang en    # speak the cases into WAV files (on this computer)
+scripts/test-voice.sh wav wav_wake --lang en   # the WAVs through Vosk, with and without "Alexa"
+scripts/test-voice.sh unit                     # the JVM unit tests, no Spot needed
+```
+
+| Suite | What it does |
+|---|---|
+| `unit` | the JVM unit tests of `apps/voice` (this computer only) |
+| `heard` | every case as if Vosk heard it after "Alexa" (`HEARD`) |
+| `wav` | rendered speech through Vosk (`FEED_WAV --ez wake false`) |
+| `wav_wake` | "Alexa, <command>" replaces the microphone: wake word plus Vosk (`FEED_WAV --ez wake true`) |
+| `spotify` | the music and radio cases, checking the media session (playing, artist or station) |
+| `clock` | the timer and alarm cases, checking Spot Clock's state through its API |
+| `prompts` | every kind of spoken answer once (`SAY`) |
+| `all` | all of them |
+
+On the Spot the suites play audio and set timers and alarms, so the script asks first (`[y/N]`, `--yes` answers yes)
+and `--dry-run` only prints the commands. It switches the wake mode to `alexa` and sets a moderate volume; at the end
+it restores volume, wake mode, command language, play/pause, timer and alarm and deletes its test folder on the Spot.
+Logs go to `.state/test-logs/` (local, never committed). `scripts/test/render-utterances.sh` speaks the test phrases
+with macOS `say` (default) or Piper (`--engine piper`) into 16 kHz WAV files under `.state/test-audio/`; no real voice
+is recorded, and nothing is sent to the Spot until a `wav` suite pushes the files.
+
+`scripts/spike-spotify.sh` measures how reliably and how fast each Spotify start strategy works on the Spot, per
+Spotify state (not running, idle, playing), and suggests the strategy order for `SET_MEDIA`. It plays music and
+sends only artist names to MusicBrainz.
+
+Results on a real Spot (2026-11-29): `heard` English 76 of 76, German 87 of 90 (the three misses were a log-buffer
+problem of the test script, since fixed), `clock` 11 of 11, `prompts` 34 of 34. The results of the `wav` suites are
+in [chapter 6](06-voice-commands.md#check).
+
 ## Contributing
 
 - Read [docs/SPEC.md](../SPEC.md) first; it defines the contracts between installer, apps and docs.
 - **Shell:** keep bash 3.2 compatible, keep it shellcheck-clean, route every device or network action through the
   `lib.sh` wrappers so that `./install.sh --dry-run --yes` keeps working without a device, and write every message
   in both languages with `L "…" "…"`.
-- **Spot Voice:** run the JVM tests (`./gradlew testDebugUnitTest`). The Claude labels are pinned by a test because they
-  were calibrated on a real Spot; change them only after re-testing with `DUMP_NODES`.
+- **Spot Voice:** run the JVM tests (`./gradlew testDebugUnitTest`) and, with a Spot, `scripts/test-voice.sh`
+  ([Testing on the Spot](#testing-on-the-spot)). The Claude labels are pinned by a test because they were calibrated
+  on a real Spot; change them only after re-testing with `DUMP_NODES`. New spoken answers: change
+  `tools/voice-prompts/phrases.py` and `speech/Composer.kt` together, then render.
 - **Spot Clock:** Java 8, no lambdas, every visible text in `res/values` and `res/values-de`.
 - **Docs:** `docs/en` and `docs/de` have the same files and structure. Screenshots must not show private chat content.
 - **Privacy:** never commit `.state/`, `downloads/`, `backups/`, keystores, Wi-Fi details, serial numbers or real IP
@@ -550,14 +738,17 @@ adb shell dumpsys activity services ai.pocket.heyclaude | grep WakeWordService
 adb shell am start-foreground-service -n ai.pocket.heyclaude/.WakeWordService -a ai.pocket.heyclaude.TRIGGER_NOW
 adb logcat -s HeyClaude OpenWakeWord
 # the clock's centre cap: pulse for a moment
-adb shell am broadcast -a ai.pocket.heyclaude.STATE -p ai.pocket.spotclock --es state active --es assistant Claude
+adb shell am broadcast -a ai.pocket.heyclaude.STATE -p ai.pocket.spotclock --es state active --es wake Alexa
 # a 10-minute timer on the clock, then cancel it
 adb shell am broadcast -a ai.pocket.spotclock.TIMER -p ai.pocket.spotclock --el seconds 600
 adb shell am broadcast -a ai.pocket.spotclock.TIMER -p ai.pocket.spotclock --el seconds 0
+# a spoken answer, and Spot Voice's state as one log line
+adb shell am broadcast -a ai.pocket.heyclaude.SAY -p ai.pocket.heyclaude --es utter "TimerSet:300"
+adb shell am broadcast -a ai.pocket.heyclaude.DUMP_STATE -p ai.pocket.heyclaude
 ```
 
-After the `STATE` test, `adb shell am broadcast -a ai.pocket.heyclaude.QUERY_STATE -p ai.pocket.heyclaude` makes Spot Voice
-send its real state again. Or run everything at once: `./install.sh verify`.
+After the `STATE` test, send `--es state listening`, or press Home: when a face appears, the clock asks Spot Voice for
+its real state. Or run everything at once: `./install.sh verify`, and with a Spot `scripts/test-voice.sh`.
 
 ## If something goes wrong
 

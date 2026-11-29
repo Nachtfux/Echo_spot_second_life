@@ -8,7 +8,7 @@ STRINGS = {
                 "voice mode starts within about 3 seconds. Claude speaks, you speak, and thanks to echo "
                 "cancellation you can talk over Claude at any time. If nobody talks to Claude for 10 seconds, "
                 "the conversation pauses with a low beep until you say Hey Claude again. It ends with Danke "
-                "Claude, Stopp, one minute in pause or the power button. Then the Spot returns to the clock "
+                "Claude, Stopp, one minute in pause or the middle button on top. Then the Spot returns to the clock "
                 "and listens again. ChatGPT works the same way.",
         "h": "One conversation",
         "sub": "Example with Claude – ChatGPT works the same way.",
@@ -20,7 +20,7 @@ STRINGS = {
         "d": "You speak", "d2": ["Claude listens"], "d_bar": "you",
         "e": "… and so on", "e2": ["taking turns;", "10 s nobody → pause"],
         "g": "Ends with", "g2": ["“Danke Claude”", "or “Stopp”", "or 1 min paused",
-                                "or the power button"],
+                                "or the middle button"],
         "h_": "Back to the clock", "h2": ["listening again"],
         "foot": "The centre of the clock shows the state: orange with a halo = listening, pulsing = in a "
                 "conversation, gray = off.",
@@ -31,7 +31,7 @@ STRINGS = {
                 "Chat öffnet sich und der Sprachmodus startet in etwa 3 Sekunden. Claude spricht, du sprichst, "
                 "und dank Echounterdrückung kannst du Claude jederzeit ins Wort fallen. Redet 10 Sekunden "
                 "niemand mit Claude, pausiert das Gespräch mit einem tiefen Ton, bis du wieder Hey Claude "
-                "sagst. Es endet mit Danke Claude, Stopp, einer Minute Pause oder der Power-Taste. Danach "
+                "sagst. Es endet mit Danke Claude, Stopp, einer Minute Pause oder der mittleren Taste. Danach "
                 "zeigt der Spot wieder die Uhr und hört zu. Mit ChatGPT genauso.",
         "h": "Ein Gespräch",
         "sub": "Beispiel mit Claude – mit ChatGPT läuft es genauso.",
@@ -43,7 +43,7 @@ STRINGS = {
         "d": "Du sprichst", "d2": ["Claude hört zu"], "d_bar": "du",
         "e": "… und so weiter", "e2": ["abwechselnd;", "10 s niemand → Pause"],
         "g": "Ende durch", "g2": ["„Danke Claude“", "oder „Stopp“", "oder 1 min Pause",
-                                 "oder Power-Taste"],
+                                 "oder mittlere Taste"],
         "h_": "Zurück zur Uhr", "h2": ["hört wieder zu"],
         "foot": "Die Mitte der Uhr zeigt den Zustand: orange mit Ring = hört zu, pulsierend = im "
                 "Gespräch, grau = aus.",

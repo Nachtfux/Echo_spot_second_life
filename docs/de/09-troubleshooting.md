@@ -17,7 +17,7 @@ findest du die FAQ, wie du eine Sicherung zurückspielst und wie du alles wieder
 | [Android einrichten](#android-einrichten) | [adb meldet unauthorized](#adb-meldet-unauthorized) · [Debugging als Root ist aus](#debugging-als-root-ist-aus) · [adb per WLAN nach einem Neustart weg](#adb-per-wlan-nach-einem-neustart-weg) · [Mehr als ein Gerät](#mehr-als-ein-gerät) |
 | [Apps und Anmeldung](#apps-und-anmeldung) | [Aurora-Installation hängt](#aurora-installation-hängt) · [Probleme bei der Anmeldung](#probleme-bei-der-anmeldung) · [Das App-Release lässt sich nicht laden](#das-app-release-lässt-sich-nicht-laden) |
 | [Sprachassistent](#sprachassistent) | [Android hat die Bedienungshilfe abgeschaltet](#android-hat-die-bedienungshilfe-abgeschaltet) · [Sprachmodus-Button wird nicht gefunden](#sprachmodus-button-wird-nicht-gefunden) · [Der Spot wacht von selbst auf](#der-spot-wacht-von-selbst-auf) · [Wake-Word wird nicht erkannt](#wake-word-wird-nicht-erkannt) · [Der Spot piept, aber nichts öffnet sich](#der-spot-piept-aber-nichts-öffnet-sich) · [Der Assistent unterbricht sich selbst](#der-assistent-unterbricht-sich-selbst) · [Das Gespräch endet nicht](#das-gespräch-endet-nicht) · [Claude antwortet, obwohl niemand mit ihm redet](#claude-antwortet-obwohl-niemand-mit-ihm-redet) · [„Stopp Claude“ wird ignoriert](#stopp-claude-wird-ignoriert) · [Spot Voice hört nicht mehr zu](#spot-voice-hört-nicht-mehr-zu) · [Die mittlere Taste arbeitet wieder als Ein/Aus-Taste](#die-mittlere-taste-arbeitet-wieder-als-einaus-taste) · [Andere Echo-Geräte antworten auch auf „Alexa“](#andere-echo-geräte-antworten-auch-auf-alexa) |
-| [Sprachbefehle](#sprachbefehle) | [Sprachbefehle werden falsch verstanden](#sprachbefehle-werden-falsch-verstanden) · [Radiosender wird nicht gefunden](#radiosender-wird-nicht-gefunden) · [Spotify spielt nicht](#spotify-spielt-nicht) |
+| [Sprachbefehle](#sprachbefehle) | [Sprachbefehle werden falsch verstanden](#sprachbefehle-werden-falsch-verstanden) · [Radiosender wird nicht gefunden](#radiosender-wird-nicht-gefunden) · [Spotify spielt nicht](#spotify-spielt-nicht) · [Gesprochene Antworten zu leise oder stumm](#gesprochene-antworten-zu-leise-oder-stumm) |
 | [Die Uhr](#die-uhr) | [Kein Wetter](#kein-wetter) · [Nach dem Aufwachen fehlt die Uhr](#nach-dem-aufwachen-fehlt-die-uhr) · [Die Musik-Anzeige erscheint nicht](#die-musik-anzeige-erscheint-nicht) |
 | [Wake-Word-Training](#wake-word-training) · [FAQ](#faq) · [Aus der Sicherung wiederherstellen](#aus-der-sicherung-wiederherstellen) · [Deinstallieren und zurück zu Fire OS](#deinstallieren-und-zurück-zu-fire-os) | |
 
@@ -77,8 +77,14 @@ Nützliche Zeilen:
 | `Wake word off: mic closed, waiting for the button` | Wake-Modus `off`: Das Mikrofon bleibt zu, bis die mittlere Taste ein Gespräch startet. |
 | `Center button -> start conversation` / `Center button -> end conversation` / `Center button held -> screen off` | Die mittlere Taste (nach `./install.sh button`). Auf einen Start folgt `Manual trigger`. |
 | `Command heard: '…'` | Was die Offline-Spracherkennung nach dem Wake-Word verstanden hat. |
-| `<word> without a command -> nothing to do` | Modi `alexa` und `hey_jarvis`: Das Wort hat ausgelöst, aber danach wurde nichts gesagt (oder es fehlt das Vosk-Modell). Kein Ton, nichts öffnet sich. |
-| `No command in '…' -> probably a false alarm, not opening the assistant` | Gerede im Raum nach dem Wake-Word: ignoriert, tiefer Fehlerton. |
+| `Grammar pass: '…' -> '…' (accepted: …)` | Der zweite Erkennungsdurchgang mit den Befehlswörtern hat einen verhörten Befehl richtig gelesen (`rejected: …` = die erste Lesart bleibt). |
+| `Word without a command -> nothing to do` | Modi `alexa` und `hey_jarvis`: Das Wort hat ausgelöst, aber danach wurde nichts gesagt (oder es fehlt das Vosk-Modell). Kein Ton, nichts öffnet sich. |
+| `No command in '…' -> probably a false alarm, ignored` | Gerede im Raum nach dem Wake-Word: ignoriert, kein Ton. |
+| `'…' sounds like a command, but none matched -> not understood` | Die Wörter klangen wie ein Befehl, ergaben aber keinen: Der Spot sagt „Das habe ich leider nicht verstanden.“ |
+| `Voice command '…' -> Timer(300s)` | Der Befehl, der ausgeführt wird. |
+| `Play '…' -> SPOTIFY (12 ms)` / `Artist: '…' -> '…' (0.93)` | Wohin „spiel …“ geht (`RADIO`, `RADIO_OR_SPOTIFY`, `SPOTIFY`, `RADIO_RESUME`), und ein korrigierter Künstlername. |
+| `EVT {"t":"spotify","strategy":"S3","result":"playing","ms":…}` | Wie Spotify gestartet wurde und ob es spielt (`result` = `playing`, `timeout`, `no_button`, `disabled` …). |
+| `Speech: on=true mode=assistant …` | Die Einstellungen der gesprochenen Antworten nach einem `SET_SPEECH`-Broadcast. |
 | `Launcher: started com.anthropic.claude (autoTap=true, a11y=true)` | Die Assistenten-App wurde geöffnet. `a11y=false` = die Bedienungshilfe läuft nicht. |
 | `A11y: voice-mode button tapped` | Das automatische Antippen hat geklappt. |
 | `EchoGuard on (claude, visualizer=true, duplex=full, idle=10s, park=60s)` | Der Echo-Schutz begleitet das Gespräch. `duplex=full` = Echounterdrückung an, du kannst dem Assistenten ins Wort fallen. `duplex=half` = Halbduplex. |
@@ -94,7 +100,7 @@ Nützliche Zeilen:
 | `room light 12 lux -> level 1` (Tag `SpotClock`) | Die Uhr passt ihre Helligkeit an. |
 
 > [!WARNING]
-> Logs können private Texte enthalten. `Command heard` zeigt, was du nach dem Wake-Word gesagt hast, und `DUMP_NODES`
+> Logs können private Texte enthalten. `Command heard`, `Grammar pass` und `Voice command` zeigen, was du nach dem Wake-Word gesagt hast, und `DUMP_NODES`
 > (siehe [Sprachmodus-Button wird nicht gefunden](#sprachmodus-button-wird-nicht-gefunden)) listet Texte vom Bildschirm auf,
 > darunter Teile deines Chats oder dein Kontoname. Lies ein Log durch, bevor du es irgendwo veröffentlichst, und entferne Privates.
 
@@ -529,6 +535,7 @@ Sprachmodus-Button an, schaltet das Mikrofon des Assistenten stumm (in der Pause
 und merkt, wann ein Gespräch vorbei ist.
 
 **Anzeichen:** Der Assistent öffnet sich, aber der Sprachmodus startet nicht; der Spot kehrt nicht zur Uhr zurück;
+die mittlere Taste tut nichts; „spiel …“ startet Spotify nicht (Log `"result":"disabled"`);
 verify zeigt `✗ Bedienungshilfe aktiviert`; die App Spot Voice zeigt „Bedienungshilfe: nein“; im Log steht `a11y=false`.
 
 **Warum Android sie abschaltet:**
@@ -640,11 +647,11 @@ Wake-Word den Assistenten öffnet.
 **Was dich schon schützt:**
 
 - In den Wake-Modi `alexa` und `hey_jarvis` kann kein Wort den Assistenten öffnen; das tut nur die mittlere Taste. Eine
-  falsche „Alexa“ kostet einen Piepton und höchstens einen tiefen Fehlerton. Das ist die zuverlässigste Lösung:
+  falsche „Alexa“ kostet einen Piepton; ein Gespräch im Raum danach bekommt keine Antwort. Das ist die zuverlässigste Lösung:
   [Alexa für Befehle, Claude per Taste](05-voice-assistant.md#alexa-für-befehle-claude-per-taste).
 - Der Wert muss **4 Fenster hintereinander** über der Schwelle bleiben (320 ms, Stufe „normal“).
 - Nach dem Wake-Word hört die Offline-Spracherkennung kurz zu. Hört sie **mehr als zwei Wörter, die kein Befehl sind**,
-  hält Spot Voice das für Gerede im Raum: Du hörst einen tiefen Fehlerton, und der Assistent öffnet sich **nicht**.
+  hält Spot Voice das für Gerede im Raum: Es bleibt still, und der Assistent öffnet sich **nicht**.
   Dafür braucht es das Vosk-Sprachmodell ([prüfen](#was-verify-meldet)).
 - Öffnet sich der Assistent trotzdem und redet niemand mit ihm, endet die Sitzung nach 10 s von selbst, weil der
   Assistent nie geantwortet hat. Antwortet er auf Gerede im Raum, geht das Gespräch nach 10 s ohne Ansprache in die
@@ -740,12 +747,16 @@ Nach dem Wake-Word hört Spot Voice etwa zwei Sekunden auf einen Offline-Sprachb
 |---|---|
 | einen kurzen, hohen Piepton, dann öffnet sich der Assistent | Modus `assistant`: Es wurde nichts oder nur eine kurze Antwort gesagt, also startet der Sprachmodus. |
 | nur den Piepton, dann nichts | Modi `alexa` und `hey_jarvis`: Nach dem Wort wurde nichts gesagt. „Alexa“ öffnet nie den Assistenten; dafür drückst du die mittlere Taste. |
-| nach „Alexa“ gar nichts | Modi `alexa` und `hey_jarvis` ohne das Vosk-Sprachmodell: Das Wort hat ausgelöst (Log `alexa without a command -> nothing to do`), aber es kann kein Sprachbefehl folgen, deshalb bleibt Spot Voice still. `./install.sh voice --force` kopiert das Modell (Zeile `Vosk-Sprachmodell auf dem Spot` in [verify](#was-verify-meldet)). |
-| einen kurzen Bestätigungston | Ein Sprachbefehl wurde verstanden und ausgeführt. |
-| einen tiefen Fehlerton | Entweder Wörter ohne Befehl (Modi `alexa` und `hey_jarvis`: beliebige Wörter; Modus `assistant`: mehr als zwei), die als Gerede im Raum gelten, oder ein Befehl ist gescheitert (Sender nicht gefunden, Spotify fehlt). |
+| nach „Alexa“ gar nichts | Modi `alexa` und `hey_jarvis` ohne das Vosk-Sprachmodell: Das Wort hat ausgelöst (Log `Word without a command -> nothing to do`), aber es kann kein Sprachbefehl folgen, deshalb bleibt Spot Voice still. `./install.sh voice --force` kopiert das Modell (Zeile `Vosk-Sprachmodell auf dem Spot` in [verify](#was-verify-meldet)). |
+| den Piepton, du sprichst, dann Stille | Wörter ohne Befehl (Modi `alexa` und `hey_jarvis`: beliebige Wörter; Modus `assistant`: mehr als zwei), die als Gerede im Raum gelten und ignoriert werden. |
+| einen kurzen Satz („Okay, Timer für fünf Minuten.“) oder einen kurzen Bestätigungston | Ein Sprachbefehl wurde verstanden und ausgeführt. |
+| „Das habe ich leider nicht verstanden.“ | Die Wörter klangen wie ein Befehl, ergaben aber keinen. Nimm eine Formulierung aus [Kapitel 6](06-voice-commands.md). |
+| einen Fehlersatz („Diesen Sender habe ich leider nicht gefunden.“) oder einen tiefen Fehlerton | Ein Befehl ist gescheitert (Sender nicht gefunden, Spotify fehlt, kein Internet). Sind die gesprochenen Antworten aus, hörst du nur den Ton. |
 
-Also: Im Modus `alexa` startest du den Assistenten mit der mittleren Taste. Im Modus `assistant` sag **„Hey Claude“**, warte auf den Sprachmodus und sprich dann mit Claude. Sagst du „Hey Claude, wie wird das
-Wetter morgen?“ in einem Atemzug, hört Spot Voice einen Satz, der kein Befehl ist, und ignoriert ihn.
+Also: Im Modus `alexa` startest du den Assistenten mit der mittleren Taste. Im Modus `assistant` sag **„Hey Claude“**, warte auf den Sprachmodus und sprich dann mit Claude. Sagst du „Hey Claude, wie weit ist der
+Mond entfernt?“ in einem Atemzug, hört Spot Voice einen Satz, der kein Befehl ist, und ignoriert ihn. Einen Satz, der
+zufällig ein Sprachbefehl ist („Hey Claude, wie wird das Wetter morgen?“), beantwortet der Spot selbst, und Claude
+öffnet sich nicht.
 `Command heard: '…'` im [Log](#logs-sammeln) zeigt, was Spot Voice verstanden hat.
 
 <a id="assistant-interrupts-itself"></a><a id="the-assistant-hears-itself"></a>
@@ -972,14 +983,18 @@ wie oft es dich auf einem echten Spot überhört, wurde noch nicht gemessen.
 ### Sprachbefehle werden falsch verstanden
 
 Sprachbefehle erkennt der Spot offline mit einem kleinen Vosk-Modell (deutsch oder englisch). Sie sind kurz: Warte nach
-dem Wake-Word auf den Piepton, fang innerhalb von etwa 2 Sekunden an und bleib unter etwa 7 Sekunden.
+dem Wake-Word auf den Piepton, fang innerhalb von etwa 2 Sekunden an und bleib unter etwa 8 Sekunden.
 Alle Befehle: [Kapitel 6](06-voice-commands.md).
 
 1. Nachsehen, was verstanden wurde:
 
    ```bash
-   adb logcat -s HeyClaude | grep -E "Command heard|Voice command"
+   adb logcat -s HeyClaude | grep -E "Command heard|Grammar pass|Voice command|sounds like a command"
    ```
+
+   `Grammar pass: … (accepted: …)` heißt: Der zweite Durchgang mit den Befehlswörtern hat einen verhörten Befehl
+   korrigiert; `rejected` heißt: Er hat nichts Besseres gefunden. Namen von Künstlern, Liedern und Sendern kommen nie
+   aus diesem Durchgang.
 
 2. Die Befehlssprache prüfen. Spot Voice zeigt „Sprache der Sprachbefehle“ und die Statuszeile
    „Sprachbefehle (vosk-de): ja“. So stellst du den Spot und die Befehle auf Englisch um:
@@ -1003,16 +1018,19 @@ Alle Befehle: [Kapitel 6](06-voice-commands.md).
    adb shell am broadcast -a ai.pocket.heyclaude.COMMAND -p ai.pocket.heyclaude --es text "timer fünf minuten"
    ```
 
-   Das Log zeigt `Test command 'timer fünf minuten' (de) -> Timer(300s)`.
+   Das Log zeigt `Test command 'timer fünf minuten' (de) -> Timer(300s)`. `HEARD` mit demselben `--es text` geht
+   den ganzen Weg nach „Alexa“, einschließlich der Entscheidung „nicht verstanden“ oder „Fehlalarm“.
 5. Sprich deutlich und einfach. Einzeln gesprochene Buchstaben werden zusammengezogen: Aus „s w r drei“ wird „swr3“.
+6. Ein unvollständiger Satz („spiel …“, „stell einen Timer auf …“) wartet bis zu 4 Sekunden länger auf den Rest. Sag
+   ihn in einem Zug, oder sprich ihn in diesen Sekunden zu Ende.
 
 <a id="radio-station-not-found"></a>
 
 ### Radiosender wird nicht gefunden
 
-Du hörst einen tiefen Fehlerton, und im Log steht `No station for '…'`. Sender werden über ihren Namen bei
-[radio-browser.info](https://www.radio-browser.info) gesucht: Deutsche Befehle suchen zuerst unter deutschen Sendern,
-englische im Land der Spracheinstellung des Spot, danach weltweit.
+Der Spot sagt „Diesen Sender habe ich leider nicht gefunden.“, und im Log steht `No station for '…' (…)`. Sender werden
+über ihren Namen bei [radio-browser.info](https://www.radio-browser.info) gesucht: Deutsche Befehle suchen zuerst unter
+deutschen Sendern, englische im Land der Spracheinstellung des Spot, danach weltweit.
 
 1. Sag „Radio“ vor dem Namen („spiel Radio SWR drei“, „radio BBC one“). Mit nur „spiel <name>“ wird ein Sender nur
    gewählt, wenn sein Name genau passt und er genug Stimmen hat; sonst sucht Spotify danach.
@@ -1025,17 +1043,52 @@ englische im Land der Spracheinstellung des Spot, danach weltweit.
    adb logcat -d -s HeyClaude | grep -i radio
    ```
 
-   Ein gefundener Sender spielt sofort; `Radio: <name> (<votes> votes) <stream>` im Log zeigt, welcher es ist.
+   Ein gefundener Sender spielt sofort; `Radio: <name> <stream>` im Log zeigt, welcher es ist.
 
-4. `radio-browser search failed`: Der Spot hat kein Internet, oder das Verzeichnis ist nicht erreichbar.
+4. Der Spot sagt „Ich habe gerade keine Verbindung zum Internet.“, und das Log zeigt `radio-browser <Server> failed: …`
+   für jeden Server: Der Spot hat kein Internet, oder das Verzeichnis ist nicht erreichbar.
+5. „Radio an“ oder „nächster Sender“ antworten „Diesen Sender habe ich leider nicht gefunden.“? Sie nehmen nur Sender,
+   die du schon einmal gehört hast. Frag einmal nach einem Sender mit Namen („Radio SWR drei“).
 
 <a id="spotify-does-not-play"></a>
 
 ### Spotify spielt nicht
 
 1. Spotify muss installiert und angemeldet sein: `./install.sh apps --spotify`, dann Spotify einmal auf dem Spot öffnen und anmelden.
-2. „spiel <etwas>“ öffnet eine Spotify-Suche und startet die Wiedergabe. Nach ein paar Sekunden kommt die Uhr zurück.
-3. `Spotify search failed` im Log: Spotify fehlt oder konnte nicht starten.
+2. „spiel <etwas>“ öffnet die Suche von Spotify, öffnet den besten Treffer und drückt dort mit der Bedienungshilfe auf
+   Abspielen; die Uhr kommt zurück, sobald die Musik läuft (gemessen: 6–13 s). Spotify ignoriert Wiedergabe-Anfragen
+   anderer Apps, deshalb braucht das die Bedienungshilfe ([Kapitel 6](06-voice-commands.md#spotify)).
+3. Der Spot sagt „Das konnte ich auf Spotify nicht abspielen.“? Schau ins Log:
+
+   ```bash
+   adb logcat -d -s HeyClaude | grep -E "Play '|Artist:|\"t\":\"spotify\"|Spotify is not installed"
+   ```
+
+   | Log | Bedeutung und Lösung |
+   |---|---|
+   | `Spotify is not installed` | `./install.sh apps --spotify` |
+   | `"result":"disabled"` | Das Tippen in Spotify ist aus, oder die Bedienungshilfe läuft nicht. Schalte in der App Spot Voice **Spotify automatisch bedienen** ein, oder `adb shell am broadcast -a ai.pocket.heyclaude.SET_MEDIA -p ai.pocket.heyclaude --ez spotify_a11y true`; die Bedienungshilfe prüft `./install.sh verify`. |
+   | `"result":"no_button"` oder `"timeout"` | Der Abspiel-Button wurde nicht gefunden, oder Spotify hat nicht rechtzeitig gestartet (der ganze Versuch hat 22 s). Vielleicht verdeckt ein Spotify-Dialog (Anmeldung, Update, Angebot) die Seite: Öffne Spotify einmal auf dem Spot und schließ ihn. |
+   | `"strategy":"S4"` mit `"result":"no_artist"` | Der Ersatzweg hat bei MusicBrainz keinen Künstler gefunden (es antwortet oft mit 503 = ausgelastet). Versuch es später noch einmal, oder nenn das Album oder das Lied („spiel das Album …“). |
+
+4. Es spielt der falsche Künstler? `Artist: '<gehört>' -> '<Name>'` zeigt eine Namenskorrektur. Sag den Namen
+   deutlicher, oder nenn das Album oder das Lied; dann ist die Korrektur aus ([Kapitel 6](06-voice-commands.md#spotify)).
+
+<a id="spoken-answers-are-too-quiet-or-missing"></a>
+
+### Gesprochene Antworten zu leise oder stumm
+
+Der Spot beantwortet Sprachbefehle mit kurzen gesprochenen Sätzen ([Kapitel 6](06-voice-commands.md#gesprochene-antworten)).
+
+1. **Zu leise oder stumm?** Die Antworten folgen der Musiklautstärke. Sag „Alexa … Lautstärke fünf“ oder drück oben auf
+   lauter. Nach „Ton aus“ sind auch die Antworten stumm: Sag „Ton an“.
+2. **Auch bei Musiklautstärke 0 hörbar:** Wähl in der App Spot Voice **Sprachausgabe über** → **Wecker**, oder
+   `adb shell am broadcast -a ai.pocket.heyclaude.SET_SPEECH -p ai.pocket.heyclaude --es mode alarm`.
+3. **Nur Töne, keine Sätze:** **Gesprochene Bestätigungen** ist in der App Spot Voice aus. Schalte es ein, oder schick
+   `SET_SPEECH --ez on true`. Prüfen mit `adb logcat -d -s HeyClaude | grep "Speech:"`.
+4. **Zu laut im Vergleich zur Musik:** `SET_SPEECH --ef gain 0.6` (0 bis 2, Standard 1.0).
+5. **Die Musik bleibt nach einer Antwort pausiert:** Das ist so gewollt nach „Pause“, „stopp“, „Radio aus“ und einem
+   gescheiterten „spiel …“. Nach anderen Befehlen kommt die Musik etwa 0,3 s nach der Antwort zurück.
 
 <a id="clock"></a>
 
@@ -1132,8 +1185,10 @@ Pause, und Spot Voice schaltet sein Mikrofon stumm ([Kapitel 5](05-voice-assista
 |---|---|
 | Wake-Word, Stoppwort | offline auf dem Spot |
 | Sprachbefehle (Spracherkennung) | offline auf dem Spot (Vosk) |
+| Gesprochene Antworten | offline auf dem Spot (aufgenommene Clips in der App) |
 | Echounterdrückung | offline auf dem Spot (Audiotreiber) |
 | Suche nach Radiosendern | nur der Sendername geht an radio-browser.info |
+| Ersatzweg für Spotify | nur der Name des Künstlers geht an MusicBrainz |
 | Wetter | nur die Koordinaten gehen an Open-Meteo |
 | Das Gespräch selbst | die App von Claude oder ChatGPT, in der Cloud, nach dem Wake-Word |
 

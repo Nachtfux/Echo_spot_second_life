@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   VoiceModeA11yService: taps the voice-mode button in the Claude app after a
-  wake-word launch and notices when Claude leaves the foreground.
+  launch, notices when Claude leaves the foreground, and starts Spotify playback for
+  "Alexa, spiel …" (opens the search hit, presses play; Spotify ignores remote play requests).
   Key events: only the middle button (F12 via the installer's key layout, see CenterButton).
   packageNames is intentionally NOT set: we need events from other packages
   (launcher etc.) to detect that the Claude app has been left.

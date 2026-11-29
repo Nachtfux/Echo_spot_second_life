@@ -2,13 +2,14 @@ from common import *  # noqa: F401,F403
 
 STRINGS = {
     "en": {
-        "title": "./install.sh: the nine phases",
-        "desc": "Flow of the nine phases of ./install.sh. doctor checks the tools on your computer. Group "
+        "title": "./install.sh: the ten phases",
+        "desc": "Flow of the ten phases of ./install.sh. doctor checks the tools on your computer. Group "
                 "Unlock and ROM, done once with the USB cable: unlock (you download the amonet zip and do the "
                 "three-button trick), backup, flash. Group Android setup: setup (you enable developer "
                 "options), apps (you log in). Group Spot Second Life, repeatable and over Wi-Fi: voice, "
-                "clock, verify. Phases marked with a hand need you to do something.",
-        "h": "One script, nine phases",
+                "clock, button (optional: the middle button becomes the talk button), verify. Phases marked "
+                "with a hand need you to do something.",
+        "h": "One script, ten phases",
         "sub": "./install.sh runs them in order and skips phases that are already done.",
         "legend_hand": "needs your hands: download, buttons, taps",
         "legend_dry": "prints every command, touches nothing",
@@ -26,6 +27,7 @@ STRINGS = {
             ("apps", "Claude or ChatGPT, then log in", True),
             ("voice", "Spot Voice, wake-word models, Vosk", False),
             ("clock", "Spot Clock as home screen", False),
+            ("button", "Middle button as talk button (optional)", False),
             ("verify", "Checks everything, live wake test", False),
         ],
         "login": ["Claude login: send the e-mail link", "to the Spot with"],
@@ -33,13 +35,14 @@ STRINGS = {
         "foot2": " shows what is done",
     },
     "de": {
-        "title": "./install.sh: die neun Phasen",
-        "desc": "Ablauf der neun Phasen von ./install.sh. doctor prüft die Tools auf deinem Rechner. "
+        "title": "./install.sh: die zehn Phasen",
+        "desc": "Ablauf der zehn Phasen von ./install.sh. doctor prüft die Tools auf deinem Rechner. "
                 "Gruppe Entsperren und ROM, einmalig mit USB-Kabel: unlock (du lädst das amonet-Zip und "
                 "machst den Drei-Tasten-Trick), backup, flash. Gruppe Android einrichten: setup (du schaltest "
                 "die Entwickleroptionen ein), apps (du meldest dich an). Gruppe Spot Second Life, wiederholbar "
-                "und über WLAN: voice, clock, verify. Phasen mit Hand brauchen dich.",
-        "h": "Ein Skript, neun Phasen",
+                "und über WLAN: voice, clock, button (optional: die mittlere Taste wird zur Sprechtaste), verify. "
+                "Phasen mit Hand brauchen dich.",
+        "h": "Ein Skript, zehn Phasen",
         "sub": "./install.sh führt sie der Reihe nach aus und überspringt erledigte Phasen.",
         "legend_hand": "hier bist du gefragt: Download, Tasten, Tippen",
         "legend_dry": "zeigt jeden Befehl, ändert nichts",
@@ -57,6 +60,7 @@ STRINGS = {
             ("apps", "Claude oder ChatGPT + Anmeldung", True),
             ("voice", "Spot Voice, Wakeword-Modelle, Vosk", False),
             ("clock", "Spot Clock als Startbildschirm", False),
+            ("button", "Mittlere Taste als Sprechtaste (optional)", False),
             ("verify", "Prüft alles, Live-Test Wakeword", False),
         ],
         "login": ["Claude-Login: den Link aus der Mail", "schickst du so an den Spot:"],
@@ -67,7 +71,7 @@ STRINGS = {
 
 COLS = [48, 496, 944]
 CW = 408
-PANEL_Y, PANEL_H = 262, 420
+PANEL_Y, PANEL_H = 262, 524
 CARD_H, CARD_GAP = 88, 16
 
 
@@ -90,7 +94,7 @@ def card(x, y, w, n, name, desc, hand, hl=False):
 
 def build(lang):
     L = STRINGS[lang]
-    s = Svg(1400, 800, L["title"], L["desc"], lang)
+    s = Svg(1400, 904, L["title"], L["desc"], lang)
     s.card()
     s.add(text(56, 78, L["h"], size=34, cls="serif"))
     s.add(text(56, 112, L["sub"], size=18, fill=INK2, box=(56, 92, 1000, 28)))
@@ -116,7 +120,7 @@ def build(lang):
     # groups
     n = 2
     pi = 0
-    counts = [3, 2, 3]
+    counts = [3, 2, 4]
     for gi, (gname, gnote, gicon) in enumerate(L["groups"]):
         x = COLS[gi]
         last = gi == 2
@@ -149,7 +153,7 @@ def build(lang):
             s.add(arrow([(x + CW + 6, my), (COLS[gi + 1] - 6, my)], color=GRAY, sw=2.5, head=10))
 
     # footer: running single phases
-    fy = 740
+    fy = 844
     s.add('<text x="56" y="%d" class="sans" font-size="17" fill="%s"><tspan class="mono" fill="%s" '
           'font-weight="700">./install.sh voice clock</tspan><tspan dx="10">%s</tspan></text>'
           % (fy, INK2, DARK, esc(L["foot1"].strip())))

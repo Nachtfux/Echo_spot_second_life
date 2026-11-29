@@ -9,8 +9,8 @@
 Echo Spot Second Life macht aus einem Amazon Echo Spot der **ersten Generation (2017/2018)** ein offenes Gerät.
 Statt Fire OS läuft darauf LineageOS 18.1 (Android 11). Du sagst ein Wake-Word, und der Spot öffnet den
 **Sprachmodus von Claude oder ChatGPT**. Danach sprichst du einfach los, ohne etwas anzufassen. Kurze
-**Offline-Sprachbefehle** steuern Musik, Internetradio, Timer und Wecker. Wenn niemand spricht, zeigt der Spot eine
-ruhige **runde Uhr**. Ein einziges Skript, `./install.sh`, führt dich durch alle Schritte: vom Entsperren des
+**Offline-Sprachbefehle** steuern Musik, Internetradio, Timer und Wecker und sagen dir Uhrzeit und Wetter, mit kurzen
+gesprochenen Antworten wie bei einem smarten Lautsprecher. Wenn niemand spricht, zeigt der Spot eine ruhige **runde Uhr**. Ein einziges Skript, `./install.sh`, führt dich durch alle Schritte: vom Entsperren des
 Bootloaders bis zur abschließenden Prüfung. Du brauchst einen freien Nachmittag, ein USB-Datenkabel und einen Mac
 oder Linux-Rechner.
 
@@ -66,12 +66,15 @@ oder Linux-Rechner.
   mit dem Assistenten, geht das Gespräch in die Pause (tiefer Ton); „Hey Claude“ macht weiter. Sag „Danke Claude“
   oder „Stopp Claude“, warte eine Minute in der Pause oder drück die mittlere Taste oben. Der Spot kehrt zur Uhr
   zurück und hört wieder zu.
-- **Offline-Sprachbefehle auf Deutsch oder Englisch.** Sag „Alexa“ (oder das Wake-Word) und dann einen kurzen
-  Befehl: „Stell einen Timer auf fünf Minuten“, „Weck mich um halb sieben“, „Spiel Radio SWR3“, „Spiel Miles Davis
-  auf Spotify“, „Lauter“, „Nächstes Lied“. Die Sprache wird auf dem Spot selbst erkannt (Vosk); nur die Radiosuche
-  und Spotify brauchen das Internet.
+- **Offline-Sprachbefehle auf Deutsch oder Englisch, mit gesprochenen Antworten.** Sag „Alexa“ (oder das Wake-Word)
+  und dann einen kurzen Befehl: „Stell einen Timer auf fünf Minuten“, „Weck mich werktags um halb sieben“, „Spiel
+  Radio SWR3“, „Spiel das Album Thriller von Michael Jackson“, „Wie wird das Wetter morgen“, „Lautstärke fünf“,
+  „Nächstes Lied“. Die Sprache wird auf dem Spot selbst erkannt (Vosk), und der Spot antwortet mit kurzen
+  aufgenommenen Sätzen („Okay, Timer für fünf Minuten.“); nichts davon wird in der Cloud erzeugt. Nur die Radiosuche,
+  Spotify und das Wetter brauchen das Internet.
 - **Eine Uhr für das runde Display.** Wetter und Regenwahrscheinlichkeit (Open-Meteo, ohne Konto), Sonnenauf- und
-  -untergang, Datum und Mondphase, der laufende Titel mit Cover, Ringe für Timer und Wecker. Ein gedimmtes
+  -untergang, Datum und Mondphase, der laufende Titel mit Cover und Bedienung per Tippen, Ringe für Timer und Wecker,
+  wiederholte Wecker und Schlummern. Ein gedimmtes
   Nachtzifferblatt und die Displayhelligkeit richten sich nach dem Licht im Raum (Lichtsensor). Die Uhr ist
   Startbildschirm und Bildschirmschoner zugleich.
 - **Ein Installationsskript.** `./install.sh` prüft deinen Computer, entsperrt, sichert, flasht und richtet den Spot
@@ -126,7 +129,7 @@ der nächste `./install.sh`-Lauf bietet sie wieder an.
 > seine Fragen deshalb noch einmal.
 
 <p align="center">
-  <img src="docs/images/install-flow.de.svg" alt="Die neun Phasen von ./install.sh: doctor; unlock, backup und flash einmalig mit dem USB-Kabel; setup und apps am Display des Spot; voice, clock und verify wiederholbar über WLAN" width="900">
+  <img src="docs/images/install-flow.de.svg" alt="Die zehn Phasen von ./install.sh: doctor; unlock, backup und flash einmalig mit dem USB-Kabel; setup und apps am Display des Spot; voice, clock, button (optional) und verify wiederholbar über WLAN" width="900">
 </p>
 
 Nützliche Befehle für später:
@@ -152,7 +155,7 @@ Nützliche Befehle für später:
 | [3 · LineageOS: Sicherung und Installation](docs/de/03-lineageos.md) | Vollständige Sicherung aller Partitionen, dann LineageOS 18.1 | `backup`, `flash` |
 | [4 · Android einrichten](docs/de/04-setup.md) | Einrichtungsassistent, Entwickleroptionen, Sprache, Aurora Store, adb über WLAN | `setup` |
 | [5 · Sprachassistent: Claude oder ChatGPT](docs/de/05-voice-assistant.md) | Installieren und anmelden, Wake-Word, Echounterdrückung und Dazwischenreden, Pause und Gespräch beenden, Feinabstimmung | `apps`, `voice` |
-| [6 · Sprachbefehle](docs/de/06-voice-commands.md) | Alle Offline-Befehle auf Deutsch und Englisch | `voice` |
+| [6 · Sprachbefehle](docs/de/06-voice-commands.md) | Alle Offline-Befehle auf Deutsch und Englisch, die gesprochenen Antworten, Radio und Spotify | `voice` |
 | [7 · Die Uhr](docs/de/07-clock.md) | Zifferblätter, Wetter, laufender Titel, Timer und Wecker | `clock` |
 | [8 · Eigenes Wake-Word trainieren](docs/de/08-wakeword-training.md) | Ein Wake-Word oder Stoppwort auf dem eigenen Rechner trainieren | `train` |
 | [9 · Fehlerbehebung und FAQ](docs/de/09-troubleshooting.md) | Prüfungen, häufige Probleme, Sicherung zurückspielen | `verify` |
@@ -166,7 +169,8 @@ Nützliche Befehle für später:
 | Phasen `voice`, `clock`, `verify` | Am 24.11.2026 vollständig gegen einen echten Spot gelaufen: alle Prüfungen grün, und der Live-Test hat den Sprachmodus von Claude geöffnet. Die Schritte hinter `setup` und `apps` wurden am selben Spot durchgeführt und geprüft. |
 | Sprachmodus von Claude | Funktioniert freihändig: Wake-Word, automatischer Tipp auf den Sprachmodus-Button, ein neuer Chat pro Sitzung, Pause, wenn niemand mit ihm redet, Beenden per Stoppwort. Echounterdrückung am 24.11.2026 an einem echten Spot getestet: Claude hat seine Antworten zu Ende gesprochen, ohne sich selbst zu unterbrechen, und ließ sich unterbrechen. |
 | Sprachmodus von ChatGPT | **Neu, weniger getestet als Claude.** Die ChatGPT-App lässt sich auf dem Spot installieren und läuft. Die Beschriftungen ihrer Sprachmodus-Buttons werden noch kalibriert; Pause und Unterbrechen im Halbduplex hängen an den Beschriftungen ihres Mikrofon-Buttons. Trainierte Modelle für „Hey ChatGPT“ und „Danke ChatGPT“ liegen in `models/`. |
-| Sprachbefehle | Deutsche Befehle am Spot getestet (Timer, Wecker, Radio). Die englischen Befehle sind per Unit-Test geprüft und wurden am echten Spot seltener benutzt. |
+| Sprachbefehle | Deutsch und Englisch am 29.11.2026 an einem echten Spot mit `scripts/test-voice.sh` getestet: die englischen Textfälle 76 von 76, die deutschen 87 von 90 (die drei Fehlschläge lagen an einem Problem mit dem Log-Puffer des Testskripts, inzwischen behoben), die Uhr-Fälle 11 von 11, jede Art gesprochener Antwort 34 von 34. Die Textfälle umgehen Mikrofon und Spracherkennung; die Ergebnisse mit synthetischer Sprache stehen in [Kapitel 6](docs/de/06-voice-commands.md#prüfen). |
+| Spotify per Stimme | Gemessen mit Spotify 9.2 und einem Premium-Konto: Spotify ignoriert Wiedergabe-Anfragen anderer Apps, deshalb öffnet Spot Voice die Suche von Spotify und drückt mit seiner Bedienungshilfe auf Abspielen. Künstler, Alben, Lieder und Playlists starteten in 6–13 s. Ein kostenloses Konto wurde nicht getestet. |
 | Wake-Word „Hey Claude“ | Bei der Standardempfindlichkeit hat es 55 % von 400 synthetischen Testaufnahmen erkannt und auf 10,7 Stunden echter Alltagsaufnahmen 0,28-mal pro Stunde fälschlich ausgelöst. Echte Räume sind schwieriger als die Testaufnahmen. Details und Feinabstimmung: [Kapitel 5](docs/de/05-voice-assistant.md). |
 | „Alexa“ für Befehle, mittlere Taste für Claude | **Neu, wird noch an einem echten Spot getestet**, vor allem, wie gut „Alexa“ dich dort hört. Auf dem Validierungsaudio von openWakeWord hat „Alexa“ mit der Standardregel (0,5 / 3 Fenster) 0,56-mal pro Stunde fälschlich ausgelöst; dieser Datensatz wurde wahrscheinlich beim Abstimmen des Modells benutzt, in echten Räumen kann es also schlechter aussehen. Details: [Kapitel 5](docs/de/05-voice-assistant.md#fehlauslösungen). |
 | Computer | macOS getestet. Linux sollte funktionieren, ist aber ungetestet. Windows unterstützt `install.sh` nicht (amonet selbst bringt Windows-Skripte für das Entsperren mit). |
@@ -187,7 +191,10 @@ Nützliche Befehle für später:
   Tastenbelegung an und startet den Spot neu. Bis dahin, und nach einem Zurücksetzen auf Werkseinstellungen, ist die
   mittlere Taste die Ein/Aus-Taste.
 - **Die Sprachbefehle nutzen kleine Offline-Modelle** für Deutsch oder Englisch. Sie kennen eine feste Auswahl an
-  Befehlen.
+  Befehlen, und Künstlernamen, die die kleinen Modelle nicht kennen, können falsch herauskommen.
+- **Spotify wird per Tippen gestartet.** Spotify ignoriert Wiedergabe-Anfragen anderer Apps, deshalb braucht „spiel …“
+  die Bedienungshilfe, die in Spotify auf Abspielen drückt. Gemessen wurde das mit Spotify 9.2; eine andere
+  Spotify-Version kann ihre Buttons ändern. Das Tippen lässt sich in der App Spot Voice abschalten.
 - **Keine Google-Dienste.** Apps kommen über Aurora Store aus Google Play. „Mit Google anmelden“ funktioniert nicht.
 - **adb über WLAN schaltet sich bei jedem Neustart des Spot ab**, auch nach `./install.sh button`. Der Installer merkt
   das und bittet dich einmal ums Kabel. Beantworte seine Frage nach „dauerhaft“ mit `J`, dann übersteht adb über WLAN
@@ -197,9 +204,11 @@ Mehr dazu: [9 · Fehlerbehebung und FAQ](docs/de/09-troubleshooting.md).
 
 ## Datenschutz und Sicherheit
 
-- Wake-Word und Sprachbefehle werden **auf dem Spot** verarbeitet. Ton geht nur dann an Anthropic oder OpenAI, wenn
-  deren Sprachmodus offen ist, genau wie bei ihren Handy-Apps.
-- Die Wetterabfrage enthält nur die Koordinaten deines Orts.
+- Wake-Word und Sprachbefehle werden **auf dem Spot** verarbeitet, und die gesprochenen Antworten sind Aufnahmen in
+  der App. Die Aufnahme eines Befehls bleibt im Arbeitsspeicher und wird nie gespeichert. Ton geht nur dann an
+  Anthropic oder OpenAI, wenn deren Sprachmodus offen ist, genau wie bei ihren Handy-Apps.
+- Die Wetterabfrage enthält nur die Koordinaten deines Orts. Die Radiosuche schickt nur den Sendernamen, der
+  Ersatzweg für Spotify nur den Namen des Künstlers (MusicBrainz).
 - Anmeldedaten tauchen nie auf der Kommandozeile auf. `./install.sh open-link` liest den Link unsichtbar ein und
   speichert ihn nicht.
 - Die Partitionssicherung bleibt auf deinem Computer in `backups/` (von git ignoriert). Sie enthält
@@ -221,10 +230,13 @@ Dieses Projekt steht auf den Schultern anderer. Danke an:
 die LineageOS-18.1-Portierung für rook von [amazon-oss](https://github.com/amazon-oss/releases/releases/tag/lineage-18.1-rook-v0.3),
 [openWakeWord](https://github.com/dscripka/openWakeWord),
 [Vosk](https://alphacephei.com/vosk/),
-[Piper](https://github.com/rhasspy/piper-sample-generator) (synthetische Stimmen für das Training),
+[Piper](https://github.com/rhasspy/piper-sample-generator) (synthetische Stimmen für das Training und für Testsprache),
+[KugelAudio](https://huggingface.co/kugelaudio/kugelaudio-0-open) (die Stimme der gesprochenen Antworten),
 [Aurora Store](https://gitlab.com/AuroraOSS/AuroraStore),
-[Open-Meteo](https://open-meteo.com) und
-[radio-browser.info](https://www.radio-browser.info).
+[Open-Meteo](https://open-meteo.com),
+[radio-browser.info](https://www.radio-browser.info),
+[MusicBrainz](https://musicbrainz.org) und
+[Wikidata](https://www.wikidata.org) (die Künstlerliste für die Namenskorrektur).
 Lizenzen und Details: [THIRD_PARTY.md](THIRD_PARTY.md).
 
 ## Lizenz
