@@ -7,13 +7,16 @@ import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 
 /**
  * Link to Spot Voice (ai.pocket.heyclaude).
  * In: the STATE broadcast (extras "state" = off | listening | active, optional "wake" = command
  * word shown on the ringing screen, "" = none; "assistant" is ignored), received for the whole
- * process from {@link #init}.
+ * process from {@link #init}, only from holders of ai.pocket.permission.SPOT (Spot Voice) or
+ * android.permission.DUMP (adb). "active" ducks a ringing timer or alarm only for
+ * {@link #DUCK_MAX_MS} after the last STATE ({@link #ducksRinging}).
  * Out: CLOCK_EVENT broadcasts to that package, only for holders of ai.pocket.permission.SPOT:
  * evt = now_playing (pkg, state, title, artist, album, at; debounced 500 ms), ringing (kind,
  * "" = stopped; at once), alarm_changed (timer, alarm or snooze changed; debounced 500 ms).
@@ -24,17 +27,27 @@ final class VoiceLink {
     static final String ACTION_QUERY = "ai.pocket.heyclaude.QUERY_STATE";
     static final String ACTION_EVENT = "ai.pocket.heyclaude.CLOCK_EVENT";
     static final String PERMISSION_SPOT = "ai.pocket.permission.SPOT";
+    private static final String PERMISSION_DUMP = "android.permission.DUMP";
+
+    /**
+     * "active" lowers a ringing alarm at most this long after the last STATE: enough for a
+     * command, while an assistant conversation (also "active", up to 30 min) never keeps it quiet.
+     */
+    static final long DUCK_MAX_MS = 15_000;
 
     private static final String PREF_WAKE = "wake_word";
     private static final long DEBOUNCE_MS = 500;
 
     /** off | listening | active (last STATE broadcast). */
     static volatile String state = "off";
+    /** SystemClock.elapsedRealtime() of the last STATE broadcast. */
+    private static volatile long stateAt;
 
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static Context app;
     private static String lastNowPlaying;
 
+    /** From Spot Voice (signature permission SPOT). */
     private static final BroadcastReceiver stateReceiver = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
@@ -42,14 +55,32 @@ final class VoiceLink {
         }
     };
 
+    /** From adb (the shell holds DUMP), for tests. */
+    private static final BroadcastReceiver adbStateReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            onState(context, intent);
+        }
+    };
+
+    /** The duck ends: the ring service sets its volume again. */
+    private static final Runnable duckEnds = new Runnable() {
+        @Override
+        public void run() {
+            Changes.fire();
+        }
+    };
+
     private VoiceLink() {}
 
-    /** Registers the STATE receiver once per process (called from ClockApi.onCreate and the faces). */
+    /** Registers the STATE receivers once per process (called from ClockApi.onCreate and the faces). */
     static synchronized void init(Context c) {
         if (app != null) return;
         app = c.getApplicationContext();
         try {
-            app.registerReceiver(stateReceiver, new IntentFilter(ACTION_STATE));
+            // Without a permission any app could send "active" and keep alarms quiet.
+            app.registerReceiver(stateReceiver, new IntentFilter(ACTION_STATE), PERMISSION_SPOT, null);
+            app.registerReceiver(adbStateReceiver, new IntentFilter(ACTION_STATE), PERMISSION_DUMP, null);
         } catch (Exception e) {
             Log.w("SpotClock", "state receiver failed", e);
         }
@@ -58,7 +89,11 @@ final class VoiceLink {
     static void onState(Context c, Intent intent) {
         if (intent.hasExtra("wake")) saveWake(c, intent.getStringExtra("wake"));
         String s = intent.getStringExtra("state");
-        if (s != null && !s.equals(state)) {
+        if (s == null) return;
+        stateAt = SystemClock.elapsedRealtime();
+        main.removeCallbacks(duckEnds);
+        if ("active".equals(s)) main.postDelayed(duckEnds, DUCK_MAX_MS + 100);
+        if (!s.equals(state)) {
             state = s;
             Changes.fire();
         }
@@ -76,6 +111,11 @@ final class VoiceLink {
 
     static boolean isActive() {
         return "active".equals(state);
+    }
+
+    /** Ringing stays low: Spot Voice listens to a command ("active", reported at most {@link #DUCK_MAX_MS} ago). */
+    static boolean ducksRinging() {
+        return isActive() && SystemClock.elapsedRealtime() - stateAt <= DUCK_MAX_MS;
     }
 
     /** Command word for "<wake>, stopp" ("Alexa"), or "" when Spot Voice uses none or never said. */

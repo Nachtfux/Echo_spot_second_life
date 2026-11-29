@@ -139,13 +139,15 @@ class RadioService : Service() {
     private var retries = 0
     /** Volume factor from audio focus (1 = full, 0 = transient loss). */
     private var focusVolume = 1f
+    /** Focus is away for a moment (an alarm rings): AUDIOFOCUS_GAIN plays again; a pause by the user ends it. */
     private var lostTransiently = false
 
     private val prepareTimeout = Runnable { reconnect("prepare timeout") }
     private val stallCheck = Runnable { reconnect("stalled") }
     private val releaseAfterLoss = Runnable {
         Log.i(Constants.TAG, "Radio: focus lost for ${TRANSIENT_HOLD_MS / 1000} s, releasing the stream")
-        pause()
+        // Not the user's pause: the stream reconnects when the focus comes back.
+        pause(byUser = false)
     }
     private val stopWhenPaused = Runnable { stopSelf() }
     private val unduck = Runnable {
@@ -276,12 +278,13 @@ class RadioService : Service() {
         startStream()
     }
 
-    private fun pause() {
+    /** [byUser] false: released during a transient focus loss, which still plays again on GAIN. */
+    private fun pause(byUser: Boolean = true) {
         main.removeCallbacks(prepareTimeout)
         main.removeCallbacks(stallCheck)
         main.removeCallbacks(releaseAfterLoss)
         releasePlayer()
-        lostTransiently = false
+        if (byUser) lostTransiently = false
         setState(PlaybackState.STATE_PAUSED)
         main.removeCallbacks(stopWhenPaused)
         main.postDelayed(stopWhenPaused, PAUSED_STOP_MS)

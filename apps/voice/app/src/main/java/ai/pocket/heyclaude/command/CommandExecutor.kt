@@ -47,6 +47,17 @@ fun interface ActionHandler {
     fun handle(ctx: Context, action: Action, cc: CommandContext, done: (CommandResult) -> Unit)
 }
 
+/**
+ * A handler's own guard instead of [CommandExecutor.TIMEOUT_MS] (e.g. a Spotify start that may
+ * take longer). When [ms] pass without an answer, [cancel] stops the handler's work (main
+ * thread; its late answer is dropped) and [answer] is given.
+ */
+class ActionTimeout(
+    val ms: Long,
+    val answer: CommandResult = CommandExecutor.TIMEOUT_ANSWER,
+    val cancel: () -> Unit = {},
+)
+
 /** Main-thread access; JVM tests replace it. */
 internal interface MainThread {
     fun isCurrent(): Boolean
@@ -73,13 +84,16 @@ private object AndroidMainThread : MainThread {
  * Runs [Action]s through handlers registered per action class. While a timer or alarm rings,
  * Pause / TimerCancel / AlarmCancel / Nevermind / RadioStop stop the ringing and Snooze snoozes,
  * before any handler sees them. Unknown actions answer Error(NOT_SUPPORTED); a handler that does
- * not answer within [TIMEOUT_MS] answers Error(GENERIC).
+ * not answer within [TIMEOUT_MS] (or its own [ActionTimeout]) answers Error(GENERIC).
  */
 object CommandExecutor {
     const val TIMEOUT_MS = 20_000L
     const val DEFAULT_SNOOZE_MIN = 9
+    /** The answer when a handler stays silent too long (unless its [ActionTimeout] says otherwise). */
+    val TIMEOUT_ANSWER = CommandResult(say = Utterance.Error(ErrorKind.GENERIC), ok = false)
 
     private val handlers = ConcurrentHashMap<KClass<out Action>, ActionHandler>()
+    private val timeouts = ConcurrentHashMap<KClass<out Action>, ActionTimeout>()
     @Volatile private var initialized = false
     internal var main: MainThread = AndroidMainThread
 
@@ -88,7 +102,17 @@ object CommandExecutor {
         Action.Nevermind::class, Action.RadioStop::class,
     )
 
-    fun register(type: KClass<out Action>, h: ActionHandler) {
+    /** Registers [h] for [type] with the default guard of [TIMEOUT_MS]. */
+    fun register(type: KClass<out Action>, h: ActionHandler) = put(type, h, null)
+
+    /** Registers [h] for [type] with its own guard [timeout]. */
+    fun register(type: KClass<out Action>, timeout: ActionTimeout, h: ActionHandler) = put(type, h, timeout)
+
+    /** The guard of [type]: its [ActionTimeout], else [TIMEOUT_MS]. */
+    fun timeoutMs(type: KClass<out Action>): Long = timeouts[type]?.ms ?: TIMEOUT_MS
+
+    private fun put(type: KClass<out Action>, h: ActionHandler, timeout: ActionTimeout?) {
+        if (timeout != null) timeouts[type] = timeout else timeouts.remove(type)
         if (handlers.put(type, h) != null) Log.w(Constants.TAG, "Handler for ${type.simpleName} replaced")
     }
 
@@ -109,26 +133,38 @@ object CommandExecutor {
         val started = System.nanoTime()
         val once = AtomicBoolean(false)
         val timeout = arrayOfNulls<Runnable>(1)
+        val deliver: (CommandResult) -> Unit = { r ->
+            val d = Runnable {
+                Evt.log(
+                    "result", "action" to action.toString(), "ok" to r.ok, "say" to r.say?.toString(),
+                    "earcon" to r.earcon?.name, "resume" to r.resume.name,
+                    "ms" to (System.nanoTime() - started) / 1_000_000,
+                )
+                done(r)
+            }
+            if (main.isCurrent()) d.run() else main.post(d)
+        }
         val finish: (CommandResult) -> Unit = { r ->
             if (once.compareAndSet(false, true)) {
                 timeout[0]?.let { main.remove(it) }
-                val deliver = Runnable {
-                    Evt.log(
-                        "result", "action" to action.toString(), "ok" to r.ok, "say" to r.say?.toString(),
-                        "earcon" to r.earcon?.name, "resume" to r.resume.name,
-                        "ms" to (System.nanoTime() - started) / 1_000_000,
-                    )
-                    done(r)
-                }
-                if (main.isCurrent()) deliver.run() else main.post(deliver)
+                deliver(r)
             } else {
                 Log.w(Constants.TAG, "$action answered more than once (or after the timeout)")
             }
         }
+        val guard = timeouts[action::class]
+        val limitMs = guard?.ms ?: TIMEOUT_MS
         timeout[0] = Runnable {
-            Log.w(Constants.TAG, "$action: no answer within ${TIMEOUT_MS / 1000} s")
-            finish(CommandResult(say = Utterance.Error(ErrorKind.GENERIC), ok = false))
-        }.also { main.postDelayed(it, TIMEOUT_MS) }
+            if (!once.compareAndSet(false, true)) return@Runnable
+            Log.w(Constants.TAG, "$action: no answer within ${limitMs / 1000} s")
+            // Stop the work first; an answer it gives while stopping comes too late and is dropped.
+            try {
+                guard?.cancel?.invoke()
+            } catch (e: Exception) {
+                Log.w(Constants.TAG, "$action: cancel after the timeout failed", e)
+            }
+            deliver(guard?.answer ?: TIMEOUT_ANSWER)
+        }.also { main.postDelayed(it, limitMs) }
 
         val ringing = ringing()
         Evt.log("action", "action" to action.toString(), "source" to cc.source, "ringing" to ringing)
@@ -176,6 +212,7 @@ object CommandExecutor {
     /** Tests: forget every handler. */
     internal fun reset() {
         handlers.clear()
+        timeouts.clear()
         initialized = false
     }
 }

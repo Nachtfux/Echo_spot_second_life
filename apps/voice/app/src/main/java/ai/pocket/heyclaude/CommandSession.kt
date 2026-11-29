@@ -83,24 +83,29 @@ internal class CommandSession(
 
     /**
      * Right after the word, with the mic still open: what was said? null when voice commands
-     * are off (no Vosk model), text "" when nothing was said. Runs on the worker thread.
+     * are off (no Vosk model), text "" when nothing was said. [fed]: the word came from a
+     * FEED_WAV test file (see [handle]). Runs on the worker thread.
      */
-    fun capture(src: AudioSource, frame: ShortArray, mode: String): Capture? {
+    fun capture(src: AudioSource, frame: ShortArray, mode: String, fed: Boolean = false): Capture? {
         if (!VoiceCommands.ready) {
             // "Heard you" before the assistant opens. A command word without Vosk can do nothing
-            // (QUIET), so it stays silent instead of chiming on every false wake.
-            if (!Prefs.isCommandWord(mode)) Earcons.listenOn(ctx)
+            // (QUIET), so it stays silent instead of chiming on every false wake; so does a test file.
+            if (!Prefs.isCommandWord(mode) && !fed) Earcons.listenOn(ctx)
             return null
         }
         val id = begin(mode, "voice")
         return Capture(id, heard(id, recognize(frame, src)))
     }
 
-    /** Decides and acts on what [capture] heard (null for a button trigger / no Vosk). Worker thread. */
-    fun handle(mode: String, source: TriggerSource, cap: Capture?): WakeOutcome {
+    /**
+     * Decides and acts on what [capture] heard (null for a button trigger / no Vosk). [fed]: the
+     * word came from a FEED_WAV test file, so the command-word rules apply and the assistant
+     * never opens. Worker thread.
+     */
+    fun handle(mode: String, source: TriggerSource, cap: Capture?, fed: Boolean = false): WakeOutcome {
         val (heard, action) = parseHeard(cap?.heard)
         val text = heard?.text
-        val outcome = WakeDecision.decide(mode, source, text, action != null, looksLikeCommand(text, action))
+        val outcome = WakeDecision.decideTrigger(mode, source, fed, text, action != null, looksLikeCommand(text, action))
         act(cap?.sid ?: 0, outcome, heard, action, "voice")
         return outcome
     }

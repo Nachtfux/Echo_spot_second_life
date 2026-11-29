@@ -56,6 +56,7 @@ internal class ProviderClockClient(
                 ringing = str("ringing")?.takeIf { it.isNotEmpty() },
                 weather = weather,
                 nowPlaying = nowPlaying,
+                snoozeKind = str("snooze_kind")?.takeIf { it.isNotEmpty() && long("snooze_at") > 0 },
             )
         }
     }

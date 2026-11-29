@@ -31,7 +31,7 @@ tap ends it.
 
 **Ringing:** `RingService` takes transient audio focus (music pauses and resumes by itself afterwards),
 ramps the alarm sound from 25 % to 100 % over 30 s, ducks to 15 % while Spot Voice listens to a command
-(STATE `active`) and restores the volume on `listening`. Without a usable ringtone it beeps. The
+(STATE `active`, at most 15 s after the last STATE) and restores the volume on `listening`. Without a usable ringtone it beeps. The
 notification has Stop (and Snooze) actions and a full-screen intent to the ringing face.
 
 ## Build
@@ -169,9 +169,11 @@ adb shell content call --uri content://ai.pocket.spotclock.api --method overlay 
 | `state` | string | `off` \| `listening` \| `active` (anything else is drawn like `off`) |
 | `wake` | string, optional | command word for the ringing hint ("Say “Alexa, stop”"); empty = none (then "Tap to stop") |
 
-Received for the whole app process. When a face appears, the clock sends `ai.pocket.heyclaude.QUERY_STATE`
+Received for the whole app process, only from holders of `ai.pocket.permission.SPOT` (Spot Voice) or
+`android.permission.DUMP` (adb). When a face appears, the clock sends `ai.pocket.heyclaude.QUERY_STATE`
 to `ai.pocket.heyclaude` (if installed) so Spot Voice answers with its current state. The last `wake` word
-is stored. `active` also ducks a ringing alarm.
+is stored. `active` also ducks a ringing timer or alarm to 15 %, for at most 15 s after the last `STATE`: long
+enough for a command, while an assistant conversation (also `active`, up to 30 min) never keeps it quiet.
 
 ```sh
 adb shell am broadcast -a ai.pocket.heyclaude.STATE -p ai.pocket.spotclock --es state active --es wake Alexa

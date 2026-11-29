@@ -69,25 +69,44 @@ object ClockActions {
 
     private val clockMissing get() = failed(Utterance.Error(ErrorKind.CLOCK_MISSING))
 
+    /** Snooze kind of a snoozed timer (ClockApi snooze_kind). */
+    private const val SNOOZE_TIMER = "timer"
+
+    /** A snoozed timer rings again after [now]: it counts as a running timer. */
+    private fun ClockState.timerSnoozed(now: Long) = snoozeAtMs > now && snoozeKind == SNOOZE_TIMER
+
+    /** A snoozed alarm rings again after [now]; a clock without snooze_kind only snoozed alarms. */
+    private fun ClockState.alarmSnoozed(now: Long) = snoozeAtMs > now && snoozeKind != SNOOZE_TIMER
+
+    /** When the timer rings next: its end, or the end of its snooze; 0 = no timer. */
+    private fun ClockState.timerRingsAt(now: Long) = when {
+        timerEndMs > now -> timerEndMs
+        timerSnoozed(now) -> snoozeAtMs
+        else -> 0L
+    }
+
     internal fun timer(seconds: Long): CommandResult {
         if (seconds <= 0) return failed(Utterance.NotUnderstood)
         if (!Clock.client.setTimer(seconds)) return clockMissing
         return ok(Utterance.TimerSet(seconds), ClockMath.timerOverlay(seconds))
     }
 
+    /** Also ends a snoozed timer (the clock's timer_cancel does both). */
     internal fun timerCancel(): CommandResult {
         val c = Clock.client
         val st = c.state()
-        if (st != null && st.timerEndMs <= ClockEnv.now()) {
+        if (st != null && st.timerRingsAt(ClockEnv.now()) == 0L) {
             return ok(Utterance.NoTimer, ClockMath.noTimerOverlay(ClockEnv.lang()), OverlayKind.INFO)
         }
         if (!c.cancelTimer()) return clockMissing
         return ok(Utterance.TimerCancelled, ClockMath.timerOffOverlay(ClockEnv.lang()))
     }
 
+    /** A snoozed timer: the time until it rings again. */
     internal fun timerQuery(): CommandResult {
         val st = Clock.client.state() ?: return clockMissing
-        val left = ClockMath.remainingSeconds(st.timerEndMs, ClockEnv.now())
+        val now = ClockEnv.now()
+        val left = ClockMath.remainingSeconds(st.timerRingsAt(now), now)
         if (left <= 0) return ok(Utterance.NoTimer, ClockMath.noTimerOverlay(ClockEnv.lang()), OverlayKind.INFO)
         return ok(Utterance.TimerRemaining(left), ClockMath.timerOverlay(left), OverlayKind.INFO)
     }
@@ -107,11 +126,12 @@ object ClockActions {
         )
     }
 
+    /** A snoozed timer is no alarm: the clock's alarm_cancel leaves it (see [timerCancel]). */
     internal fun alarmCancel(): CommandResult {
         val c = Clock.client
         val st = c.state()
         val now = ClockEnv.now()
-        if (st != null && st.alarmAtMs <= now && st.snoozeAtMs <= now) {
+        if (st != null && st.alarmAtMs <= now && !st.alarmSnoozed(now)) {
             return ok(Utterance.NoAlarm, ClockMath.noAlarmOverlay(ClockEnv.lang()), OverlayKind.INFO)
         }
         if (!c.cancelAlarm()) return clockMissing
@@ -119,15 +139,16 @@ object ClockActions {
     }
 
     /**
-     * The next ring: a pending snooze if it comes first, else the alarm. [Utterance.AlarmNext]
-     * dayOffset = days until it rings (0 today, 1 tomorrow, more for repeating alarms).
+     * The next alarm ring: a pending alarm snooze if it comes first (a snoozed timer does not
+     * count), else the alarm. [Utterance.AlarmNext] dayOffset = days until it rings (0 today,
+     * 1 tomorrow, more for repeating alarms).
      */
     internal fun alarmQuery(): CommandResult {
         val st = Clock.client.state() ?: return clockMissing
         val now = ClockEnv.now()
         val zone = ClockEnv.zone()
         val alarmAt = if (st.alarmHour >= 0 && st.alarmAtMs > now) st.alarmAtMs else 0L
-        val snoozeAt = if (st.snoozeAtMs > now) st.snoozeAtMs else 0L
+        val snoozeAt = if (st.alarmSnoozed(now)) st.snoozeAtMs else 0L
         val lang = ClockEnv.lang()
         if (snoozeAt > 0 && (alarmAt == 0L || snoozeAt < alarmAt)) {
             val t = java.time.Instant.ofEpochMilli(snoozeAt).atZone(zone)

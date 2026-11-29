@@ -25,6 +25,11 @@ class SpotifyPlayerTest {
         var lookupMs = 0L
         var a11y = false
         var tapOk = false
+        /** How long the accessibility taps run before they report. */
+        var tapMs = 500L
+        /** Accessibility taps still running (not reported, not stopped). */
+        val runningTaps = mutableListOf<String>()
+        private var tapCount = 0
         var inFront: Boolean? = null
         val calls = mutableListOf<String>()
         val logs = mutableListOf<String>()
@@ -68,9 +73,18 @@ class SpotifyPlayerTest {
             schedule(lookupMs, Runnable { cb(artistId) })
         }
         override fun a11yAvailable() = a11y
-        override fun a11yTap(query: String, timeoutMs: Long, cb: (Boolean) -> Unit) {
+        override fun a11yTap(query: String, timeoutMs: Long, cb: (Boolean) -> Unit): () -> Unit {
             calls += "tap:$query"
-            schedule(500, Runnable { cb(tapOk) })
+            val id = "${++tapCount}:$query"
+            runningTaps += id
+            val report = Runnable { if (runningTaps.remove(id)) cb(tapOk) }
+            schedule(tapMs, report)
+            return {
+                if (runningTaps.remove(id)) {
+                    cancel(report)
+                    calls += "untap:$query"
+                }
+            }
         }
         override fun spotifyInFront() = inFront
         override fun goHome() {
@@ -236,7 +250,7 @@ class SpotifyPlayerTest {
     @Test
     fun s4UsesTheArtistIdFromTheLookup() {
         env.lookupMs = 1_200
-        play("Coldplay", SearchKind.ANY, Strategy.S4)
+        play("Coldplay", SearchKind.ARTIST, Strategy.S4)
         assertEquals("lookup:Coldplay", env.calls.single())
         env.advance(1_200)
         // Without the accessibility service only the ":play" link is left.
@@ -251,7 +265,7 @@ class SpotifyPlayerTest {
         env.a11y = true
         env.tapOk = true
         env.lookupMs = 300
-        play("Coldplay", SearchKind.ANY, Strategy.S4)
+        play("Coldplay", SearchKind.ARTIST, Strategy.S4)
         env.advance(300)
         assertEquals("view:spotify:artist:4gzpq5DPGxSnKTe4SA8HAU", env.calls.last())
         env.advance(SpotifyPlayer.S3_TAP_DELAY_MS)
@@ -265,7 +279,7 @@ class SpotifyPlayerTest {
     @Test
     fun s4SkipsWithoutArtist() {
         env.artistId = null
-        play("Coldplay", SearchKind.ANY, Strategy.S4, Strategy.S2)
+        play("Coldplay", SearchKind.ARTIST, Strategy.S4, Strategy.S2)
         env.advance(10)
         assertEquals("S4:no_artist", env.logs.first())
         assertTrue(env.calls.contains("kill"))
@@ -276,6 +290,92 @@ class SpotifyPlayerTest {
         play("Thriller", SearchKind.ALBUM, Strategy.S4, Strategy.S1)
         assertFalse(env.calls.any { it.startsWith("lookup") })
         assertEquals("S4:not_artist", env.logs.first())
+    }
+
+    @Test
+    fun musicBrainzNeverGetsAQueryThatIsNoArtist() {
+        // ArtistMatcher found no artist: kind stays ANY and the words are no artist name.
+        play("musik zum einschlafen", SearchKind.ANY, Strategy.S4, Strategy.S1)
+        assertFalse(env.calls.any { it.startsWith("lookup") })
+        assertEquals("S4:not_artist", env.logs.first())
+    }
+
+    @Test
+    fun musicBrainzIsNotAskedWhenS3Plays() {
+        env.a11y = true
+        env.tapOk = true
+        play("Queen", SearchKind.ARTIST, Strategy.S3, Strategy.S4)
+        env.advance(SpotifyPlayer.S3_TAP_DELAY_MS + 500)
+        env.emit(PlaybackState.STATE_PLAYING, "Bohemian Rhapsody", "Queen")
+        env.advance(SpotifyPlayer.BUDGET_MS)
+        assertEquals(listOf(SpotifyPlayer.Outcome.PLAYING), outcomes)
+        assertFalse("S4 never ran: no lookup", env.calls.any { it.startsWith("lookup") })
+    }
+
+    @Test
+    fun musicBrainzIsAskedWhenS4Starts() {
+        env.a11y = true
+        play("Queen", SearchKind.ARTIST, Strategy.S3, Strategy.S4)
+        assertFalse("not at the start of the chain", env.calls.any { it.startsWith("lookup") })
+        env.advance(SpotifyPlayer.S3_TAP_DELAY_MS + 500)   // S3 finds no button -> S4
+        assertEquals("S3:no_button", env.logs.first())
+        assertTrue(env.calls.indexOf("lookup:Queen") > env.calls.indexOf("tap:Queen"))
+        assertEquals("view:spotify:artist:4gzpq5DPGxSnKTe4SA8HAU", env.calls.last())
+    }
+
+    // ------------------------------------------------- accessibility taps --
+
+    @Test
+    fun pauseStopsTheTapsOfTheRunningChain() {
+        env.a11y = true
+        env.tapMs = 20_000                       // still looking for the result
+        play("Queen", SearchKind.ARTIST, Strategy.S3)
+        env.advance(SpotifyPlayer.S3_TAP_DELAY_MS)
+        assertEquals(1, env.runningTaps.size)
+        player.cancel()                          // "Alexa, stopp"
+        assertEquals(listOf(SpotifyPlayer.Outcome.CANCELLED), outcomes)
+        assertTrue("no tap after the cancel", env.runningTaps.isEmpty())
+        assertTrue(env.calls.contains("untap:Queen"))
+        env.advance(SpotifyPlayer.BUDGET_MS)
+        assertFalse(env.logs.any { it.endsWith(":tapped") || it.endsWith(":no_button") })
+    }
+
+    @Test
+    fun theNextStrategyStopsTheTapsOfTheLastOne() {
+        env.a11y = true
+        env.tapMs = 30_000
+        play("Queen", SearchKind.ARTIST, Strategy.S3, Strategy.S4)
+        env.advance(SpotifyPlayer.WAIT_MS.getValue(Strategy.S3))   // S3 times out
+        assertTrue(env.logs.contains("S3:timeout"))
+        assertTrue("S3's taps end before S4 starts", env.calls.indexOf("untap:Queen") < env.calls.indexOf("lookup:Queen"))
+        env.advance(SpotifyPlayer.S3_TAP_DELAY_MS)
+        assertEquals("only S4 taps now", listOf("2:"), env.runningTaps)
+        env.advance(SpotifyPlayer.BUDGET_MS)
+        assertEquals(listOf(SpotifyPlayer.Outcome.FAILED), outcomes)
+        assertTrue("the failed chain leaves no taps behind", env.runningTaps.isEmpty())
+    }
+
+    @Test
+    fun aNewRequestStopsTheOldTaps() {
+        env.a11y = true
+        env.tapMs = 20_000
+        play("Queen", SearchKind.ARTIST, Strategy.S3)
+        env.advance(SpotifyPlayer.S3_TAP_DELAY_MS)
+        play("Coldplay", SearchKind.ARTIST, Strategy.S3)
+        assertTrue(env.calls.contains("untap:Queen"))
+        env.advance(SpotifyPlayer.S3_TAP_DELAY_MS)
+        assertEquals(listOf("2:Coldplay"), env.runningTaps)
+    }
+
+    @Test
+    fun successStopsTheTaps() {
+        env.a11y = true
+        env.tapMs = 20_000
+        play("Queen", SearchKind.ARTIST, Strategy.S3)
+        env.advance(SpotifyPlayer.S3_TAP_DELAY_MS)
+        env.emit(PlaybackState.STATE_PLAYING, "Radio Ga Ga", "Queen")
+        assertEquals(listOf(SpotifyPlayer.Outcome.PLAYING), outcomes)
+        assertTrue(env.runningTaps.isEmpty())
     }
 
     @Test

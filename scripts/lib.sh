@@ -715,8 +715,11 @@ wait_setting() {
 }
 
 # install_apk <apk> <package>: adb install -r, offers an uninstall on a signature clash.
+# Spot Voice and Spot Clock both declare the signature permission ai.pocket.permission.SPOT, so
+# Android refuses one of them while the other is signed with another key (release vs. --from-source):
+# INSTALL_FAILED_DUPLICATE_PERMISSION. Only uninstalling the other app helps then.
 install_apk() {
-  local apk="$1" pkg="$2" out
+  local apk="$1" pkg="$2" out other="" again=""
   info "$(L "Installing" "Installiere") $(rel "$apk") ($pkg) ..."
   if is_dry; then adbx install -r "$apk"; return 0; fi
   out="$(adbx install -r "$apk" 2>&1 | tr -d '\r')"
@@ -731,6 +734,31 @@ install_apk() {
         case "$out" in *Success*) ok "$pkg $(L "installed" "installiert")"; return 0 ;; esac
       fi ;;
   esac
+  case "$out" in
+    *INSTALL_FAILED_DUPLICATE_PERMISSION*)
+      if [ "$pkg" = "$VOICE_PKG" ]; then other="$CLOCK_PKG"; again="./install.sh clock"
+      elif [ "$pkg" = "$CLOCK_PKG" ]; then other="$VOICE_PKG"; again="./install.sh voice"; fi ;;
+  esac
+  if [ -n "$other" ]; then
+    if [ "$FROM_SOURCE" = 1 ]; then again="$again --from-source"; fi
+    warn "$(L "$other is installed with a different signature. Spot Voice and Spot Clock share the permission ai.pocket.permission.SPOT, so both need the same signer: both from the release, or both with --from-source." \
+              "$other ist mit einer anderen Signatur installiert. Spot Voice und Spot Clock teilen sich die Berechtigung ai.pocket.permission.SPOT, deshalb brauchen beide dieselbe Signatur: beide aus dem Release oder beide mit --from-source.")"
+    if ask_yes_no "$(L "Uninstall $other (its settings are lost) and install $pkg?" \
+                       "$other deinstallieren (seine Einstellungen gehen verloren) und $pkg installieren?")" N; then
+      quiet adbx uninstall "$other"
+      out="$(adbx install -r "$apk" 2>&1 | tr -d '\r')"
+      case "$out" in
+        *Success*)
+          ok "$pkg $(L "installed" "installiert")"
+          warn "$(L "$other is no longer installed. This installs it again with the same signer: $again" \
+                    "$other ist nicht mehr installiert. So kommt es mit derselben Signatur zurück: $again")"
+          return 0 ;;
+      esac
+    else
+      hint "$(L "Install both apps the same way, or uninstall $other first: adb uninstall $other" \
+                "Installiere beide Apps auf dieselbe Art, oder deinstalliere zuerst $other: adb uninstall $other")"
+    fi
+  fi
   err "$(L "Install failed" "Installation fehlgeschlagen"): $out"
   return 1
 }

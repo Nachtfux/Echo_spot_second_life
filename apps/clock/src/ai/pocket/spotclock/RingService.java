@@ -24,7 +24,8 @@ import android.util.Log;
 /**
  * Rings when a timer or alarm fires. Takes transient audio focus (music pauses and resumes by
  * itself afterwards), ramps the volume from 25 % to 100 % over 30 s and ducks to 15 % while
- * Spot Voice listens to a command (STATE "active"). Stops after 10 min (alarm, then shown as
+ * Spot Voice listens to a command (STATE "active", at most 15 s, see VoiceLink.ducksRinging).
+ * Stops after 10 min (alarm, then shown as
  * missed) or 3 min (timer), on Stop / Snooze (face, notification, ClockApi, broadcasts).
  */
 public class RingService extends Service {
@@ -76,7 +77,7 @@ public class RingService extends Service {
         public void run() {
             ToneGenerator t = tones;
             if (t == null) return;
-            if (!VoiceLink.isActive()) t.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 600);
+            if (!VoiceLink.ducksRinging()) t.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 600);
             handler.postDelayed(this, 1500);
         }
     };
@@ -232,7 +233,7 @@ public class RingService extends Service {
         if (p == null) return;
         float f = Math.min(1f, (SystemClock.uptimeMillis() - startedAt) / (float) RAMP_MS);
         float v = START_VOLUME + (1f - START_VOLUME) * f;
-        if (VoiceLink.isActive()) v = Math.min(v, DUCK_VOLUME);
+        if (VoiceLink.ducksRinging()) v = Math.min(v, DUCK_VOLUME);
         try {
             p.setVolume(v, v);
         } catch (IllegalStateException ignored) {

@@ -144,6 +144,25 @@ class WakeDecisionTest {
     }
 
     @Test
+    fun fedWakeWordNeverOpensTheAssistant() {
+        // FEED_WAV --ez wake true: "Hey Claude" (+ up to 2 words) from a test file in wake mode "assistant".
+        for (mode in Prefs.WAKE_MODES + listOf("bogus", "")) {
+            for (h in all) {
+                val got = WakeDecision.decideTrigger(mode, TriggerSource.WAKE_WORD, true, h.cmd, h.hasAction, h.looks)
+                assertNotEquals("$mode/${h.label}", LAUNCH, got)
+                assertEquals("$mode/${h.label}", WakeDecision.decideHeard(mode, h.cmd, h.hasAction, h.looks), got)
+                // A real word keeps the normal rules.
+                assertEquals(decide(mode, TriggerSource.WAKE_WORD, h),
+                    WakeDecision.decideTrigger(mode, TriggerSource.WAKE_WORD, false, h.cmd, h.hasAction, h.looks))
+            }
+        }
+        assertEquals(QUIET, WakeDecision.decideTrigger(Prefs.WAKE_ASSISTANT, TriggerSource.WAKE_WORD, true, "", false, false))
+        assertEquals(LAUNCH, WakeDecision.decideTrigger(Prefs.WAKE_ASSISTANT, TriggerSource.WAKE_WORD, false, "", false, false))
+        assertEquals("the button still opens it", LAUNCH,
+            WakeDecision.decideTrigger(Prefs.WAKE_ASSISTANT, TriggerSource.BUTTON, true, null, false, false))
+    }
+
+    @Test
     fun falseAlarmWordsIsConfigurable() {
         val words = "eins zwei drei vier"
         assertEquals(LAUNCH, WakeDecision.decide(Prefs.WAKE_ASSISTANT, TriggerSource.WAKE_WORD, words, false, falseAlarmWords = 4))

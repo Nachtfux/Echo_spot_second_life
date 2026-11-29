@@ -129,6 +129,8 @@ class WakeWordService : Service() {
 
         /** FEED_WAV --ez wake true: the wake loop must pick the file up within this time. */
         private const val FEED_PICKUP_MS = 3_000L
+        /** A word detected up to this many frames (80 ms each) after a fed file ended still came from it. */
+        private const val FEED_TRIGGER_TAIL_FRAMES = 25
 
         /** The word that listens: "Alexa", "Hey Jarvis", "Hey Claude"; "" with wake mode "off". */
         fun wakeWord(ctx: Context, mode: String = Prefs.wakeMode(ctx)): String =
@@ -180,6 +182,8 @@ class WakeWordService : Service() {
     private var lastSpeakingAt = 0L
     /** What caused the last TRIGGERED: the word (then [pendingCommand] holds what followed) or the button. */
     @Volatile private var lastTriggerSource = TriggerSource.WAKE_WORD
+    /** The last word trigger was found in a FEED_WAV file: command-word rules, never the assistant (SPEC §5a). */
+    @Volatile private var lastTriggerFed = false
     /** Command-word model that could not be attached: that mode keeps the mic closed like "off". */
     @Volatile private var missingCommandModel: String? = null
     /** Wake mode the worker last listened with ([modelName] and the notification follow it). */
@@ -407,7 +411,9 @@ class WakeWordService : Service() {
                         pendingCommand = null
                         // Other outcomes answer asynchronously; the session stops the clock pulse
                         // that capture() started once the answer is done.
-                        if (session.handle(mode, lastTriggerSource, cap) == WakeOutcome.LAUNCH) launchAssistant()
+                        val fed = lastTriggerFed
+                        lastTriggerFed = false
+                        if (session.handle(mode, lastTriggerSource, cap, fed) == WakeOutcome.LAUNCH) launchAssistant()
                     }
                     ListenResult.MIC_ERROR -> {
                         Log.w(Constants.TAG, "Mic error, retry in ${backoffMs} ms")
@@ -512,6 +518,8 @@ class WakeWordService : Service() {
         val frame = ShortArray(detector.frameSamples)
         var consecutive = 0
         var frames = 0
+        /** Last frame read (partly) from a FEED_WAV file; a word found up to [FEED_TRIGGER_TAIL_FRAMES] later counts as fed. */
+        var lastFedFrame = -FEED_TRIGGER_TAIL_FRAMES - 1
         var silentSinceMs = -1L
         var logPeak = 0f
         val startedAt = SystemClock.elapsedRealtime()
@@ -528,6 +536,7 @@ class WakeWordService : Service() {
                     src.feed = f
                     Evt.log("feed", "file" to pendingFeedName, "wake" to true, "state" to "start", "ms" to f.durationMs)
                 }
+                val feeding = src.feed != null
                 if (!readFully(src, frame)) {
                     fail(getString(R.string.err_mic_read))
                     // A long healthy run before the error: retry quickly.
@@ -538,6 +547,7 @@ class WakeWordService : Service() {
                     }
                 }
                 frames++
+                if (feeding) lastFedFrame = frames
                 if (frames % 25 == 0 && Prefs.wakeMode(this) != mode) return ListenResult.HEALTHY_EXIT
 
                 // Level + "silenced by OS" detection.
@@ -606,7 +616,10 @@ class WakeWordService : Service() {
                     triggerCount++
                     lastTriggerAt = System.currentTimeMillis()
                     lastTriggerSource = TriggerSource.WAKE_WORD
-                    pendingCommand = session.capture(src, frame, mode)
+                    // A test file is no real "Hey Claude": decideHeard rules, never the assistant.
+                    lastTriggerFed = src.feed != null || frames - lastFedFrame <= FEED_TRIGGER_TAIL_FRAMES
+                    if (lastTriggerFed) Log.i(Constants.TAG, "Wake word came from FEED_WAV ($pendingFeedName): command-word rules")
+                    pendingCommand = session.capture(src, frame, mode, lastTriggerFed)
                     return ListenResult.TRIGGERED
                 }
             }

@@ -14,13 +14,15 @@
 #   all       all of them
 #
 # Usage: scripts/test-voice.sh [suite...] [--lang de|en] [--device serial|ip:port] [--id <case id>]
-#                              [--yes] [--dry-run]
-#   (default suite: heard; --lang: the command language of the cases, default from .state/config.env)
+#                              [--loud] [--yes] [--dry-run]
+#   (default suite: heard; --lang: the command language of the cases, default from .state/config.env;
+#   --loud: music volume 40 % during the tests instead of 1)
 #
 # On the Spot the suites play audio and set timers and alarms, so the script asks first ([y/N];
-# --yes answers yes). It switches the wake mode to "alexa" and sets a moderate volume; at the end
-# it restores volume, wake mode, command language, play/pause, timer and alarm, and deletes the
-# test folder on the Spot. Logs: .state/test-logs/ (local, never committed).
+# --yes answers yes). It switches the wake mode to "alexa" and turns the music volume down to 1
+# (quiet; --loud: 40 %), and back to that right after every volume case. At the end it restores
+# volume, wake mode, command language, play/pause, timer and alarm, and deletes the test folder
+# on the Spot. Logs: .state/test-logs/ (local, never committed).
 if [ -z "${BASH_VERSION:-}" ]; then
   echo "Please run it with bash: bash scripts/test-voice.sh" >&2
   exit 1
@@ -47,6 +49,8 @@ TV_SKIP=0
 TV_FAILED=""
 TV_CHANGED=0
 TV_PUSHED=0
+TV_LOUD=0          # 1 = --loud: 40 % of the maximum instead of index 1
+TV_VOL=1           # music volume index during the tests (set in _tv_setup)
 TV_TAB="$(printf '\t')"
 TV_REMOTE_TEST="$VOICE_FILES/test"
 TV_CLOCK_URI="content://ai.pocket.spotclock.api"
@@ -67,7 +71,40 @@ SAVED_PLAYING=""
 SAVED_TIMER=""
 SAVED_ALARM=""
 
-_tv_usage() { sed -n '2,26p' "${BASH_SOURCE[0]}"; }
+# _tv_usage: the header above in English, or its German version.
+_tv_usage() {
+  if [ "$UI_LANG" = de ]; then
+    cat <<'EOF'
+test-voice.sh - testet Spot Voice auf dem Spot über adb: sendet die Test-Hooks (HEARD, FEED_WAV,
+SAY, DUMP_STATE) und prüft die EVT-Logzeilen (Tag HeyClaude) mit scripts/test/assert.py.
+
+Suiten:
+  unit      JVM-Unit-Tests von apps/voice (nur dieser Rechner, kein Spot)
+  heard     jeder Fall aus scripts/test/cases.<lang>.tsv, als hätte Vosk ihn nach "Alexa" gehört (HEARD)
+  wav       erzeugte Sprache durch Vosk (FEED_WAV --ez wake false); vorher erzeugen mit
+            scripts/test/render-utterances.sh
+  wav_wake  "Alexa, <Befehl>" ersetzt das Mikrofon: Wake-Word + Vosk (FEED_WAV --ez wake true)
+  spotify   Musik- und Radio-Fälle, prüft die Media-Session (spielt, Künstler / Sender)
+  clock     Timer- und Wecker-Fälle, prüft den Zustand der Spot Clock
+  prompts   jede Art gesprochener Antwort einmal (SAY)
+  all       alle
+
+Aufruf: scripts/test-voice.sh [Suite ...] [--lang de|en] [--device Seriennummer|IP:Port] [--id <Fall-ID>]
+                              [--loud] [--yes] [--dry-run]
+  (Standard-Suite: heard; --lang: Befehlssprache der Fälle, Standard aus .state/config.env;
+  --loud: Musiklautstärke 40 % während der Tests statt 1)
+
+Auf dem Spot spielen die Suiten Audio und stellen Timer und Wecker, deshalb fragt das Skript
+vorher nach (--yes antwortet mit Ja). Es stellt den Wake-Modus auf "alexa" und die
+Musiklautstärke auf 1 (leise; --loud: 40 %), und direkt nach jedem Lautstärke-Fall wieder
+darauf zurück. Am Ende stellt es Lautstärke, Wake-Modus, Befehlssprache, Wiedergabe/Pause,
+Timer und Wecker wieder her und löscht den Testordner auf dem Spot.
+Logs: .state/test-logs/ (lokal, nie committet).
+EOF
+  else
+    awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "${BASH_SOURCE[0]}"
+  fi
+}
 
 _tv_args() {
   local dev=""
@@ -81,6 +118,7 @@ _tv_args() {
       --device=*) dev="${1#*=}" ;;
       --id) TV_ID="${2:-}"; shift ;;
       --id=*) TV_ID="${1#*=}" ;;
+      --loud) TV_LOUD=1 ;;
       --yes|-y) ASSUME_YES=1 ;;
       --dry-run|-n) DRY_RUN=1 ;;
       -h|--help) _tv_usage; exit 0 ;;
@@ -224,7 +262,7 @@ _tv_preflight() {
 
 # _tv_setup: test conditions. From here on _tv_cleanup restores everything (also on Ctrl-C).
 _tv_setup() {
-  local vol i
+  local i
   TV_CHANGED=1
   trap _tv_cleanup EXIT
   trap 'exit 130' INT TERM
@@ -237,10 +275,14 @@ _tv_setup() {
   _tv_bcast SET_THRESHOLD --es wake_mode alexa
   if [ "$SAVED_LANG" != "$TV_LANG" ]; then _tv_bcast SET_LANG --es lang "$TV_LANG"; fi
   case "$SAVED_MAX" in ''|*[!0-9]*) SAVED_MAX=15 ;; esac
-  vol=$((SAVED_MAX * 4 / 10))
-  [ "$vol" -ge 1 ] || vol=1
-  _tv_volume "$vol"
-  ok "$(L "wake mode alexa, language $TV_LANG, volume $vol/$SAVED_MAX" "Wake-Modus alexa, Sprache $TV_LANG, Lautstärke $vol/$SAVED_MAX")"
+  # Quiet by default (index 1: answers and music stay audible next to the Spot); --loud: 40 %.
+  TV_VOL=1
+  if [ "$TV_LOUD" = 1 ]; then
+    TV_VOL=$((SAVED_MAX * 4 / 10))
+    [ "$TV_VOL" -ge 1 ] || TV_VOL=1
+  fi
+  _tv_volume "$TV_VOL"
+  ok "$(L "wake mode alexa, language $TV_LANG, volume $TV_VOL/$SAVED_MAX" "Wake-Modus alexa, Sprache $TV_LANG, Lautstärke $TV_VOL/$SAVED_MAX")"
   # The worker switches the wake word within ~2 s; Vosk loads the model of a new language in a few seconds.
   i=0
   while [ "$i" -lt 30 ]; do
@@ -371,7 +413,11 @@ EOF
     rc=$?
   fi
   _tv_count "$rc" "$id"
-  case "$id" in *-timer-*|*-alarm-*) _tv_clock_reset ;; esac
+  case "$id" in
+    *-timer-*|*-alarm-*) _tv_clock_reset ;;
+    # A volume case leaves the volume where the command put it (up to 70 %): back to the test volume.
+    *-volume-*) _tv_volume "$TV_VOL" ;;
+  esac
   return 0
 }
 
@@ -499,8 +545,13 @@ _tv_main() {
     step "$(L "Spot Voice tests on the Spot" "Spot-Voice-Tests auf dem Spot")"
     msg "Suites:$TV_SUITES · language $TV_LANG · cases $(rel "$TV_CASES")" \
         "Suiten:$TV_SUITES · Sprache $TV_LANG · Fälle $(rel "$TV_CASES")"
-    hint "$(L "The Spot will play music and speech, change the volume and set timers and alarms. Everything is restored at the end." \
-              "Der Spot spielt Musik und Sprache, ändert die Lautstärke und stellt Timer und Wecker. Am Ende wird alles wiederhergestellt.")"
+    if [ "$TV_LOUD" = 1 ]; then
+      hint "$(L "The Spot will play music and speech at 40 % volume (--loud), change the volume and set timers and alarms. Everything is restored at the end." \
+                "Der Spot spielt Musik und Sprache mit 40 % Lautstärke (--loud), ändert die Lautstärke und stellt Timer und Wecker. Am Ende wird alles wiederhergestellt.")"
+    else
+      hint "$(L "The Spot will play music and speech quietly (volume 1; louder: --loud), change the volume and set timers and alarms. Everything is restored at the end." \
+                "Der Spot spielt Musik und Sprache leise (Lautstärke 1; lauter: --loud), ändert die Lautstärke und stellt Timer und Wecker. Am Ende wird alles wiederhergestellt.")"
+    fi
     # --yes is the explicit "yes" here (ask_yes_no would take the default N).
     if [ "$ASSUME_YES" = 1 ]; then
       info "$(L "--yes: running the tests on the Spot" "--yes: die Tests laufen auf dem Spot")"

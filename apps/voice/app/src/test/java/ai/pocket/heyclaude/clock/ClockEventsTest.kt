@@ -94,4 +94,13 @@ class ClockEventsTest {
         val s = ProviderClockClient.parseState(mapOf<String, Any?>("ok" to true, "ringing" to "", "alarm_hour" to -1)::get)
         assertEquals(ClockState(0, 0, 0, -1, 0, 0, 0, null, null, null), s)
     }
+
+    @Test
+    fun parseSnoozeKind() {
+        fun parse(vararg kv: Pair<String, Any?>) = ProviderClockClient.parseState(mapOf<String, Any?>("alarm_hour" to -1, *kv)::get)
+        assertEquals("timer", parse("snooze_at" to 99_000L, "snooze_kind" to "timer").snoozeKind)
+        assertEquals("alarm", parse("snooze_at" to 99_000L, "snooze_kind" to "alarm").snoozeKind)
+        assertNull("clock without snooze_kind", parse("snooze_at" to 99_000L).snoozeKind)
+        assertNull("no snooze, no kind", parse("snooze_at" to 0L, "snooze_kind" to "timer").snoozeKind)
+    }
 }

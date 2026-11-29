@@ -44,7 +44,8 @@ object RadioBrowser {
     /**
      * Best station for [spokenName] (numbers already as digits, see [CommandParser.stationQuery]).
      * [strict]: the name must match exactly (used when a play request only looks like a station).
-     * Stations in [preferredCountry] win ties. Blocking; call off the main thread.
+     * One worldwide search (up to 40 hits); stations in [preferredCountry] are sorted first (see
+     * [pick]). Blocking; call off the main thread.
      */
     fun find(spokenName: String, strict: Boolean, preferredCountry: String?): Lookup {
         val deadline = SystemClock.elapsedRealtime() + BUDGET_MS
@@ -59,9 +60,9 @@ object RadioBrowser {
     }
 
     /**
-     * Choice among the results of one search: exact name first (strict: with at least
+     * Choice among the results of one worldwide search: exact name first (strict: with at least
      * [STRICT_MIN_VOTES] votes), else (not strict) a name starting with the query, else the most
-     * voted. Ties go to [preferredCountry].
+     * voted. Within each rule, stations from [preferredCountry] come first.
      */
     internal fun pick(list: List<Station>, query: String, strict: Boolean, preferredCountry: String?): Station? {
         val want = norm(query)

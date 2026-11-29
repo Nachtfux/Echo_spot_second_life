@@ -145,16 +145,36 @@ class VoiceModeA11yService : AccessibilityService() {
             }
         }
 
+        /** The running Spotify tap; only one at a time (main thread). */
+        private var spotifyTapper: SpotifyTapper? = null
+        /** Bumped by every start and cancel: a tapper whose number is old taps nothing. */
+        private var spotifyTapGeneration = 0
+
         /**
          * In Spotify's search for [query]: taps a play control, or first opens the result whose
          * title fits [query] and then starts its first track. An empty [query] means Spotify shows
          * an artist/album page already: start its first track. Main thread; [done] runs once
-         * (false on timeout). Spotify 9.x exposes no label on the big green play button, so the
-         * first track row ("title_text") is the reliable target.
+         * (false on timeout), never after a cancel. Spotify 9.x exposes no label on the big green
+         * play button, so the first track row ("title_text") is the reliable target.
+         * A new call replaces a running tap. Returns the cancel handle of this tap.
          */
-        fun tapSpotifyPlay(query: String, timeoutMs: Long, done: (Boolean) -> Unit) {
-            val svc = instance ?: return done(false)
-            svc.SpotifyTapper(query, timeoutMs, done).start()
+        fun tapSpotifyPlay(query: String, timeoutMs: Long, done: (Boolean) -> Unit): () -> Unit {
+            val svc = instance ?: run {
+                done(false)
+                return {}
+            }
+            cancelSpotifyTap()
+            val t = svc.SpotifyTapper(query, timeoutMs, ++spotifyTapGeneration, done)
+            spotifyTapper = t
+            t.start()
+            return { t.cancel() }
+        }
+
+        /** Stops the running Spotify tap (if any) without calling its done. Main thread. */
+        fun cancelSpotifyTap() {
+            spotifyTapGeneration++
+            spotifyTapper?.cancel()
+            spotifyTapper = null
         }
 
         private fun spotifyKey(s: CharSequence?): String =
@@ -280,6 +300,7 @@ class VoiceModeA11yService : AccessibilityService() {
     override fun onDestroy() {
         instance = null
         stopTapLoop()
+        cancelSpotifyTap()
         handler.removeCallbacks(leaveCheck)
         if (receiverRegistered) {
             for (r in listOf(receiver, dumpReceiver)) {
@@ -722,7 +743,13 @@ class VoiceModeA11yService : AccessibilityService() {
     // Spotify play tap (see companion: tapSpotifyPlay)
     // ------------------------------------------------------------------
 
-    private inner class SpotifyTapper(query: String, timeoutMs: Long, private val done: (Boolean) -> Unit) : Runnable {
+    /** One tap per [run] at most; [generation] is its number from [tapSpotifyPlay]. */
+    private inner class SpotifyTapper(
+        query: String,
+        timeoutMs: Long,
+        private val generation: Int,
+        private val done: (Boolean) -> Unit,
+    ) : Runnable {
         private val want = spotifyKey(query)
         private val startedAt = SystemClock.elapsedRealtime()
         private val until = startedAt + timeoutMs
@@ -736,8 +763,18 @@ class VoiceModeA11yService : AccessibilityService() {
             handler.post(this)
         }
 
+        /** Stops without calling [done] (the chain was cancelled or moved on). */
+        fun cancel() {
+            if (finished) return
+            finished = true
+            handler.removeCallbacks(this)
+            if (spotifyTapper === this) spotifyTapper = null
+        }
+
         override fun run() {
             if (finished) return
+            // Checked before every tap: a cancelled or replaced tapper must never touch Spotify again.
+            if (generation != spotifyTapGeneration) return cancel()
             if (SystemClock.elapsedRealtime() > until) return finish(false)
             // The header tap worked: do not tap a track on top of it.
             if (headerTapped && (getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).isMusicActive) {
@@ -804,6 +841,7 @@ class VoiceModeA11yService : AccessibilityService() {
         private fun finish(ok: Boolean) {
             finished = true
             handler.removeCallbacks(this)
+            if (spotifyTapper === this) spotifyTapper = null
             done(ok)
         }
 

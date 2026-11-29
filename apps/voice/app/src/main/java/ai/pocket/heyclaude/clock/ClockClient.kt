@@ -36,6 +36,8 @@ data class ClockState(
     val ringing: String?,
     val weather: WeatherInfo?,
     val nowPlaying: NowPlayingInfo?,
+    /** What the snooze at [snoozeAtMs] rings again: "timer" | "alarm"; null = no snooze (or an older clock: alarm). */
+    val snoozeKind: String? = null,
 )
 
 /** [days] [0] = today, [1] = tomorrow. */

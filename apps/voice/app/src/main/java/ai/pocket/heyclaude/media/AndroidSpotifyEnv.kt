@@ -101,7 +101,7 @@ internal class AndroidSpotifyEnv(ctx: Context) : SpotifyEnv {
 
     override fun a11yAvailable() = MediaPrefs.a11yAllowed(app) && VoiceModeA11yService.isConnected
 
-    override fun a11yTap(query: String, timeoutMs: Long, cb: (Boolean) -> Unit) =
+    override fun a11yTap(query: String, timeoutMs: Long, cb: (Boolean) -> Unit): () -> Unit =
         VoiceModeA11yService.tapSpotifyPlay(query, timeoutMs, cb)
 
     override fun spotifyInFront(): Boolean? = VoiceModeA11yService.spotifyInFront()

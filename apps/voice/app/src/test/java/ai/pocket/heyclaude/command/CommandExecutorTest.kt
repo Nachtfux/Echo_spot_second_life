@@ -5,6 +5,7 @@ import ai.pocket.heyclaude.clock.ClockClient
 import ai.pocket.heyclaude.clock.ClockState
 import ai.pocket.heyclaude.clock.MediaOp
 import ai.pocket.heyclaude.clock.OverlayKind
+import ai.pocket.heyclaude.media.SpotifyPlayer
 import ai.pocket.heyclaude.speech.ErrorKind
 import ai.pocket.heyclaude.speech.Utterance
 import android.content.Context
@@ -23,10 +24,13 @@ class CommandExecutorTest {
     /** Runs posts at once; delayed runnables wait for [fireDelayed]. */
     private class FakeMain : MainThread {
         val delayed = mutableListOf<Runnable>()
+        /** The delay of every postDelayed, in order. */
+        val delays = mutableListOf<Long>()
         override fun isCurrent() = true
         override fun post(r: Runnable) = r.run()
         override fun postDelayed(r: Runnable, ms: Long) {
             delayed += r
+            delays += ms
         }
         override fun remove(r: Runnable) {
             delayed.remove(r)
@@ -117,10 +121,62 @@ class CommandExecutorTest {
         CommandExecutor.register(Action.Radio::class) { _, _, _, done -> late = done }
         val got = run(Action.Radio("swr3"))
         assertTrue(got.isEmpty())
+        assertEquals(listOf(CommandExecutor.TIMEOUT_MS), main.delays)
         main.fireDelayed()                       // the 20 s guard
         late!!(CommandResult())                  // too late: ignored
         assertEquals(1, got.size)
         assertEquals(Utterance.Error(ErrorKind.GENERIC), got[0].say)
+        assertEquals(ResumePolicy.RESUME, got[0].resume)
+    }
+
+    @Test
+    fun handlerWithItsOwnTimeout() {
+        var late: ((CommandResult) -> Unit)? = null
+        var cancelled = 0
+        val answer = CommandResult(say = Utterance.Error(ErrorKind.GENERIC), resume = ResumePolicy.KEEP_PAUSED, ok = false)
+        CommandExecutor.register(Action.PlaySearch::class, ActionTimeout(35_000, answer) {
+            cancelled++
+            late!!(CommandResult(resume = ResumePolicy.KEEP_PAUSED, ok = false))   // the cancelled chain answers at once
+        }) { _, _, _, done -> late = done }
+        assertEquals(35_000L, CommandExecutor.timeoutMs(Action.PlaySearch::class))
+        assertEquals(CommandExecutor.TIMEOUT_MS, CommandExecutor.timeoutMs(Action.Radio::class))
+        val got = run(Action.PlaySearch("queen"))
+        assertEquals(listOf(35_000L), main.delays)
+        assertTrue(got.isEmpty())
+        main.fireDelayed()
+        assertEquals(1, cancelled)
+        assertEquals("the guard's answer wins over the cancelled work's", listOf(answer), got)
+        late!!(CommandResult())
+        assertEquals(1, got.size)
+    }
+
+    @Test
+    fun ownTimeoutIsNotUsedWhenTheHandlerAnswers() {
+        var cancelled = 0
+        CommandExecutor.register(Action.PlaySearch::class, ActionTimeout(35_000) { cancelled++ }) { _, _, _, done ->
+            done(CommandResult(resume = ResumePolicy.NEW_PLAYBACK))
+        }
+        assertEquals(listOf(ResumePolicy.NEW_PLAYBACK), run(Action.PlaySearch("queen")).map { it.resume })
+        assertTrue(main.delayed.isEmpty())
+        assertEquals(0, cancelled)
+    }
+
+    @Test
+    fun registeringAgainWithoutTimeoutRestoresTheDefault() {
+        CommandExecutor.register(Action.Radio::class, ActionTimeout(5_000)) { _, _, _, _ -> }
+        CommandExecutor.register(Action.Radio::class) { _, _, _, _ -> }
+        assertEquals(CommandExecutor.TIMEOUT_MS, CommandExecutor.timeoutMs(Action.Radio::class))
+    }
+
+    @Test
+    fun mediaGuardsOutlastTheirWork() {
+        CommandExecutor.init(ctx)
+        val play = CommandExecutor.timeoutMs(Action.PlaySearch::class)
+        assertTrue(
+            "radio lookup + Spotify chain must fit: $play ms",
+            play >= RadioBrowser.BUDGET_MS + SpotifyPlayer.BUDGET_MS + 2_000,
+        )
+        assertEquals(CommandExecutor.TIMEOUT_MS, CommandExecutor.timeoutMs(Action.Timer::class))
     }
 
     @Test

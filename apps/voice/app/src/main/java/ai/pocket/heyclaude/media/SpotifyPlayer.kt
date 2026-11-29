@@ -29,7 +29,11 @@ internal interface SpotifyEnv {
     /** MusicBrainz lookup off the main thread; [cb] on the main thread. */
     fun lookupArtistId(name: String, cb: (String?) -> Unit)
     fun a11yAvailable(): Boolean
-    fun a11yTap(query: String, timeoutMs: Long, cb: (Boolean) -> Unit)
+    /**
+     * Starts the accessibility taps in Spotify; [cb] runs once (not after a cancel). Returns the
+     * handle that stops these taps; a new tap replaces a running one.
+     */
+    fun a11yTap(query: String, timeoutMs: Long, cb: (Boolean) -> Unit): () -> Unit
     /** null = unknown (no accessibility service). */
     fun spotifyInFront(): Boolean?
     fun goHome()
@@ -42,6 +46,9 @@ internal interface SpotifyEnv {
  * that changed since the request (or by the requested artist), or, without clock reports,
  * music active for [ACTIVE_NO_EVENTS_MS]. Spotify that loaded the result but waits (PAUSED with
  * new metadata) gets one play nudge per attempt. After [BUDGET_MS] the chain fails.
+ * The accessibility taps of an attempt stop when the next strategy starts and when the chain
+ * ends (any outcome). S4 asks MusicBrainz only when it runs, and only for an artist
+ * ([SearchKind.ARTIST], e.g. a name [ArtistMatcher] recognised), never for other play queries.
  * Everything runs on the main thread.
  */
 internal class SpotifyPlayer(private val env: SpotifyEnv) {
@@ -97,7 +104,8 @@ internal class SpotifyPlayer(private val env: SpotifyEnv) {
         private val startedAt = env.now()
         private val baseline: NowPlayingInfo? = env.lastSpotify()
         private val queue = req.strategies.toMutableList()
-        private val artistLookup = req.kind == SearchKind.ANY || req.kind == SearchKind.ARTIST
+        /** Only a name meant as an artist goes to MusicBrainz (privacy, and its rate limit). */
+        private val artistLookup = req.kind == SearchKind.ARTIST
         private var current: Strategy? = null
         private var attemptAt = startedAt
         private var nudged = false
@@ -106,10 +114,13 @@ internal class SpotifyPlayer(private val env: SpotifyEnv) {
         private var activeSince = -1L
         /** Spotify's last report during this run. */
         private var lastInfo: NowPlayingInfo? = null
+        private var artistAsked = false
         private var artistDone = false
         private var artistId: String? = null
         private var waitingForArtist = false
         private val pending = ArrayList<Runnable>()
+        /** Stops the accessibility taps of the current attempt. */
+        private var stopTaps: (() -> Unit)? = null
 
         private val listener: (NowPlayingInfo) -> Unit = { onInfo(it) }
         private val tick = object : Runnable {
@@ -128,18 +139,6 @@ internal class SpotifyPlayer(private val env: SpotifyEnv) {
 
         fun start() {
             env.addListener(listener)
-            if (Strategy.S4 in queue && artistLookup) {
-                env.lookupArtistId(req.query) { id ->
-                    artistDone = true
-                    artistId = id
-                    if (waitingForArtist && !finished && current == Strategy.S4) {
-                        waitingForArtist = false
-                        s4Go()
-                    }
-                }
-            } else {
-                artistDone = true
-            }
             env.schedule(POLL_MS, tick)
             next()
         }
@@ -162,6 +161,7 @@ internal class SpotifyPlayer(private val env: SpotifyEnv) {
             env.cancel(attemptTimeout)
             pending.toList().forEach { env.cancel(it) }
             pending.clear()
+            cancelTaps()
             waitingForArtist = false
             val left = startedAt + BUDGET_MS - env.now()
             if (queue.isEmpty() || left < MIN_ATTEMPT_MS) {
@@ -200,11 +200,25 @@ internal class SpotifyPlayer(private val env: SpotifyEnv) {
             }
         }
 
+        /** The MusicBrainz lookup starts here, when S4 runs, not with the chain. */
         private fun s4() {
             when {
                 !artistLookup -> skip("not_artist")
-                !artistDone -> waitingForArtist = true
-                else -> s4Go()
+                artistDone -> s4Go()
+                else -> {
+                    waitingForArtist = true
+                    if (!artistAsked) {
+                        artistAsked = true
+                        env.lookupArtistId(req.query) { id ->
+                            artistDone = true
+                            artistId = id
+                            if (waitingForArtist && !finished && current == Strategy.S4) {
+                                waitingForArtist = false
+                                s4Go()
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -226,30 +240,35 @@ internal class SpotifyPlayer(private val env: SpotifyEnv) {
             }
             if (!env.startView(artistUri(id))) return skip("start_failed")
             launchedUi = true
-            later(S3_TAP_DELAY_MS) {
-                val left = startedAt + BUDGET_MS - env.now()
-                env.a11yTap("", left) { ok ->
-                    if (!finished && current == Strategy.S4) {
-                        log(if (ok) "tapped" else "no_button")
-                        if (!ok) next()
-                    }
-                }
-            }
+            tapLater("")
         }
 
         private fun s3() {
             if (!env.a11yAvailable()) return skip("disabled")
             if (!env.startView(searchUri(req.query))) return skip("start_failed")
             launchedUi = true
+            tapLater(req.query)
+        }
+
+        /** Accessibility taps for the current attempt after [S3_TAP_DELAY_MS]; stopped by [cancelTaps]. */
+        private fun tapLater(query: String) {
+            val s = current
             later(S3_TAP_DELAY_MS) {
                 val left = startedAt + BUDGET_MS - env.now()
-                env.a11yTap(req.query, left) { ok ->
-                    if (!finished && current == Strategy.S3) {
+                val stop = env.a11yTap(query, left) { ok ->
+                    if (!finished && current == s) {
                         log(if (ok) "tapped" else "no_button")
                         if (!ok) next()
                     }
                 }
+                // cb may already have run (no service) and moved the chain on.
+                if (!finished && current == s) stopTaps = stop else stop()
             }
+        }
+
+        private fun cancelTaps() {
+            stopTaps?.invoke()
+            stopTaps = null
         }
 
         /** Without clock reports a loaded-but-waiting Spotify cannot be seen: nudge once blindly. */
@@ -325,6 +344,7 @@ internal class SpotifyPlayer(private val env: SpotifyEnv) {
             env.cancel(attemptTimeout)
             pending.forEach { env.cancel(it) }
             pending.clear()
+            cancelTaps()
             if (run === this) run = null
             if (outcome == Outcome.FAILED) env.log("chain", "failed", env.now() - startedAt)
             if (outcome != Outcome.CANCELLED && (env.spotifyInFront() ?: launchedUi)) env.goHome()

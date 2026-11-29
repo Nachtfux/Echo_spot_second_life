@@ -6,6 +6,7 @@ import ai.pocket.heyclaude.Hooks
 import ai.pocket.heyclaude.clock.Clock
 import ai.pocket.heyclaude.clock.OverlayKind
 import ai.pocket.heyclaude.command.Action
+import ai.pocket.heyclaude.command.ActionTimeout
 import ai.pocket.heyclaude.command.CommandContext
 import ai.pocket.heyclaude.command.CommandExecutor
 import ai.pocket.heyclaude.command.CommandResult
@@ -50,6 +51,17 @@ object MediaActions {
     private val ACK_RESUME = CommandResult(earcon = Earcon.ACK, resume = ResumePolicy.RESUME)
     private val ACK_PLAYING = CommandResult(earcon = Earcon.ACK, resume = ResumePolicy.NEW_PLAYBACK)
 
+    /** "Spiel X" may look for a station first, then run the whole Spotify chain: both, plus a margin. */
+    internal const val PLAY_TIMEOUT_MS = RadioBrowser.BUDGET_MS + SpotifyPlayer.BUDGET_MS + 3_000L
+
+    /**
+     * A play command without an answer in time: the Spotify chain stops, and the music the
+     * capture paused stays paused (new playback may still be on its way).
+     */
+    private val MEDIA_TIMEOUT_ANSWER = CommandResult(say = Utterance.Error(ErrorKind.GENERIC), resume = ResumePolicy.KEEP_PAUSED, ok = false)
+    private val PLAY_TIMEOUT = ActionTimeout(PLAY_TIMEOUT_MS, MEDIA_TIMEOUT_ANSWER) { spotify?.cancel() }
+    private val RADIO_TIMEOUT = ActionTimeout(CommandExecutor.TIMEOUT_MS, MEDIA_TIMEOUT_ANSWER)
+
     /** Optional, at service start: loads the artist names before the first "spiel X". */
     fun preload(ctx: Context) = ArtistStore.preload(ctx)
 
@@ -58,8 +70,10 @@ object MediaActions {
         Hooks.duckForCapture = { on -> RadioService.duck(on) }
         Hooks.debugActions[ACTION_SET_MEDIA] = { ctx, i -> setMedia(ctx, i) }
 
-        ex.register(Action.PlaySearch::class) { ctx, a, cc, done -> playSearch(ctx.applicationContext, a as Action.PlaySearch, cc, done) }
-        ex.register(Action.Radio::class) { ctx, a, _, done -> radio(ctx.applicationContext, (a as Action.Radio).station, done) }
+        ex.register(Action.PlaySearch::class, PLAY_TIMEOUT) { ctx, a, cc, done ->
+            playSearch(ctx.applicationContext, a as Action.PlaySearch, cc, done)
+        }
+        ex.register(Action.Radio::class, RADIO_TIMEOUT) { ctx, a, _, done -> radio(ctx.applicationContext, (a as Action.Radio).station, done) }
         ex.register(Action.RadioResume::class) { ctx, _, _, done -> done(radioResume(ctx.applicationContext)) }
         ex.register(Action.RadioNext::class) { ctx, _, _, done -> done(switchStation(ctx.applicationContext, 1)) }
         ex.register(Action.RadioStop::class) { ctx, _, _, done ->
@@ -195,7 +209,10 @@ object MediaActions {
         }
     }
 
-    /** Country searched first on radio-browser.info: Germany for German commands, else the locale's. */
+    /**
+     * Country of the command language, whose stations are sorted first in the one worldwide
+     * radio-browser.info search (40 hits): Germany for German commands, else the locale's.
+     */
     private fun radioCountry(): String? =
         if (VoiceCommands.parser.lang == "de") "DE" else Locale.getDefault().country.takeIf { it.length == 2 }
 

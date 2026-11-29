@@ -128,8 +128,8 @@ adb logcat -s HeyClaude OpenWakeWord
 `Wake word detected (word=alexa, …)` names the word that fired; `Word without a command -> nothing to do` is a
 command word with nothing after it (no tone), `No command in '…' -> probably a false alarm, ignored` is room talk
 (silent), `'…' sounds like a command, but none matched -> not understood` gets the spoken "not understood". The middle
-button logs `Center button -> start conversation`, `Center button -> end conversation` and
-`Center button held -> screen off`. Lines starting with `EVT {` are for `scripts/test-voice.sh` (`Evt.kt`).
+button logs `Center button -> start conversation`, `Center button -> end conversation`,
+`Center button -> stop the ringing timer|alarm (ok=…)` and `Center button held -> screen off`. Lines starting with `EVT {` are for `scripts/test-voice.sh` (`Evt.kt`).
 
 ## Code map
 

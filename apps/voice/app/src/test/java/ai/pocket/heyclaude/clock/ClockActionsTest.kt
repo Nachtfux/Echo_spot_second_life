@@ -147,6 +147,28 @@ class ClockActionsTest {
     }
 
     @Test
+    fun snoozedTimerCanBeCancelled() {
+        // "Alexa, schlummern" while the timer rang: the clock keeps a timer snooze, timer_end is gone.
+        clock.st = clock.st!!.copy(timerEndMs = 0, snoozeAtMs = now + 9 * 60_000, snoozeKind = "timer")
+        assertAnswer(ClockActions.timerCancel(), Utterance.TimerCancelled, "⏱ Timer aus")
+        assertEquals(listOf("cancelTimer"), clock.calls)
+    }
+
+    @Test
+    fun snoozedTimerIsReported() {
+        clock.st = clock.st!!.copy(timerEndMs = 0, snoozeAtMs = now + 8 * 60_000, snoozeKind = "timer")
+        assertAnswer(ClockActions.timerQuery(), Utterance.TimerRemaining(480), "⏱ 8:00", OverlayKind.INFO)
+    }
+
+    @Test
+    fun snoozedAlarmIsNoTimer() {
+        clock.st = clock.st!!.copy(timerEndMs = 0, snoozeAtMs = now + 9 * 60_000, snoozeKind = "alarm")
+        assertEquals(Utterance.NoTimer, ClockActions.timerQuery().say)
+        assertEquals(Utterance.NoTimer, ClockActions.timerCancel().say)
+        assertTrue(clock.calls.isEmpty())
+    }
+
+    @Test
     fun timerCancelOnOldClockJustCancels() {
         clock.st = null
         assertEquals(Utterance.TimerCancelled, ClockActions.timerCancel().say)
@@ -189,6 +211,24 @@ class ClockActionsTest {
         clock.setAlarm(6, 30, Repeat.DAILY)
         clock.st = clock.st!!.copy(snoozeAtMs = at("2026-11-29T22:09:00+01:00"))
         assertEquals(Utterance.AlarmNext(22, 9, 0, 0), ClockActions.alarmQuery().say)
+    }
+
+    @Test
+    fun alarmQueryIgnoresASnoozedTimer() {
+        clock.st = clock.st!!.copy(snoozeAtMs = at("2026-11-29T22:09:00+01:00"), snoozeKind = "timer")
+        assertEquals(Utterance.NoAlarm, ClockActions.alarmQuery().say)
+        clock.setAlarm(6, 30, 0)
+        assertEquals("the alarm, not the timer snooze", Utterance.AlarmNext(6, 30, 0, 1), ClockActions.alarmQuery().say)
+    }
+
+    @Test
+    fun alarmCancelLeavesASnoozedTimer() {
+        clock.st = clock.st!!.copy(snoozeAtMs = now + 60_000, snoozeKind = "timer")
+        assertEquals(Utterance.NoAlarm, ClockActions.alarmCancel().say)
+        assertTrue(clock.calls.isEmpty())
+        clock.st = clock.st!!.copy(snoozeKind = "alarm")
+        assertEquals(Utterance.AlarmCancelled, ClockActions.alarmCancel().say)
+        assertEquals(listOf("cancelAlarm"), clock.calls)
     }
 
     @Test

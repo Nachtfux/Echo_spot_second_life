@@ -72,6 +72,14 @@ object WakeDecision {
     fun decideHeard(mode: String, cmd: String?, hasAction: Boolean, looksLikeCommand: Boolean): WakeOutcome =
         decide(commandWordMode(mode), TriggerSource.WAKE_WORD, cmd, hasAction, looksLikeCommand)
 
+    /**
+     * After a trigger of the wake loop: [fed] = the word was found in a FEED_WAV test file
+     * (`--ez wake true`), which follows [decideHeard] like every test source; else [decide].
+     */
+    fun decideTrigger(mode: String, source: TriggerSource, fed: Boolean, cmd: String?, hasAction: Boolean, looksLikeCommand: Boolean): WakeOutcome =
+        if (fed && source == TriggerSource.WAKE_WORD) decideHeard(mode, cmd, hasAction, looksLikeCommand)
+        else decide(mode, source, cmd, hasAction, looksLikeCommand)
+
     /** [mode] if it is a command word, else "alexa". */
     fun commandWordMode(mode: String): String = if (Prefs.isCommandWord(mode)) mode else Prefs.WAKE_ALEXA
 
