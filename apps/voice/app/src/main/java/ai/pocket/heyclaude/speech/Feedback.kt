@@ -30,7 +30,18 @@ interface Feedback {
 object Speech {
     @Volatile var feedback: Feedback = ToneFeedback
 
-    fun init(ctx: Context) {}
+    fun init(ctx: Context) {
+        // Prompt clips + synthesized earcons (PromptFeedback); ToneFeedback stays if that fails.
+        SpeechDebug.register()
+        try {
+            val fb = feedback as? PromptFeedback ?: PromptFeedback(ctx.applicationContext)
+            feedback = fb
+            fb.warmUp()
+        } catch (e: Exception) {
+            Log.w(Constants.TAG, "Speech output unavailable, using tones", e)
+            feedback = ToneFeedback
+        }
+    }
 }
 
 /**

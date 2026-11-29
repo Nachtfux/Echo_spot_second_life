@@ -1,0 +1,70 @@
+{
+  "de": {
+    "backend": "piper",
+    "bytes": 1810259,
+    "clips": 614,
+    "encode": {
+      "application": "voip",
+      "bitrate": "20k",
+      "codec": "libopus",
+      "frame_ms": 20,
+      "rate": 24000
+    },
+    "license": "CC0-1.0",
+    "model": "de_DE-thorsten-medium",
+    "model_sha": "fd270eb3d1ebf91d763f8a0f949b1b1bebdfefaea18c3aaf8577dd34536e064f",
+    "params": {
+      "length_scale": 0.95,
+      "noise_scale": 0.5,
+      "noise_w_scale": 0.333,
+      "sentence_silence": 0.25
+    },
+    "phrases_sha256": "ae263128d66566f684934d30fd387d6b3cc5f130256e8d18ff6ef382e25e97ca",
+    "post": {
+      "fade_ms": 5,
+      "gate_abs_dbfs": -55.0,
+      "gate_rel_db": -40.0,
+      "lead_ms": 20,
+      "peak_dbfs": -1.0,
+      "rms_dbfs": -20.0,
+      "tail_ms": 40,
+      "window_ms": 5
+    },
+    "takes": {},
+    "voice": "de_DE-thorsten-medium"
+  },
+  "en": {
+    "backend": "piper",
+    "bytes": 2137095,
+    "clips": 665,
+    "encode": {
+      "application": "voip",
+      "bitrate": "20k",
+      "codec": "libopus",
+      "frame_ms": 20,
+      "rate": 24000
+    },
+    "license": "CC0-1.0",
+    "model": "en_US-joe-medium",
+    "model_sha": "abf4b998e34045cbd00eaf050de2de620f81ded6eb8b85a24b022a1c2b3f08d2",
+    "params": {
+      "length_scale": 1.0,
+      "noise_scale": 0.5,
+      "noise_w_scale": 0.333,
+      "sentence_silence": 0.25
+    },
+    "phrases_sha256": "95faf24357a54d36168e9754a3fc4f68560f0a812e140f6b0d7d0e24adde92a8",
+    "post": {
+      "fade_ms": 5,
+      "gate_abs_dbfs": -55.0,
+      "gate_rel_db": -40.0,
+      "lead_ms": 20,
+      "peak_dbfs": -1.0,
+      "rms_dbfs": -20.0,
+      "tail_ms": 40,
+      "window_ms": 5
+    },
+    "takes": {},
+    "voice": "en_US-joe-medium"
+  }
+}

@@ -5,11 +5,13 @@
   Key events: only the middle button (F12 via the installer's key layout, see CenterButton).
   packageNames is intentionally NOT set: we need events from other packages
   (launcher etc.) to detect that the Claude app has been left.
+  flagEnableAccessibilityVolume: gives the accessibility stream its own volume, so the spoken
+  answers (speech output mode "a11y") stay audible when the media volume is 0.
 -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeNotificationStateChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
-    android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows|flagRequestFilterKeyEvents"
+    android:accessibilityFlags="flagReportViewIds|flagRetrieveInteractiveWindows|flagRequestFilterKeyEvents|flagEnableAccessibilityVolume"
     android:canRequestFilterKeyEvents="true"
     android:canRetrieveWindowContent="true"
     android:canPerformGestures="true"

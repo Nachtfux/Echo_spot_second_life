@@ -1,0 +1,4 @@
+# Synthesis cache (raw clips per backend, encoded clips) and generated phrase lists
+.cache/
+build/
+__pycache__/
