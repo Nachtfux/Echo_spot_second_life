@@ -16,5 +16,8 @@ OUT=build/test-classes
 rm -rf "$OUT"
 mkdir -p "$OUT"
 "$JAVAC" -encoding UTF-8 -d "$OUT" \
-  src/ai/pocket/spotclock/AlarmMath.java test/ai/pocket/spotclock/AlarmMathTest.java
+  src/ai/pocket/spotclock/AlarmMath.java test/ai/pocket/spotclock/AlarmMathTest.java \
+  src/ai/pocket/spotclock/OverlayText.java src/ai/pocket/spotclock/UiText.java \
+  src/ai/pocket/spotclock/RoundLayout.java test/ai/pocket/spotclock/UiLogicTest.java
 "$JAVA" -Dfile.encoding=UTF-8 -cp "$OUT" ai.pocket.spotclock.AlarmMathTest
+"$JAVA" -Dfile.encoding=UTF-8 -cp "$OUT" ai.pocket.spotclock.UiLogicTest

@@ -264,7 +264,7 @@ class ClockActionsTest {
 
     @Test
     fun timeAndDate() {
-        assertAnswer(InfoActions.time(), Utterance.TimeNow(22, 0), "22:00", OverlayKind.INFO)
+        assertAnswer(InfoActions.time(), Utterance.TimeNow(22, 0), ":time: 22:00", OverlayKind.INFO)
         assertAnswer(InfoActions.date(0), Utterance.DateIs(0, 11, 29, 7), ":date: So, 29.11.", OverlayKind.INFO)
         assertAnswer(InfoActions.date(1), Utterance.DateIs(1, 11, 30, 1), ":date: Mo, 30.11.")
         lang = "en"

@@ -199,7 +199,7 @@ phase_voice() {
     *Error*|*Exception*)
       warn "$out"
       adb_sh am start -n "$VOICE_PKG/.MainActivity" >/dev/null
-      hint "$(L "Spot Voice is open on the Spot: tap \"Start listening\" there." "Spot Voice ist auf dem Spot offen: dort \"Zuhören starten\" tippen.")" ;;
+      hint "$(L "Spot Voice is open on the Spot and starts listening by itself; if not, tap the status circle." "Spot Voice ist auf dem Spot offen und hört von selbst zu; sonst auf den Status-Kreis tippen.")" ;;
   esac
   is_dry || sleep 3
   quiet adb_sh mkdir -p "$VOICE_FILES" || true
@@ -282,8 +282,8 @@ _voice_send_wake_mode() {
   out="$(adb_shq "Starting service: Intent { cmp=$VOICE_SERVICE }" am start-foreground-service -n "$VOICE_SERVICE")"
   if ! _voice_service_up 30; then
     case "$out" in *Error*|*Exception*) warn "$out" ;; esac
-    warn "$(L "The Spot Voice service is not running, so the wake mode \"$mode\" was not sent. Open Spot Voice on the Spot, tap \"Start listening\", then run ./install.sh voice." \
-              "Der Spot-Voice-Dienst läuft nicht, deshalb wurde der Wake-Modus \"$mode\" nicht gesendet. Spot Voice auf dem Spot öffnen, \"Zuhören starten\" tippen, dann ./install.sh voice ausführen.")"
+    warn "$(L "The Spot Voice service is not running, so the wake mode \"$mode\" was not sent. Open Spot Voice on the Spot (it starts listening by itself; otherwise tap the status circle), then run ./install.sh voice." \
+              "Der Spot-Voice-Dienst läuft nicht, deshalb wurde der Wake-Modus \"$mode\" nicht gesendet. Spot Voice auf dem Spot öffnen (hört von selbst zu; sonst auf den Status-Kreis tippen), dann ./install.sh voice ausführen.")"
     return 1
   fi
   is_dry || sleep 2   # the service registers its receivers while it starts

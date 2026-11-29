@@ -38,7 +38,7 @@ object InfoActions {
 
     internal fun time(): CommandResult {
         val t = Instant.ofEpochMilli(ClockEnv.now()).atZone(ClockEnv.zone())
-        return info(Utterance.TimeNow(t.hour, t.minute), ClockMath.hhmm(t.hour, t.minute))
+        return info(Utterance.TimeNow(t.hour, t.minute), ClockMath.timeOverlay(t.hour, t.minute))
     }
 
     internal fun date(offset: Int): CommandResult {

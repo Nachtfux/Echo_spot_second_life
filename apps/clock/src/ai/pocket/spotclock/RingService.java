@@ -41,6 +41,10 @@ public class RingService extends Service {
      * then sees ringing == null and stops itself.
      */
     private static boolean running;
+    /** ClockActivity is resumed (it shows Stop / Snooze itself). Main thread only. */
+    private static boolean faceInFront;
+    /** The running instance, for re-posting the notification when the face comes or goes. */
+    private static RingService self;
 
     private static final long MAX_ALARM_MS = 10 * 60_000L;
     private static final long MAX_TIMER_MS = 3 * 60_000L;
@@ -49,6 +53,8 @@ public class RingService extends Service {
     private static final float START_VOLUME = 0.25f;
     private static final float DUCK_VOLUME = 0.15f;
     private static final String CHANNEL = "ringing";
+    /** Same notification while the ringing face is in front: low importance, so no heads-up covers Stop. */
+    private static final String FACE_CHANNEL = "ringing_face";
     private static final String OLD_CHANNEL = "ring";
     private static final int NOTIFICATION_ID = 7;
     private static final String TAG = "SpotClock";
@@ -140,6 +146,7 @@ public class RingService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         String k = intent != null && Timers.TIMER.equals(intent.getStringExtra("kind")) ? Timers.TIMER : Timers.ALARM;
+        self = this;
         startForeground(NOTIFICATION_ID, notification(k));   // required after startForegroundService
         synchronized (RingService.class) {
             if (ringing == null) {                             // stopped before we got here
@@ -240,6 +247,39 @@ public class RingService extends Service {
         }
     }
 
+    /**
+     * ClockActivity resumed / paused (main thread). While the face is in front the notification
+     * moves to a low-importance channel, which also takes down a heads-up that already shows.
+     */
+    static void setFaceInFront(boolean inFront) {
+        if (faceInFront == inFront) return;
+        faceInFront = inFront;
+        MAIN.removeCallbacks(REPOST);
+        // Leaving the face: wait a moment. onNewIntent (ringing starts while the clock is in front)
+        // pauses and resumes the activity, and a high-importance post in between would pop up.
+        if (inFront) REPOST.run();
+        else MAIN.postDelayed(REPOST, FACE_LEFT_DELAY_MS);
+    }
+
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static final long FACE_LEFT_DELAY_MS = 800;
+    private static final Runnable REPOST = new Runnable() {
+        @Override
+        public void run() {
+            repost();
+        }
+    };
+
+    private static void repost() {
+        RingService s = self;
+        if (s == null || s.kind == null || ringing == null) return;
+        try {
+            ((NotificationManager) s.getSystemService(NOTIFICATION_SERVICE)).notify(NOTIFICATION_ID, s.notification(s.kind));
+        } catch (Exception e) {
+            Log.w(TAG, "ring notification update failed", e);
+        }
+    }
+
     private Notification notification(String k) {
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         nm.deleteNotificationChannel(OLD_CHANNEL);
@@ -248,6 +288,11 @@ public class RingService extends Service {
         ch.setSound(null, null);
         ch.enableVibration(false);
         nm.createNotificationChannel(ch);
+        NotificationChannel quiet = new NotificationChannel(FACE_CHANNEL, getString(R.string.ring_channel), NotificationManager.IMPORTANCE_LOW);
+        quiet.setSound(null, null);
+        quiet.enableVibration(false);
+        nm.createNotificationChannel(quiet);
+        boolean face = faceInFront;
 
         PendingIntent show = PendingIntent.getActivity(this, 1,
                 new Intent(this, ClockActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -255,15 +300,15 @@ public class RingService extends Service {
         PendingIntent stop = PendingIntent.getBroadcast(this, 10,
                 new Intent(this, AlarmFire.class).setAction(AlarmFire.ACTION_STOP), PendingIntent.FLAG_IMMUTABLE);
         String wake = VoiceLink.wakeWord(this);
-        Notification.Builder b = new Notification.Builder(this, CHANNEL)
+        Notification.Builder b = new Notification.Builder(this, face ? FACE_CHANNEL : CHANNEL)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(getString(Timers.TIMER.equals(k) ? R.string.ring_timer_title : R.string.ring_alarm_title))
                 .setContentText(wake.isEmpty() ? getString(R.string.ring_tap_to_stop) : getString(R.string.ring_hint_wake, wake))
                 .setCategory(Notification.CATEGORY_ALARM)
                 .setOngoing(true)
                 .setContentIntent(show)
-                .setFullScreenIntent(show, true)
                 .addAction(new Notification.Action.Builder(null, getString(R.string.ring_stop), stop).build());
+        if (!face) b.setFullScreenIntent(show, true);
         if (Timers.ALARM.equals(k)) {
             PendingIntent snooze = PendingIntent.getBroadcast(this, 11,
                     new Intent(this, AlarmFire.class).setAction(AlarmFire.ACTION_SNOOZE), PendingIntent.FLAG_IMMUTABLE);
@@ -274,6 +319,7 @@ public class RingService extends Service {
 
     @Override
     public void onDestroy() {
+        if (self == this) self = null;
         handler.removeCallbacksAndMessages(null);
         Changes.remove(onChange);
         if (player != null) {

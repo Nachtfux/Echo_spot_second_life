@@ -80,6 +80,8 @@ public class ClockView extends View {
     private Sensor lightSensor;
     private boolean sensorOn;
     private volatile float lux = -1f;
+    /** adb test hook (VoiceLink DEBUG_LUX, needs DUMP): room light in lux instead of the sensor, -1 = sensor. */
+    static volatile float debugLux = -1f;
     private int lightBucket = -1;
     private int reportedBucket = -2;
     private int pendingBucket = -1;
@@ -371,6 +373,14 @@ public class ClockView extends View {
 
     /** Lux -> bucket 0 (dark) .. 3 (bright), with hysteresis and a settle time against flicker. */
     private void updateLightBucket(long now) {
+        float d = debugLux;
+        if (d >= 0f && lightSensor != null) {   // test hook: jump straight to the level, no settle time
+            int want = 0;
+            for (float bound : LUX_BOUNDS) if (d >= bound) want++;
+            lightBucket = want;
+            pendingBucket = -1;
+            return;
+        }
         float l = lux;
         if (lightSensor == null || l < 0) return;
         int want = 0;

@@ -47,8 +47,8 @@ internal object ClockEnv {
 
 /**
  * Timer and alarm actions, run by the Spot Clock through [Clock.client]. Every answer lets paused
- * music play again afterwards (RESUME) and shows a short text on the clock ("⏱ 10:00",
- * "⏰ 06:30 Mo–Fr"). While something rings the executor handles stop and snooze itself; the
+ * music play again afterwards (RESUME) and shows a card on the clock (":timer: Timer · 10:00",
+ * ":alarm: Wecker · 06:30 Mo–Fr"; the clock draws the icon of the token). While something rings the executor handles stop and snooze itself; the
  * Snooze handler here only runs when nothing rings.
  */
 object ClockActions {

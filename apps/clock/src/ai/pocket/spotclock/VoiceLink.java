@@ -28,6 +28,16 @@ final class VoiceLink {
     static final String ACTION_EVENT = "ai.pocket.heyclaude.CLOCK_EVENT";
     static final String PERMISSION_SPOT = "ai.pocket.permission.SPOT";
     private static final String PERMISSION_DUMP = "android.permission.DUMP";
+    /** adb test hook: "lux" (float) replaces the light sensor until -1 or a restart (night face for screenshots). */
+    static final String ACTION_DEBUG_LUX = "ai.pocket.spotclock.DEBUG_LUX";
+    private static final BroadcastReceiver debugLuxReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context c, Intent i) {
+            ClockView.debugLux = i.getFloatExtra("lux", -1f);
+            Log.i("SpotClock", "debug lux " + ClockView.debugLux);
+            Changes.fire();
+        }
+    };
 
     /**
      * "active" lowers a ringing alarm at most this long after the last STATE: enough for a
@@ -81,6 +91,7 @@ final class VoiceLink {
             // Without a permission any app could send "active" and keep alarms quiet.
             app.registerReceiver(stateReceiver, new IntentFilter(ACTION_STATE), PERMISSION_SPOT, null);
             app.registerReceiver(adbStateReceiver, new IntentFilter(ACTION_STATE), PERMISSION_DUMP, null);
+            app.registerReceiver(debugLuxReceiver, new IntentFilter(ACTION_DEBUG_LUX), PERMISSION_DUMP, null);
         } catch (Exception e) {
             Log.w("SpotClock", "state receiver failed", e);
         }
