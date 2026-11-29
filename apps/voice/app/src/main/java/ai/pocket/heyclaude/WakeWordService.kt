@@ -1,9 +1,11 @@
 package ai.pocket.heyclaude
 
-import ai.pocket.heyclaude.launch.AssistantLauncher
-import ai.pocket.heyclaude.command.Action
-import ai.pocket.heyclaude.command.CommandParser
+import ai.pocket.heyclaude.clock.Clock
+import ai.pocket.heyclaude.command.CommandExecutor
+import ai.pocket.heyclaude.command.Heard
 import ai.pocket.heyclaude.command.VoiceCommands
+import ai.pocket.heyclaude.launch.AssistantLauncher
+import ai.pocket.heyclaude.speech.Speech
 import ai.pocket.heyclaude.wake.OpenWakeWordDetector
 import ai.pocket.heyclaude.wake.SilenceGate
 import ai.pocket.heyclaude.wake.WakeWordDetector
@@ -14,13 +16,8 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
-import android.media.AudioManager
-import android.media.ToneGenerator
-import android.view.KeyEvent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.media.AudioFormat
@@ -53,8 +50,10 @@ import kotlin.math.sqrt
  * command word ("Alexa", "Hey Jarvis") that only runs voice commands while the assistant starts via
  * the middle button ([CenterButton]), or none (mic closed). [WakeDecision] decides after a trigger.
  *
- * [ACTION_SET_ASSISTANT] / [ACTION_SET_LANG] switch the assistant (reloading the wake and stop
- * models) and the command language (reloading the Vosk model) without a reinstall.
+ * After the word, [CommandSession] hears and runs a voice command. [DebugReceiver] takes the adb
+ * hooks (SET_ASSISTANT / SET_LANG switch the assistant, reloading the wake and stop models, and the
+ * command language, reloading the Vosk model, without a reinstall); [PeerReceiver] takes RESUME,
+ * QUERY_STATE and CLOCK_EVENT from this app and the Spot Clock.
  */
 class WakeWordService : Service() {
 
@@ -63,17 +62,8 @@ class WakeWordService : Service() {
     companion object {
         const val ACTION_STOP = "ai.pocket.heyclaude.STOP"
         const val ACTION_TRIGGER_NOW = "ai.pocket.heyclaude.TRIGGER_NOW"
-        const val ACTION_MIC_MUTE = "ai.pocket.heyclaude.MIC_MUTE"
-        const val ACTION_LEVEL_LOG = "ai.pocket.heyclaude.LEVEL_LOG"
-        const val ACTION_COMMAND = "ai.pocket.heyclaude.COMMAND"
-        @Volatile var falseAlarms = 0
-        const val ACTION_SET_THRESHOLD = "ai.pocket.heyclaude.SET_THRESHOLD"
-        /** `--es assistant claude|chatgpt` */
-        const val ACTION_SET_ASSISTANT = "ai.pocket.heyclaude.SET_ASSISTANT"
-        /** `--es lang de|en` */
-        const val ACTION_SET_LANG = "ai.pocket.heyclaude.SET_LANG"
 
-        /** Debug: log the mic level about twice a second (toggle via ACTION_LEVEL_LOG). */
+        /** Debug: log the mic level about twice a second (toggle via LEVEL_LOG). */
         @Volatile var levelLog = false
 
         private const val CHANNEL_ID = "listening"
@@ -120,36 +110,20 @@ class WakeWordService : Service() {
             ctx.stopService(Intent(ctx, WakeWordService::class.java))
         }
 
+        /** The running service, for [applySetting]. */
+        @Volatile private var instance: WakeWordService? = null
+
         /**
-         * Persists a [ACTION_SET_ASSISTANT] / [ACTION_SET_LANG] intent to [Prefs]. Returns false
-         * (and logs why) for unknown values. Also used by [SettingsReceiver] while the service is
-         * not running.
+         * The app's own SET_ASSISTANT / SET_LANG (it cannot send the DUMP-protected broadcasts): the
+         * running service handles [intent] like the broadcast, else it is only saved.
          */
-        fun saveSetting(ctx: Context, intent: Intent): Boolean {
-            when (intent.action) {
-                ACTION_SET_ASSISTANT -> {
-                    val raw = intent.getStringExtra("assistant")
-                    val assistant = Assistant.fromId(raw)
-                    if (assistant == null) {
-                        Log.w(Constants.TAG, "SET_ASSISTANT: unknown assistant '$raw' (${Assistant.entries.joinToString("|") { it.id }})")
-                        return false
-                    }
-                    Prefs.setAssistant(ctx, assistant)
-                    Log.i(Constants.TAG, "Assistant -> ${assistant.id} (${Prefs.assistantPackage(ctx, assistant)})")
-                    return true
-                }
-                ACTION_SET_LANG -> {
-                    val lang = intent.getStringExtra("lang")?.trim()?.lowercase()
-                    if (lang == null || lang !in CommandParser.LANGS) {
-                        Log.w(Constants.TAG, "SET_LANG: unsupported language '$lang' (${CommandParser.LANGS.joinToString("|")})")
-                        return false
-                    }
-                    Prefs.setCommandLang(ctx, lang)
-                    Log.i(Constants.TAG, "Command language -> $lang (${VoiceCommands.modelDir(lang)})")
-                    return true
-                }
+        fun applySetting(ctx: Context, intent: Intent) {
+            val svc = instance
+            if (svc != null) {
+                svc.mainHandler.post { svc.debugReceiver.handle(svc, intent) }
+            } else {
+                DebugReceiver.saveSetting(ctx, intent)
             }
-            return false
         }
 
         /** The word of [mode] for the UI: "Alexa", "Hey Jarvis", "Hey Claude", "Off". */
@@ -190,10 +164,10 @@ class WakeWordService : Service() {
     @Volatile private var manualTrigger = false
     /** Set by SET_ASSISTANT: the worker reloads the wake + stop models of the active assistant. */
     @Volatile private var reloadRequested = false
-    @Volatile private var pendingCommand: String? = null
+    /** What [CommandSession.capture] heard after the word (null = no Vosk model / button). */
+    @Volatile private var pendingCommand: Heard? = null
     /** What caused the last TRIGGERED: the word (then [pendingCommand] holds what followed) or the button. */
     @Volatile private var lastTriggerSource = TriggerSource.WAKE_WORD
-    @Volatile private var musicWasPlaying = false
     /** Command-word model that could not be attached: that mode keeps the mic closed like "off". */
     @Volatile private var missingCommandModel: String? = null
     /** Wake mode the worker last listened with ([modelName] and the notification follow it). */
@@ -202,66 +176,18 @@ class WakeWordService : Service() {
     private var mainModelName: String? = null
     private var worker: Thread? = null
     private var wakeLock: PowerManager.WakeLock? = null
-    private var receiverRegistered = false
-
-    private val resumeReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            when (intent.action) {
-                Constants.ACTION_RESUME -> requestResume("broadcast")
-                Constants.ACTION_QUERY_STATE -> sendClockState()
-                // Test hook: adb shell am broadcast -a ai.pocket.heyclaude.MIC_MUTE --ez on true
-                ACTION_MIC_MUTE -> EchoGuard.forceMute(intent.getBooleanExtra("on", false))
-                ACTION_LEVEL_LOG -> levelLog = intent.getBooleanExtra("on", false)
-                // Setup hook: adb shell am broadcast -a ai.pocket.heyclaude.SET_THRESHOLD --ef wake 0.7 --ef stop 0.5
-                // Wake mode: ... SET_THRESHOLD -p ai.pocket.heyclaude --es wake_mode alexa --ef cmd_wake 0.5 --ei cmd_frames 3
-                ACTION_SET_THRESHOLD -> {
-                    if (intent.hasExtra("wake")) Prefs.setThreshold(context, intent.getFloatExtra("wake", 0.5f))
-                    if (intent.hasExtra("stop")) Prefs.setStopThreshold(context, intent.getFloatExtra("stop", 0.5f))
-                    if (intent.hasExtra("frames")) Prefs.setTriggerFrames(context, intent.getIntExtra("frames", Prefs.DEFAULT_TRIGGER_FRAMES))
-                    if (intent.hasExtra("new_chat")) Prefs.setNewChatEachSession(context, intent.getBooleanExtra("new_chat", true))
-                    if (intent.hasExtra("duplex")) Prefs.setFullDuplex(context, intent.getBooleanExtra("duplex", false))
-                    intent.getStringExtra("wake_in_session")?.let { Prefs.setWakeInSession(context, it) }
-                    if (intent.hasExtra("idle_sec")) Prefs.setIdleSec(context, intent.getIntExtra("idle_sec", 10))
-                    if (intent.hasExtra("park_sec")) Prefs.setParkSec(context, intent.getIntExtra("park_sec", 60))
-                    if (intent.hasExtra("earcons")) Prefs.setEarcons(context, intent.getBooleanExtra("earcons", true))
-                    intent.getStringExtra("wake_mode")?.trim()?.lowercase()?.let { mode ->
-                        if (mode in Prefs.WAKE_MODES) {
-                            Prefs.setWakeMode(context, mode)   // the worker switches within ~2 s
-                        } else {
-                            Log.w(Constants.TAG, "SET_THRESHOLD: unknown wake_mode '$mode' (${Prefs.WAKE_MODES.joinToString("|")})")
-                        }
-                    }
-                    if (intent.hasExtra("cmd_wake")) Prefs.setCommandWordThreshold(context, intent.getFloatExtra("cmd_wake", 0.5f))
-                    if (intent.hasExtra("cmd_frames")) Prefs.setCommandWordFrames(context, intent.getIntExtra("cmd_frames", 3))
-                    Log.i(
-                        Constants.TAG,
-                        "Thresholds: wake=${Prefs.threshold(context)} stop=${Prefs.stopThreshold(context)} " +
-                            "frames=${Prefs.triggerFrames(context)} newChat=${Prefs.newChatEachSession(context)} " +
-                            "duplex=${Prefs.fullDuplex(context)} wakeInSession=${Prefs.wakeInSession(context)} " +
-                            "idle=${Prefs.idleSec(context)}s park=${Prefs.parkSec(context)}s earcons=${Prefs.earcons(context)} " +
-                            "wakeMode=${Prefs.wakeMode(context)} " +
-                            "cmdWake=${Prefs.commandWordThreshold(context)}/${Prefs.commandWordFrames(context)}",
-                    )
-                }
-                // Test hook: adb shell am broadcast -a ai.pocket.heyclaude.COMMAND --es text "spiel queen"
-                ACTION_COMMAND -> {
-                    val text = intent.getStringExtra("text").orEmpty()
-                    val action = VoiceCommands.parse(text)
-                    Log.i(Constants.TAG, "Test command '$text' (${VoiceCommands.parser.lang}) -> $action")
-                    if (action != null) VoiceCommands.execute(this@WakeWordService, action)
-                }
-                // Setup hook: adb shell am broadcast -a ai.pocket.heyclaude.SET_ASSISTANT -p ai.pocket.heyclaude --es assistant chatgpt
-                ACTION_SET_ASSISTANT -> if (saveSetting(context, intent)) reloadModels()
-                // Setup hook: adb shell am broadcast -a ai.pocket.heyclaude.SET_LANG -p ai.pocket.heyclaude --es lang en
-                ACTION_SET_LANG -> if (saveSetting(context, intent)) {
-                    VoiceCommands.setLanguage(context, Prefs.commandLang(context))
-                }
-            }
-        }
-    }
+    private var receiversRegistered = false
+    internal val session = CommandSession(
+        this,
+        read = { src, buf -> readFully(src, buf) },
+        stopped = { stopRequested },
+        clockActive = { sendClockState(State.PAUSED) },   // the clock pulses while we listen
+    )
+    internal val debugReceiver = DebugReceiver(this)
+    private val peerReceiver = PeerReceiver(this)
 
     /** Assistant switched: the worker reloads the wake and stop models (see [workerLoop]). */
-    private fun reloadModels() {
+    internal fun reloadModels() {
         Log.i(Constants.TAG, "Reloading wake/stop models for ${Prefs.assistant(this).id}")
         reloadRequested = true
         synchronized(lock) { lock.notifyAll() }
@@ -269,7 +195,7 @@ class WakeWordService : Service() {
     }
 
     /** Tells the Spot clock whether we listen (orange centre) or the assistant is talking (pulse). */
-    private fun sendClockState(s: State = state) {
+    internal fun sendClockState(s: State = state) {
         val value = when (s) {
             State.LISTENING -> "listening"
             State.PAUSED -> "active"
@@ -293,21 +219,19 @@ class WakeWordService : Service() {
         super.onCreate()
         createChannel()
         goForeground(getString(R.string.notif_starting))
-        // Dynamic receivers are fine without export flags at targetSdk 30;
-        // left exported so `adb shell am broadcast -a ai.pocket.heyclaude.RESUME` works for debugging.
-        registerReceiver(
-            resumeReceiver,
-            IntentFilter(Constants.ACTION_RESUME).apply {
-                addAction(Constants.ACTION_QUERY_STATE)
-                addAction(ACTION_MIC_MUTE)
-                addAction(ACTION_LEVEL_LOG)
-                addAction(ACTION_COMMAND)
-                addAction(ACTION_SET_THRESHOLD)
-                addAction(ACTION_SET_ASSISTANT)
-                addAction(ACTION_SET_LANG)
-            },
+        Speech.init(this)
+        Clock.init(this)
+        CommandExecutor.init(this)
+        // Exported, but only senders holding the permission get through: adb shell (DUMP) for the
+        // debug hooks, this app and the Spot Clock (SPOT, signature) for the peer broadcasts.
+        ContextCompat.registerReceiver(
+            this, debugReceiver, DebugReceiver.filter(), Constants.PERMISSION_DUMP, null, ContextCompat.RECEIVER_EXPORTED,
         )
-        receiverRegistered = true
+        ContextCompat.registerReceiver(
+            this, peerReceiver, PeerReceiver.filter(), Constants.PERMISSION_SPOT, null, ContextCompat.RECEIVER_EXPORTED,
+        )
+        receiversRegistered = true
+        instance = this
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "HeyClaude:listen").apply {
             setReferenceCounted(false)
@@ -336,6 +260,7 @@ class WakeWordService : Service() {
     }
 
     override fun onDestroy() {
+        instance = null
         stopRequested = true
         synchronized(lock) { lock.notifyAll() }
         worker?.let {
@@ -346,12 +271,14 @@ class WakeWordService : Service() {
             }
         }
         worker = null
-        if (receiverRegistered) {
-            try {
-                unregisterReceiver(resumeReceiver)
-            } catch (_: Exception) {
+        if (receiversRegistered) {
+            for (r in listOf(debugReceiver, peerReceiver)) {
+                try {
+                    unregisterReceiver(r)
+                } catch (_: Exception) {
+                }
             }
-            receiverRegistered = false
+            receiversRegistered = false
         }
         wakeLock?.let { if (it.isHeld) it.release() }
         wakeLock = null
@@ -439,23 +366,15 @@ class WakeWordService : Service() {
                     ListenResult.TRIGGERED -> {
                         backoffMs = 1_000L
                         detector.reset()
-                        val cmd = pendingCommand
+                        val heard = pendingCommand
                         pendingCommand = null
-                        val action = cmd?.let { VoiceCommands.parse(it) }
-                        val outcome = WakeDecision.decide(mode, lastTriggerSource, cmd, action != null)
-                        when (outcome) {
-                            WakeOutcome.RUN_COMMAND -> runVoiceCommand(cmd!!, action!!)
-                            // Talk that is no command: the word fired on room conversation.
-                            WakeOutcome.FALSE_ALARM -> ignoreFalseAlarm(cmd.orEmpty())
-                            WakeOutcome.QUIET -> ignoreQuiet(mode)
-                            WakeOutcome.LAUNCH -> {
-                                if (!cmd.isNullOrEmpty()) Log.i(Constants.TAG, "Short reply '$cmd' -> assistant")
-                                launchAssistant()
-                            }
+                        if (session.handle(mode, lastTriggerSource, heard) == WakeOutcome.LAUNCH) {
+                            launchAssistant()
+                        } else {
+                            // capture() made the clock pulse ("active") while state stayed LISTENING,
+                            // so setState(LISTENING) would not tell it; stop the pulse explicitly.
+                            sendClockState(State.LISTENING)
                         }
-                        // captureCommand() made the clock pulse ("active") while state stayed LISTENING,
-                        // so setState(LISTENING) would not tell it; stop the pulse explicitly.
-                        if (outcome != WakeOutcome.LAUNCH) sendClockState(State.LISTENING)
                     }
                     ListenResult.MIC_ERROR -> {
                         Log.w(Constants.TAG, "Mic error, retry in ${backoffMs} ms")
@@ -554,7 +473,7 @@ class WakeWordService : Service() {
             return ListenResult.HEALTHY_EXIT
         }
         val word = if (cmdModel != null) mode else mainModelName
-        val rec = openRecorder() ?: return ListenResult.MIC_ERROR
+        val src: AudioSource = MicSource(openRecorder() ?: return ListenResult.MIC_ERROR)
         val frame = ShortArray(detector.frameSamples)
         var consecutive = 0
         var frames = 0
@@ -569,7 +488,7 @@ class WakeWordService : Service() {
         val gate = SilenceGate(frame.size).also { this.gate = it }
         try {
             while (!stopRequested && !paused && !reloadRequested) {
-                if (!readFully(rec, frame)) {
+                if (!readFully(src, frame)) {
                     fail(getString(R.string.err_mic_read))
                     // A long healthy run before the error: retry quickly.
                     return if (SystemClock.elapsedRealtime() - startedAt > 10_000) {
@@ -643,27 +562,24 @@ class WakeWordService : Service() {
                     triggerCount++
                     lastTriggerAt = System.currentTimeMillis()
                     lastTriggerSource = TriggerSource.WAKE_WORD
-                    pendingCommand = captureCommand(rec, frame, mode)
+                    pendingCommand = session.capture(src, frame, mode)
                     return ListenResult.TRIGGERED
                 }
             }
             return if (stopRequested) ListenResult.STOPPED else ListenResult.HEALTHY_EXIT
         } finally {
-            try {
-                rec.stop()
-            } catch (_: Exception) {
-            }
-            rec.release()
+            src.close()
             micLevel = 0f
             lastScore = 0f
         }
     }
 
-    private fun readFully(rec: AudioRecord, buf: ShortArray): Boolean {
+    /** Fills [buf] from [src]; false on a read error. */
+    private fun readFully(src: AudioSource, buf: ShortArray): Boolean {
         var off = 0
         while (off < buf.size) {
             if (stopRequested) return true
-            val n = rec.read(buf, off, buf.size - off)
+            val n = src.read(buf, off, buf.size - off)
             if (n < 0) {
                 Log.w(Constants.TAG, "AudioRecord.read returned $n")
                 return false
@@ -699,7 +615,7 @@ class WakeWordService : Service() {
         }
     }
 
-    private fun requestResume(reason: String) {
+    internal fun requestResume(reason: String) {
         if (!paused) return
         Log.i(Constants.TAG, "Resume requested ($reason)")
         resumeRequested = true
@@ -747,6 +663,7 @@ class WakeWordService : Service() {
             waitForResume()
             return
         }
+        val src: AudioSource = MicSource(rec)
         val frame = ShortArray(detector.frameSamples)
         var frames = 0
         var wakeRun = 0
@@ -782,7 +699,7 @@ class WakeWordService : Service() {
                         break
                     }
                 }
-                if (!readFully(rec, frame)) {
+                if (!readFully(src, frame)) {
                     readOk = false
                     break
                 }
@@ -828,11 +745,7 @@ class WakeWordService : Service() {
                 }
             }
         } finally {
-            try {
-                rec.stop()
-            } catch (_: Exception) {
-            }
-            rec.release()
+            src.close()
         }
         if (stopRequested) return
         // SET_ASSISTANT during a conversation: stay paused; the worker reloads and comes back here.
@@ -844,67 +757,6 @@ class WakeWordService : Service() {
         resumeRequested = false
         paused = false
         sleepInterruptibly(500)
-    }
-
-    /**
-     * Right after the wake word, with the mic still open: a short music command?
-     * Returns null when voice commands are off (no Vosk model), "" when nothing was said.
-     */
-    private fun captureCommand(rec: AudioRecord, frame: ShortArray, mode: String): String? {
-        musicWasPlaying = false                            // only set when we pause it below
-        if (!VoiceCommands.ready) {
-            // "Heard you" before the assistant opens. A command word without Vosk can do nothing
-            // (QUIET), so it stays silent instead of chiming on every false wake.
-            if (!Prefs.isCommandWord(mode)) Earcons.listenOn(this)
-            return null
-        }
-        val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        musicWasPlaying = audio.isMusicActive
-        // Pause our own music so the command is understood (resumed after volume/skip commands).
-        if (musicWasPlaying) VoiceCommands.mediaKey(audio, KeyEvent.KEYCODE_MEDIA_PAUSE)
-        sendClockState(State.PAUSED)                       // clock pulses while we listen
-        VoiceCommands.tone(ToneGenerator.TONE_PROP_BEEP)
-        val text = try {
-            VoiceCommands.recognize(frame, { readFully(rec, it) }, { stopRequested })
-        } catch (e: Throwable) {
-            Log.e(Constants.TAG, "Command recognition failed", e)
-            ""
-        }
-        Log.i(Constants.TAG, "Command heard: '$text'")
-        return text
-    }
-
-    private fun ignoreFalseAlarm(text: String) {
-        Log.i(Constants.TAG, "No command in '$text' -> probably a false alarm, not opening the assistant")
-        falseAlarms++
-        VoiceCommands.tone(ToneGenerator.TONE_PROP_NACK)
-        resumeMusic()
-    }
-
-    /** Command word with nothing after it (or no Vosk model): no tone, the music plays on. */
-    private fun ignoreQuiet(word: String) {
-        Log.i(Constants.TAG, "$word without a command -> nothing to do")
-        resumeMusic()
-    }
-
-    /** Resumes our music if [captureCommand] paused it. */
-    private fun resumeMusic() {
-        if (!musicWasPlaying) return
-        val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        mainHandler.postDelayed({ VoiceCommands.mediaKey(audio, KeyEvent.KEYCODE_MEDIA_PLAY) }, 300)
-    }
-
-    private fun runVoiceCommand(text: String, action: Action) {
-        Log.i(Constants.TAG, "Voice command '$text' -> $action")
-        val resume = musicWasPlaying && (action is Action.Volume ||
-            action is Action.Next || action is Action.Previous)
-        mainHandler.post {
-            VoiceCommands.execute(this, action)
-            if (resume) {
-                val audio = getSystemService(Context.AUDIO_SERVICE) as AudioManager
-                mainHandler.postDelayed({ VoiceCommands.mediaKey(audio, KeyEvent.KEYCODE_MEDIA_PLAY) }, 400)
-            }
-        }
     }
 
     private var stopModelMissingLogged = false

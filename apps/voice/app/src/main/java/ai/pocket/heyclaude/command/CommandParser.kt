@@ -14,6 +14,15 @@ interface CommandParser {
     /** Spoken station name -> radio-browser.info search text ("s w r drei" -> "swr3"). */
     fun stationQuery(spoken: String): String
 
+    /**
+     * [text] parsed to no action: was it still meant as a command (-> "not understood")
+     * rather than room talk (-> silent false alarm)? Default true = every miss is reported.
+     */
+    fun looksLikeCommand(text: String): Boolean = true
+
+    /** [text] stops mid-command ("stell einen Timer auf"): worth listening a little longer. */
+    fun isIncomplete(text: String): Boolean = false
+
     companion object {
         /** Supported command languages. */
         val LANGS = listOf("de", "en")

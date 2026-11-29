@@ -2,6 +2,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Shared with Spot Clock (same signing key): peer broadcasts and the clock API.
+         Declared in both apps, so the install order does not matter. -->
+    <permission
+        android:name="ai.pocket.permission.SPOT"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="ai.pocket.permission.SPOT" />
+
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Radio streams and the radio-browser.info station lookup. -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -10,6 +17,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
     <uses-permission
         android:name="android.permission.SYSTEM_ALERT_WINDOW"
         tools:ignore="ProtectedPermissions" />
@@ -18,6 +26,8 @@
     <queries>
         <package android:name="com.anthropic.claude" />
         <package android:name="com.openai.chatgpt" />
+        <package android:name="ai.pocket.spotclock" />
+        <package android:name="com.spotify.music" />
     </queries>
 
     <application
@@ -56,10 +66,12 @@
             </intent-filter>
         </receiver>
 
-        <!-- SET_ASSISTANT / SET_LANG while the service is stopped (adb shell am broadcast -p ai.pocket.heyclaude). -->
+        <!-- SET_ASSISTANT / SET_LANG while the service is stopped (adb shell am broadcast -p ai.pocket.heyclaude).
+             DUMP: only adb shell may send them. -->
         <receiver
             android:name=".SettingsReceiver"
-            android:exported="true">
+            android:exported="true"
+            android:permission="android.permission.DUMP">
             <intent-filter>
                 <action android:name="ai.pocket.heyclaude.SET_ASSISTANT" />
                 <action android:name="ai.pocket.heyclaude.SET_LANG" />

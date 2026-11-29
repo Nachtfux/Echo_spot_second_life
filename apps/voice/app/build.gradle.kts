@@ -60,7 +60,12 @@ android {
     }
 
     androidResources {
-        noCompress += "onnx"
+        noCompress += listOf("onnx", "opus")
+    }
+
+    // Android calls in JVM tests return defaults instead of throwing (Log, Handler stubs).
+    testOptions {
+        unitTests.isReturnDefaultValues = true
     }
 
     lint {
@@ -79,7 +84,7 @@ kotlin {
 
 dependencies {
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
-    // Offline speech-to-text for music commands (model pushed separately, see VoiceCommands).
+    // Offline speech-to-text for voice commands (model pushed separately, see VoskRecognizer).
     implementation("com.alphacephei:vosk-android:0.3.75@aar")
     implementation("net.java.dev.jna:jna:5.13.0@aar")
     implementation("androidx.core:core-ktx:1.13.1")

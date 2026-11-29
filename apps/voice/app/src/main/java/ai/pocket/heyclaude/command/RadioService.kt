@@ -2,6 +2,8 @@ package ai.pocket.heyclaude.command
 
 import ai.pocket.heyclaude.Constants
 import ai.pocket.heyclaude.R
+import ai.pocket.heyclaude.speech.Earcon
+import ai.pocket.heyclaude.speech.Speech
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -103,7 +105,7 @@ class RadioService : Service() {
             }
             setOnErrorListener { _, what, extra ->
                 Log.w(Constants.TAG, "Radio error $what/$extra for $u")
-                VoiceCommands.tone(android.media.ToneGenerator.TONE_PROP_NACK)
+                Speech.feedback.earcon(Earcon.NACK)
                 stopSelf()
                 true
             }

@@ -2,6 +2,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="ai.pocket.spotclock">
 
+    <!-- Shared with Spot Voice (same signing key), declared in both apps. -->
+    <permission
+        android:name="ai.pocket.permission.SPOT"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="ai.pocket.permission.SPOT" />
+
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

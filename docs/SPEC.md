@@ -127,7 +127,8 @@ options: --assistant claude|chatgpt   --lang de|en   --place "<city>"   --device
   (7, 7:30, "seven thirty", "half past seven", "quarter to eight", "6 am/pm"), cancel alarm.
   Spoken stop phrases in both languages ("danke Claude", "Claude stopp", "thank you Claude", "thanks ChatGPT",
   "stop ChatGPT", "bye …").
-* Existing debug broadcasts stay: `RESUME`, `QUERY_STATE`, `MIC_MUTE`, `LEVEL_LOG`, `COMMAND --es text "…"`,
+* Existing debug broadcasts stay (since v1.1 only `adb shell` may send them, see §5a; `QUERY_STATE` is peer-only):
+  `RESUME`, `QUERY_STATE`, `MIC_MUTE`, `LEVEL_LOG`, `COMMAND --es text "…"`,
   `SET_THRESHOLD --ef wake 0.6 --ef stop 0.5 --ei frames 4`, `DUMP_NODES`, service action `TRIGGER_NOW`.
   `SET_THRESHOLD` also takes the session settings `--ez new_chat`, `--ez duplex`, `--es wake_in_session interrupt|end`,
   `--ei idle_sec` (3–120, default 10), `--ei park_sec` (0–600, default 60, 0 = end instead of parking), `--ez earcons`,
@@ -181,6 +182,63 @@ options: --assistant claude|chatgpt   --lang de|en   --place "<city>"   --device
   starten" must NOT match the voice button).
 * Versions: versionCode 10, versionName "1.0.0". Release signing from env (`ESL_KEYSTORE`, `ESL_KEYSTORE_PASS`,
   `ESL_KEY_ALIAS`, `ESL_KEY_PASS`), fallback = debug key.
+
+## 5a. Voice command architecture (v1.1)
+
+Paths below are relative to `apps/voice/app/src/main/java/ai/pocket/heyclaude/`. Contract files (`Action.kt`,
+`CommandParser.kt`, `CommandExecutor.kt`, `speech/Utterance.kt`, the `Feedback`/`Earcon` declarations,
+the `ClockClient` interface and data classes, `Evt.kt`) change only together with this section.
+
+* **Flow**: wake/command word → `CommandSession.capture` (pause our music with a media key, clock state `active`,
+  `Earcon.LISTEN`, overlay `LISTENING`, `VoskRecognizer.recognize` → `Heard(text, alternatives)`, log
+  `Command heard: '…'`) → `CommandSession.handle` (parse, `WakeDecision.decide`) → `RUN_COMMAND`:
+  `CommandExecutor.run` → `CommandResult` → overlay, then `Speech.feedback.speak(say)` or `earcon`, then music
+  resume per `ResumePolicy` after the answer. `FALSE_ALARM` → NACK + resume, `QUIET` → resume, `LAUNCH` stays in
+  `WakeWordService`. The mic is read through `AudioSource` (`MicSource` today; a WAV source can replace it).
+* **Actions** (`command/Action.kt`, sealed): music `PlaySearch(query, kind: SearchKind = ANY)` (`ANY`, `ARTIST`,
+  `ALBUM`, `SONG`, `PLAYLIST`), `Play`, `Pause`, `Next`, `Previous`, `WhatsPlaying`; radio `Radio(station)`,
+  `RadioResume`, `RadioStop`, `RadioNext`; volume `Volume(steps)` (relative ±2/±4), `VolumeSet(level 0..10)`, `Mute`,
+  `Unmute`; timer `Timer(seconds)`, `TimerCancel`, `TimerQuery`; alarm `Alarm(hour, minute, repeat = 0)` (day bitmask
+  bit0 = Monday … bit6 = Sunday, `Repeat.ONCE/DAILY/WEEKDAYS/WEEKENDS`, `Repeat.of(isoDay)`), `AlarmCancel`,
+  `AlarmQuery`, `Snooze(minutes = 0)` (0 = 9 min); info `TimeQuery`, `DateQuery(dayOffset)`, `WeatherQuery(dayOffset)`;
+  sleep `SleepTimer(seconds)`, `SleepTimerCancel`; meta `Help`, `Nevermind`. `toString()` is final and compact
+  (`Timer(300s)`, `Alarm(07:30 r=0x1f)`, `PlaySearch(album:thriller)`). "Stopp"/"Pause"/"Ruhe"/"aus" → `Pause`.
+* **Parsers** (`CommandParser`): `parse`, `stationQuery`, plus `looksLikeCommand(text)` (default true) and
+  `isIncomplete(text)` (default false).
+* **Executor** (`command/CommandExecutor.kt`): handlers (`fun interface ActionHandler`) registered per action class by
+  `clock/ClockActions`, `clock/InfoActions`, `media/MediaActions`; `Help` → say `Help`, `Nevermind` → silent. `run` is
+  called on the main thread and answers exactly once on the main thread; unknown action → `Error(NOT_SUPPORTED)`,
+  handler exception or no answer within 20 s → `Error(GENERIC)`. While the clock rings (`ClockState.ringing` or
+  `ClockEvents.ringing`), `Pause`/`TimerCancel`/`AlarmCancel`/`Nevermind`/`RadioStop` only stop the ringing (silent,
+  `RESUME`) and `Snooze` snoozes (`Snoozed(min)`). `CommandResult(say, earcon, resume = RESUME|KEEP_PAUSED|
+  NEW_PLAYBACK, overlay, overlayKind, ok)`. v1.0 music rule kept: resume only after `Next`/`Previous`/`Volume`.
+* **Speech** (`speech/`): `Utterance` (what is said, language-independent; `ErrorKind`, `WeatherCondition`) and
+  `Feedback` (`speak`, `speakKeys`, `earcon(LISTEN|ACK|NACK|VOLUME)`, `stop`, `isSpeaking`; `done` always once on the
+  main thread), installed in `Speech.feedback` by `Speech.init`. Interim `ToneFeedback` = the v1.0 ToneGenerator tones
+  (`speak` → ACK, NACK for `Error`/`NotUnderstood`).
+* **Clock** (`clock/ClockClient.kt`): `Clock.client` (`state()`, `setTimer`, `cancelTimer`, `setAlarm(h, m, repeat)`,
+  `cancelAlarm`, `stopRinging`, `snooze`, `overlay(text, OverlayKind, ms)`, `media(MediaOp, …)`), `ClockState`,
+  `WeatherInfo`/`WeatherDay`, `NowPlayingInfo`. Interim `BroadcastClockClient` = the v1.0 broadcasts `TIMER`, `ALARM`,
+  `STOP_RINGING` (`setPackage`), no state. Planned clock API: ContentProvider `ai.pocket.spotclock.api` (methods
+  `state`, `timer_set`, `timer_cancel`, `alarm_set`, `alarm_cancel`, `stop_ringing`, `snooze`, `overlay`, `media`;
+  read DUMP, write SPOT), clock → voice broadcast `ai.pocket.heyclaude.CLOCK_EVENT` (`evt` = `now_playing` | `ringing` |
+  `alarm_changed`) into `ClockEvents`.
+* **Events** (`Evt.kt`): `EVT {"t":"<type>",…}` log lines (tag `HeyClaude`, INFO) for test scripts; types
+  `capture_start`, `heard`, `decision`, `action`, `result`, `speak`, `speak_done`, `resume`, `spotify`, `radio`, `clock`,
+  `error`, `feed`.
+* **Receivers and permissions**: `ai.pocket.permission.SPOT` (`protectionLevel="signature"`) is declared and used by
+  both apps (same signing key, any install order). `DebugReceiver` (registered with `android.permission.DUMP`, which
+  `adb shell` holds): `RESUME`, `MIC_MUTE`, `LEVEL_LOG`, `COMMAND`, `SET_THRESHOLD` (log line unchanged), `SET_ASSISTANT`,
+  `SET_LANG`. `PeerReceiver` (SPOT): `RESUME` (from our a11y service), `QUERY_STATE` (from the clock), `CLOCK_EVENT`.
+  `SettingsReceiver` and the a11y `DUMP_NODES` receiver require DUMP. The app's own settings screen calls
+  `WakeWordService.applySetting` instead of broadcasting. Voice `<queries>` also list `ai.pocket.spotclock` and
+  `com.spotify.music`; voice uses `KILL_BACKGROUND_PROCESSES`.
+* **Planned debug hooks** (DebugReceiver): `HEARD --es text` (run text as if heard after the command word),
+  `FEED_WAV --es file <name in getExternalFilesDir("test")> --ez wake false|true` (via `AudioSource`), `SAY --es keys
+  "a,b"` / `--es utter <name>`, `DUMP_STATE`. `HEARD`/`FEED_WAV` always use command-word semantics and never open the
+  assistant.
+* **Prefs**: `Prefs.sp(ctx)` is `internal`; each package keeps its own prefs object on top of it. Audio prompts
+  (`.opus`) are stored uncompressed in the APK like the `.onnx` models.
 
 ## 6. Clock app (`apps/clock`) contract
 

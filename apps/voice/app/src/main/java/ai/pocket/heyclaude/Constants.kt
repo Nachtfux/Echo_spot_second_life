@@ -24,6 +24,15 @@ object Constants {
     const val ACTION_QUERY_STATE = "ai.pocket.heyclaude.QUERY_STATE"
     const val CLOCK_PACKAGE = "ai.pocket.spotclock"
 
+    /** Clock -> voice events (extra "evt"), sent with [PERMISSION_SPOT]; see ClockEvents. */
+    const val ACTION_CLOCK_EVENT = "ai.pocket.heyclaude.CLOCK_EVENT"
+
+    /** Signature permission shared by Spot Voice and Spot Clock (peer broadcasts, clock API). */
+    const val PERMISSION_SPOT = "ai.pocket.permission.SPOT"
+
+    /** Held by `adb shell`: guards the debug and setup broadcasts. */
+    const val PERMISSION_DUMP = "android.permission.DUMP"
+
     /** Log tag used across the app. */
     const val TAG = "HeyClaude"
 }

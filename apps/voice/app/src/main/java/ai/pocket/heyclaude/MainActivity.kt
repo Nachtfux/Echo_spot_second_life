@@ -358,8 +358,8 @@ class MainActivity : AppCompatActivity() {
         Prefs.setAssistant(this, assistant)
         testModel = null
         // A running service reloads the wake + stop models of the new assistant.
-        sendBroadcast(
-            Intent(WakeWordService.ACTION_SET_ASSISTANT).setPackage(packageName).putExtra("assistant", assistant.id),
+        WakeWordService.applySetting(
+            this, Intent(DebugReceiver.ACTION_SET_ASSISTANT).putExtra("assistant", assistant.id),
         )
         // "Hey Claude" -> "Hey ChatGPT" in the wake word row and the threshold label.
         wakeChoice.findViewWithTag<RadioButton>(Prefs.WAKE_ASSISTANT)?.text =
@@ -387,7 +387,7 @@ class MainActivity : AppCompatActivity() {
         if (lang == Prefs.commandLang(this)) return
         Prefs.setCommandLang(this, lang)
         // A running service loads the Vosk model of the new language.
-        sendBroadcast(Intent(WakeWordService.ACTION_SET_LANG).setPackage(packageName).putExtra("lang", lang))
+        WakeWordService.applySetting(this, Intent(DebugReceiver.ACTION_SET_LANG).putExtra("lang", lang))
         refresh()
     }
 

@@ -12,6 +12,6 @@ import android.content.Intent
 class SettingsReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (WakeWordService.running) return
-        WakeWordService.saveSetting(context, intent)
+        DebugReceiver.saveSetting(context, intent)
     }
 }

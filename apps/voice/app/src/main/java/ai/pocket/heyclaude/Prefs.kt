@@ -25,7 +25,8 @@ object Prefs {
     const val DEFAULT_THRESHOLD = 0.5f
     const val DEFAULT_RESUME_TIMEOUT_S = 600
 
-    private fun sp(ctx: Context): SharedPreferences =
+    /** The app's preferences; other packages keep their own prefs objects on top of it. */
+    internal fun sp(ctx: Context): SharedPreferences =
         ctx.applicationContext.getSharedPreferences(Constants.PREFS, Context.MODE_PRIVATE)
 
     fun threshold(ctx: Context): Float = sp(ctx).getFloat(KEY_THRESHOLD, DEFAULT_THRESHOLD)

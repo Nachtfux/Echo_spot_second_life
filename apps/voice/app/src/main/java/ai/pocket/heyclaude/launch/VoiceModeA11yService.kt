@@ -162,10 +162,16 @@ class VoiceModeA11yService : AccessibilityService() {
 
     private var receiverRegistered = false
 
+    /** DUMP_NODES, from adb only (registered with android.permission.DUMP). */
+    private val dumpReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == ACTION_DUMP_NODES) dumpAllWindows()
+        }
+    }
+
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
-                ACTION_DUMP_NODES -> dumpAllWindows()
                 Intent.ACTION_SCREEN_OFF -> {
                     // Screen went dark while a session was running: the conversation is over.
                     if (LaunchState.sessionActive && LaunchState.assistantSeen) {
@@ -198,13 +204,14 @@ class VoiceModeA11yService : AccessibilityService() {
         instance = this
         refreshImePackages()
         try {
-            val filter = IntentFilter().apply {
-                addAction(ACTION_DUMP_NODES)
-                addAction(Intent.ACTION_SCREEN_OFF)
-            }
-            // Exported so that `adb shell am broadcast` (shell uid) can reach it.
-            ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
+            // SCREEN_OFF is a protected broadcast: only the system sends it.
+            ContextCompat.registerReceiver(this, receiver, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_EXPORTED)
             receiverRegistered = true
+            // Exported so that `adb shell am broadcast` (shell uid, holds DUMP) can reach it; apps cannot.
+            ContextCompat.registerReceiver(
+                this, dumpReceiver, IntentFilter(ACTION_DUMP_NODES), Constants.PERMISSION_DUMP, null,
+                ContextCompat.RECEIVER_EXPORTED,
+            )
         } catch (e: Exception) {
             Log.w(TAG, "A11y: registerReceiver failed", e)
         }
@@ -222,9 +229,11 @@ class VoiceModeA11yService : AccessibilityService() {
         stopTapLoop()
         handler.removeCallbacks(leaveCheck)
         if (receiverRegistered) {
-            try {
-                unregisterReceiver(receiver)
-            } catch (_: Exception) {
+            for (r in listOf(receiver, dumpReceiver)) {
+                try {
+                    unregisterReceiver(r)
+                } catch (_: Exception) {
+                }
             }
             receiverRegistered = false
         }
