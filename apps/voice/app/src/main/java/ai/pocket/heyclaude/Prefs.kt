@@ -197,7 +197,7 @@ object Prefs {
     const val KEY_SPEECH_ON = "speech_on"
     const val KEY_SPEECH_MODE = "speech_mode"
     const val KEY_SPOTIFY_A11Y = "spotify_a11y"
-    /** Speech output modes (pref [KEY_SPEECH_MODE]); default [SPEECH_A11Y]. */
+    /** Speech output modes (pref [KEY_SPEECH_MODE]); default [SPEECH_ASSISTANT] (follows the music volume). */
     const val SPEECH_A11Y = "a11y"
     const val SPEECH_ALARM = "alarm"
     const val SPEECH_ASSISTANT = "assistant"
@@ -212,7 +212,7 @@ object Prefs {
 
     /** How speech is played: one of [SPEECH_MODES]. */
     fun speechMode(ctx: Context): String =
-        sp(ctx).getString(KEY_SPEECH_MODE, null)?.takeIf { it in SPEECH_MODES } ?: SPEECH_A11Y
+        sp(ctx).getString(KEY_SPEECH_MODE, null)?.takeIf { it in SPEECH_MODES } ?: SPEECH_ASSISTANT
 
     fun setSpeechMode(ctx: Context, mode: String) {
         require(mode in SPEECH_MODES) { "unknown speech mode '$mode'" }

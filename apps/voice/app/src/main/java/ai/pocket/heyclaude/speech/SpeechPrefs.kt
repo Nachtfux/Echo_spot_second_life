@@ -7,11 +7,12 @@ import android.media.AudioManager
 
 /**
  * Settings of the spoken answers (prefs "speech_on", "speech_mode", "speech_gain").
- * Output modes, so answers stay audible when the media volume is 0:
- * - "a11y" (default): accessibility stream; its own volume once the accessibility service
- *   declares flagEnableAccessibilityVolume (res/xml/accessibility_service_config.xml)
- * - "alarm": alarm stream, scaled by the media volume (at least [ALARM_MIN_GAIN])
- * - "assistant": assistant usage, follows the media volume
+ * Output modes:
+ * - "assistant" (default): assistant usage, follows the music volume like an Echo
+ * - "alarm": alarm stream, scaled by the media volume (at least [ALARM_MIN_GAIN]), so answers
+ *   stay audible at music volume 0
+ * - "a11y": accessibility stream (follows the music volume, since the accessibility service no
+ *   longer declares flagEnableAccessibilityVolume)
  */
 object SpeechPrefs {
     const val MODE_A11Y = "a11y"
@@ -34,7 +35,7 @@ object SpeechPrefs {
         Prefs.sp(ctx).edit().putBoolean(KEY_ON, on).apply()
     }
 
-    fun mode(ctx: Context): String = Prefs.sp(ctx).getString(KEY_MODE, null)?.takeIf { it in MODES } ?: MODE_A11Y
+    fun mode(ctx: Context): String = Prefs.sp(ctx).getString(KEY_MODE, null)?.takeIf { it in MODES } ?: MODE_ASSISTANT
 
     fun setMode(ctx: Context, mode: String) {
         require(mode in MODES) { "unknown speech mode '$mode'" }
