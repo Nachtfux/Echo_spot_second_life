@@ -152,12 +152,28 @@ class ClockMathTest {
     fun weatherTexts() {
         assertEquals(":rain: 12° · Regen\n↑14° ↓4°", ClockMath.weatherOverlay(WeatherCondition.RAIN, 12, 14, 4, "de"))
         assertEquals(":rain: 12° · Rain\n↑14° ↓4°", ClockMath.weatherOverlay(WeatherCondition.RAIN, 12, 14, 4, "en"))
-        assertEquals(":weather: Leicht bewölkt\n↑9° ↓-2°", ClockMath.weatherOverlay(WeatherCondition.PARTLY_CLOUDY, null, 9, -2, "de"))
-        assertEquals(":weather: 3° · Bewölkt\n↑5° ↓1°", ClockMath.weatherOverlay(WeatherCondition.CLOUDY, 3, 5, 1, "de"))
+        assertEquals(":weather: Wolkig\n↑9° ↓-2°", ClockMath.weatherOverlay(WeatherCondition.PARTLY_CLOUDY, null, 9, -2, "de"))
+        assertEquals(":weather: 3° · Bedeckt\n↑5° ↓1°", ClockMath.weatherOverlay(WeatherCondition.CLOUDY, 3, 5, 1, "de"))
+        assertEquals(":weather: 3° · Overcast\n↑5° ↓1°", ClockMath.weatherOverlay(WeatherCondition.CLOUDY, 3, 5, 1, "en"))
         assertEquals(":weather: 7°\n↑9° ↓2°", ClockMath.weatherOverlay(WeatherCondition.UNKNOWN, 7, 9, 2, "de"))
         assertEquals(":weather: Weather\n↑9° ↓2°", ClockMath.weatherOverlay(WeatherCondition.UNKNOWN, null, 9, 2, "en"))
         assertEquals(":weather: Schnee\n↑0° ↓-5°", ClockMath.weatherOverlay(WeatherCondition.SNOW, null, 0, -5, "de"))
         assertEquals(":rain: Gewitter\n↑25° ↓16°", ClockMath.weatherOverlay(WeatherCondition.THUNDERSTORM, null, 25, 16, "de"))
+        // One word list with the clock's weather complication (KLAR, HEITER, WOLKIG, BEDECKT, NEBEL …).
+        val de = mapOf(
+            WeatherCondition.CLEAR to "Klar", WeatherCondition.MAINLY_CLEAR to "Heiter",
+            WeatherCondition.PARTLY_CLOUDY to "Wolkig", WeatherCondition.CLOUDY to "Bedeckt",
+            WeatherCondition.FOG to "Nebel", WeatherCondition.DRIZZLE to "Nieselregen",
+            WeatherCondition.RAIN_SHOWERS to "Schauer",
+        )
+        val en = mapOf(
+            WeatherCondition.CLEAR to "Clear", WeatherCondition.MAINLY_CLEAR to "Mainly clear",
+            WeatherCondition.PARTLY_CLOUDY to "Partly cloudy", WeatherCondition.CLOUDY to "Overcast",
+            WeatherCondition.FOG to "Fog", WeatherCondition.DRIZZLE to "Drizzle",
+            WeatherCondition.RAIN_SHOWERS to "Showers",
+        )
+        for ((c, w) in de) assertEquals("$c de", w, ClockMath.conditionLabel(c, "de"))
+        for ((c, w) in en) assertEquals("$c en", w, ClockMath.conditionLabel(c, "en"))
         for (c in WeatherCondition.entries) {
             val wet = ClockMath.rainLikely(c, null)
             assertEquals("$c", if (wet) ClockMath.Icon.RAIN else ClockMath.Icon.WEATHER, ClockMath.weatherIcon(c))

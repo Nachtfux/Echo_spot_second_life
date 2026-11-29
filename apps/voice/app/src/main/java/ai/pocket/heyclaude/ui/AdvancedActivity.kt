@@ -3,32 +3,23 @@ package ai.pocket.heyclaude.ui
 import ai.pocket.heyclaude.Prefs
 import ai.pocket.heyclaude.R
 import ai.pocket.heyclaude.WakeWordService
-import ai.pocket.heyclaude.launch.AssistantLauncher
 import android.content.Intent
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
-import android.os.SystemClock
-import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 
 /**
  * "Erweitert" (design U11-VoiceErweitert): sensitivity as three levels (no numbers), Spotify
- * automation, chimes, answers at volume 0, the microphone test, diagnostics, listening on / off
- * and the launch test.
+ * automation, chimes, answers at volume 0, the microphone test and diagnostics. Listening on / off
+ * and the launch test are troubleshooting tools and live on [DiagnosisActivity].
  */
 class AdvancedActivity : SpotActivity() {
     companion object {
-        private const val TICK_MS = 500L
-        /** After the user flips "Zuhören", the switch follows the service again after this long. */
-        private const val TOGGLE_SETTLE_MS = 1_500L
         private const val OPT_ON = "on"
         private const val OPT_OFF = "off"
     }
 
     private val levels = listOf(Prefs.Sensitivity.LOW, Prefs.Sensitivity.NORMAL, Prefs.Sensitivity.HIGH)
-    private val handler = Handler(Looper.getMainLooper())
 
     private lateinit var sensLabel: TextView
     private lateinit var sensHint: TextView
@@ -36,17 +27,6 @@ class AdvancedActivity : SpotActivity() {
     private lateinit var spotifyRow: SwitchRow
     private lateinit var earconsRow: SwitchRow
     private lateinit var volumeRow: ValueRow
-    private lateinit var listeningRow: SwitchRow
-    private lateinit var launchRow: ValueRow
-    private lateinit var launchError: TextView
-    private var toggledAt = 0L
-
-    private val ticker = object : Runnable {
-        override fun run() {
-            syncListening()
-            handler.postDelayed(this, TICK_MS)
-        }
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -91,18 +71,6 @@ class AdvancedActivity : SpotActivity() {
                     open(Intent(this@AdvancedActivity, DiagnosisActivity::class.java))
                 }.apply { setValue("") },
             )
-            listeningRow = SwitchRow(
-                this@AdvancedActivity, ui, getString(R.string.row_listening), SpotTokens.ROW_SMALL, on, off,
-            ) { toggleListening(it) }
-            addView(listeningRow)
-            launchRow = ValueRow(this@AdvancedActivity, ui, "", SpotTokens.ROW_SMALL, ui.gray) { launchTest() }
-                .apply { setValue("") }
-            addView(launchRow)
-            launchError = ui.text("", SpotTokens.SECONDARY, ui.red).apply {
-                layoutParams = ui.lp(top = 6f)
-                visibility = View.GONE
-            }
-            addView(launchError)
             addView(ui.pill(getString(R.string.back)) { finish() }.apply {
                 (layoutParams as LinearLayout.LayoutParams).topMargin = ui.px(18f)
             })
@@ -112,12 +80,6 @@ class AdvancedActivity : SpotActivity() {
     override fun onResume() {
         super.onResume()
         refresh()
-        handler.post(ticker)
-    }
-
-    override fun onPause() {
-        handler.removeCallbacks(ticker)
-        super.onPause()
     }
 
     private fun levelName(s: Prefs.Sensitivity): Int = when (s) {
@@ -144,32 +106,6 @@ class AdvancedActivity : SpotActivity() {
         spotifyRow.checked = Prefs.spotifyA11y(this)
         earconsRow.checked = Prefs.earcons(this)
         volumeRow.setValue(getString(if (Prefs.speechMode(this) == Prefs.SPEECH_ALARM) R.string.opt_on else R.string.opt_off))
-        launchRow.setTitle(getString(R.string.row_launch_test, Prefs.assistant(this).displayName))
-        toggledAt = 0L
-        syncListening()
-    }
-
-    private fun syncListening() {
-        if (SystemClock.elapsedRealtime() - toggledAt < TOGGLE_SETTLE_MS) return
-        listeningRow.checked = WakeWordService.running
-    }
-
-    /** "Zuhören" on / off; remembered across reboots (BootReceiver). */
-    private fun toggleListening(on: Boolean) {
-        toggledAt = SystemClock.elapsedRealtime()
-        if (on) {
-            if (!Checks.hasMic(this)) {
-                listeningRow.checked = false
-                SetupActivity.skipped = false
-                open(Intent(this, SetupActivity::class.java))
-                return
-            }
-            Prefs.setServiceEnabled(this, true)
-            WakeWordService.start(this)
-        } else {
-            Prefs.setServiceEnabled(this, false)
-            WakeWordService.stop(this)
-        }
     }
 
     /** Answers at volume 0: speech on the alarm stream ("alarm") instead of following the music volume ("assistant"). */
@@ -182,17 +118,6 @@ class AdvancedActivity : SpotActivity() {
         pick(getString(R.string.row_volume0), options, selected) { v ->
             Prefs.setSpeechMode(this, if (v == OPT_ON) Prefs.SPEECH_ALARM else Prefs.SPEECH_ASSISTANT)
             refresh()
-        }
-    }
-
-    /** Opens the assistant like a real trigger (the running service releases the mic and pauses first). */
-    private fun launchTest() {
-        launchError.visibility = View.GONE
-        if (WakeWordService.running) {
-            WakeWordService.triggerNow(this)
-        } else if (!AssistantLauncher.launch(this)) {
-            launchError.text = getString(R.string.app_missing, Prefs.assistant(this).displayName)
-            launchError.visibility = View.VISIBLE
         }
     }
 }

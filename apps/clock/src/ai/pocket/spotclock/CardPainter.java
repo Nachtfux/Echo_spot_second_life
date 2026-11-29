@@ -90,6 +90,7 @@ final class CardPainter {
 
         float behind = type == LISTENING ? Theme.FACE_BEHIND_LISTENING
                 : type == VOLUME ? Theme.FACE_BEHIND_VOLUME : Theme.FACE_BEHIND_CARD;
+        if (night) behind = Math.max(behind, 0.75f);   // the night face behind a card stays >= 3:1
         scrim.setColor(Theme.alpha(night ? Theme.BLACK : Theme.SLATE, (1f - behind) * alpha));
         c.drawCircle(0f, 0f, Theme.RIM, scrim);
     }
@@ -207,7 +208,8 @@ final class CardPainter {
         float x0 = -content / 2f;
         for (int i = 0; i < 3; i++) {
             float p = (((t - i * 200L) % 1200L) + 1200L) % 1200L / 1200f;
-            float da = p < 0.4f ? 0.25f + 0.75f * ease(p / 0.4f) : 1f - 0.75f * ease((p - 0.4f) / 0.6f);
+            float da = !Theme.motion() ? 1f
+                    : p < 0.4f ? 0.25f + 0.75f * ease(p / 0.4f) : 1f - 0.75f * ease((p - 0.4f) / 0.6f);
             dot.setColor(Theme.alpha(Theme.CLAY, da * a));
             c.drawCircle(x0 + 5f + i * 20f, 110f, 5f, dot);
         }

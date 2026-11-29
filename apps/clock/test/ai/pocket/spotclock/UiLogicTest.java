@@ -116,11 +116,12 @@ public final class UiLogicTest {
         eq("zero", "0:00", UiText.remaining(0));
         eq("negative", "0:00", UiText.remaining(-5000));
         eq("hours", "1:02:03", UiText.remaining(3723_000));
-        eq("10 MIN", "10 MIN", UiText.timerLength(600_000, "%d MIN", "%d STD", "%d STD %d MIN"));
-        eq("2 STD", "2 STD", UiText.timerLength(7200_000, "%d MIN", "%d STD", "%d STD %d MIN"));
-        eq("1 STD 30 MIN", "1 STD 30 MIN", UiText.timerLength(5400_000, "%d MIN", "%d STD", "%d STD %d MIN"));
-        eq("90 s", "1:30", UiText.timerLength(90_000, "%d MIN", "%d STD", "%d STD %d MIN"));
-        eq("unknown", "", UiText.timerLength(0, "%d MIN", "%d STD", "%d STD %d MIN"));
+        eq("10 MIN", "10 MIN", UiText.timerLength(600_000, "%d SEK", "%d MIN %d SEK", "%d MIN", "%d STD", "%d STD %d MIN"));
+        eq("2 STD", "2 STD", UiText.timerLength(7200_000, "%d SEK", "%d MIN %d SEK", "%d MIN", "%d STD", "%d STD %d MIN"));
+        eq("1 STD 30 MIN", "1 STD 30 MIN", UiText.timerLength(5400_000, "%d SEK", "%d MIN %d SEK", "%d MIN", "%d STD", "%d STD %d MIN"));
+        eq("90 s", "1 MIN 30 SEK", UiText.timerLength(90_000, "%d SEK", "%d MIN %d SEK", "%d MIN", "%d STD", "%d STD %d MIN"));
+        eq("3 s", "3 SEK", UiText.timerLength(3_000, "%d SEK", "%d MIN %d SEK", "%d MIN", "%d STD", "%d STD %d MIN"));
+        eq("unknown", "", UiText.timerLength(0, "%d SEK", "%d MIN %d SEK", "%d MIN", "%d STD", "%d STD %d MIN"));
         eq("morning", 0, UiText.greeting(6));
         eq("day", 1, UiText.greeting(12));
         eq("evening", 2, UiText.greeting(19));

@@ -58,6 +58,9 @@ final class MusicPainter {
 
     private final Paint bitmapPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint track = Theme.stroke(4f);
+    /** Dark band under track and progress: the arc stays visible on light covers. */
+    private final Paint under = Theme.stroke(8f);
+    private final TextPaint pausedText = Theme.text(Theme.SANS_MEDIUM, Theme.TEXT, Theme.IVORY, Paint.Align.CENTER);
     private final Paint progress = Theme.arc(4f);
     private final Paint button = Theme.fill();
     private final Paint flash = Theme.stroke(2f);
@@ -73,6 +76,13 @@ final class MusicPainter {
         this.onCover = onCover;
         track.setColor(Theme.alpha(Theme.IVORY, Theme.COVER_TRACK));
         progress.setColor(Theme.IVORY);
+        under.setColor(Theme.alpha(Theme.SLATE, 0.6f));
+        // Safety net for light covers (the scrim does most of the work).
+        int shade = Theme.alpha(Theme.SLATE, Theme.A70);
+        clock.setShadowLayer(6f, 0f, 1f, shade);
+        titleText.setShadowLayer(6f, 0f, 1f, shade);
+        artistText.setShadowLayer(6f, 0f, 1f, shade);
+        pausedText.setShadowLayer(6f, 0f, 1f, shade);
     }
 
     // ------------------------------------------------------------ controls --
@@ -116,12 +126,16 @@ final class MusicPainter {
     void draw(Canvas c, Frame f, float scale, TimerLayer timer) {
         ensureCover(Math.max(1, Math.round(2 * Theme.RIM * scale)));
         updateTexts(f);
+        boolean playing = NowPlaying.playing;
         if (cover != null) {
+            // Paused: the cover steps back, so playing and paused differ from across the room.
+            bitmapPaint.setAlpha(playing ? 255 : Math.round(255 * Theme.A40));
             c.drawBitmap(cover, null, full, bitmapPaint);
         } else {
             icons.draw(c, R.drawable.icon_music, 0f, -40f, 120f, Theme.alpha(Theme.IVORY, Theme.A12));
         }
 
+        c.drawCircle(0f, 0f, 224f, under);
         c.drawCircle(0f, 0f, 224f, track);
         long dur = NowPlaying.duration;
         if (dur > 0) {
@@ -134,7 +148,10 @@ final class MusicPainter {
 
         c.drawText(title, 0f, 106f, titleText);
         if (!artist.isEmpty()) c.drawText(artist, 0f, 133f, artistText);
-        if (!NowPlaying.playing) c.drawText(paused, 0f, 170f, artistText);
+        if (!playing && !controlsShown(f.up)) {
+            icons.draw(c, R.drawable.icon_play, 0f, 0f, 48f, Theme.alpha(Theme.IVORY, Theme.A70));
+            c.drawText(paused, 0f, 170f, pausedText);
+        }
 
         drawControls(c, f);
     }
@@ -261,9 +278,11 @@ final class MusicPainter {
             cv.drawCircle(r, r, r, p);
             Paint g = new Paint(Paint.ANTI_ALIAS_FLAG);
             g.setShader(new LinearGradient(0f, 0f, 0f, size,
-                    new int[]{Theme.alpha(Theme.SLATE, 0.55f), Theme.alpha(Theme.SLATE, 0.10f),
-                            Theme.alpha(Theme.SLATE, 0.45f), Theme.alpha(Theme.SLATE, 0.92f)},
-                    new float[]{0f, 0.30f, 0.55f, 0.80f}, Shader.TileMode.CLAMP));
+                    // ~70 % Slate behind the time at the top, so it reads on white covers too.
+                    new int[]{Theme.alpha(Theme.SLATE, 0.85f), Theme.alpha(Theme.SLATE, 0.62f),
+                            Theme.alpha(Theme.SLATE, 0.10f), Theme.alpha(Theme.SLATE, 0.45f),
+                            Theme.alpha(Theme.SLATE, 0.92f)},
+                    new float[]{0f, 0.17f, 0.32f, 0.55f, 0.80f}, Shader.TileMode.CLAMP));
             cv.drawCircle(r, r, r, g);
             return out;
         } catch (Throwable e) {

@@ -94,12 +94,21 @@ final class RingingPainter {
         }
 
         long up = f.up;
-        if (alarm) {
+        c.save();
+        // The pulses keep their motion but do not run through the label/time lines and the hints.
+        c.clipOutRect(-165f, 100f, 165f, 160f);
+        c.clipOutRect(-160f, -185f, 160f, -90f);
+        if (!Theme.motion()) {
+            pulse.setStrokeWidth(5f);
+            pulse.setColor(Theme.alpha(Theme.CLAY, 0.7f));
+            c.drawCircle(0f, 0f, Theme.RIM - 3f, pulse);
+        } else if (alarm) {
             ring(c, up, 2200L, 0L);
         } else {
             ring(c, up, 1600L, 0L);
             ring(c, up, 1600L, 800L);
         }
+        c.restore();
 
         if (alarm) {
             c.drawText(top, 0f, -165.8f, label);
@@ -161,7 +170,8 @@ final class RingingPainter {
             if (hint1 != null) hint1 = FacePainter.fit(hint1, hint, 320f);
             hint2 = null;
         } else {
-            String len = UiText.timerLength(Timers.lastTimerTotal, ctx.getString(R.string.dur_min),
+            String len = UiText.timerLength(Timers.lastTimerTotal, ctx.getString(R.string.dur_sec),
+                    ctx.getString(R.string.dur_min_sec), ctx.getString(R.string.dur_min),
                     ctx.getString(R.string.dur_hours), ctx.getString(R.string.dur_hours_min));
             top = len.isEmpty() ? ctx.getString(R.string.ring_timer) : ctx.getString(R.string.ring_timer_len, len);
             big = UiText.remaining(0);

@@ -8,11 +8,14 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.view.Gravity
 import android.view.View
+import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.Switch
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
+import androidx.core.view.ViewCompat
 
 /**
  * The scrolling column of every screen on the round display: [SpotTokens.COLUMN] px wide and
@@ -162,7 +165,10 @@ class ValueRow(
     }
 }
 
-/** Row with a [ToggleView]; tapping anywhere on the row switches it. */
+/**
+ * Row with a [ToggleView]; tapping anywhere on the row switches it. Screen readers get a switch:
+ * the title as its name, checked / not checked and "An" / "Aus" as its state.
+ */
 @SuppressLint("ViewConstructor")
 class SwitchRow(
     ctx: Context,
@@ -207,7 +213,15 @@ class SwitchRow(
     }
 
     private fun updateDescription() {
-        contentDescription = "$title, ${if (toggle.checked) onText else offText}"
+        if (contentDescription != title) contentDescription = title
+        ViewCompat.setStateDescription(this, if (toggle.checked) onText else offText)
+    }
+
+    override fun onInitializeAccessibilityNodeInfo(info: AccessibilityNodeInfo) {
+        super.onInitializeAccessibilityNodeInfo(info)
+        info.className = Switch::class.java.name
+        info.isCheckable = true
+        info.isChecked = toggle.checked
     }
 }
 

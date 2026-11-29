@@ -73,10 +73,12 @@ public class AppsActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        int w = getResources().getDisplayMetrics().widthPixels;
-        int h = getResources().getDisplayMetrics().heightPixels;
-        unit = Math.min(w, h) / 480f;
-        screenH = h;
+        // Real display size: the resources report the app area without the system bar (420 px),
+        // but this window is immersive and uses the whole 480 px circle.
+        android.util.DisplayMetrics dm = new android.util.DisplayMetrics();
+        getWindowManager().getDefaultDisplay().getRealMetrics(dm);
+        unit = Math.min(dm.widthPixels, dm.heightPixels) / 480f;
+        screenH = dm.heightPixels;
 
         float b = getIntent().getFloatExtra(EXTRA_BRIGHTNESS, -1f);
         if (b >= 0f && b <= 1f) {
@@ -125,7 +127,7 @@ public class AppsActivity extends Activity {
         back.setSingleLine(true);
         back.setTextColor(Theme.IVORY);
         back.setTypeface(Theme.SANS_MEDIUM);
-        back.setTextSize(TypedValue.COMPLEX_UNIT_PX, s(Theme.BUTTON_SMALL));
+        back.setTextSize(TypedValue.COMPLEX_UNIT_PX, s(Theme.TEXT));
         back.setGravity(Gravity.CENTER);
         back.setBackground(pill(Theme.SURFACE));
         back.setMinWidth(s(140));

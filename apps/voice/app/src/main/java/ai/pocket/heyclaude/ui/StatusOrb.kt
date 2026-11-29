@@ -1,5 +1,6 @@
 package ai.pocket.heyclaude.ui
 
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
@@ -15,7 +16,9 @@ import kotlin.math.cos
  * Status circle of the start screen (mockup U11-VoiceStart): 84 px Surface disc with a 4 px ring
  * and an 18 px glow, an icon in the middle. [Ring.BREATHING] (Clay, listening) breathes once per
  * [SpotTokens.BREATH_MS]; it is the only state that redraws continuously, and only while the view
- * is visible. Paints and the glow shader are made once per colour, never per frame.
+ * is visible. With "Animationen entfernen" (animator duration scale 0) the ring stays at full
+ * opacity and nothing redraws. Paints and the glow shader are made once per colour, never per frame.
+ * Decorative: the status lines next to it carry the text for screen readers.
  */
 @SuppressLint("ViewConstructor")
 class StatusOrb(ctx: Context, private val ui: SpotUi) : View(ctx) {
@@ -38,6 +41,10 @@ class StatusOrb(ctx: Context, private val ui: SpotUi) : View(ctx) {
     private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val iconPaint = SpotIcons.strokePaint(ui.ivory)
     private var glowColor = 0
+
+    init {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
 
     var ring = Ring.NONE
         private set
@@ -84,7 +91,8 @@ class StatusOrb(ctx: Context, private val ui: SpotUi) : View(ctx) {
     override fun onDraw(canvas: Canvas) {
         val cx = width / 2f
         val cy = height / 2f
-        val a = if (ring == Ring.BREATHING) breath() else 1f
+        val breathing = ring == Ring.BREATHING && ValueAnimator.areAnimatorsEnabled()
+        val a = if (breathing) breath() else 1f
         if (ring != Ring.NONE) {
             glowPaint.alpha = (a * 255).toInt()
             canvas.drawCircle(cx, cy, radius + glow, glowPaint)
@@ -98,10 +106,13 @@ class StatusOrb(ctx: Context, private val ui: SpotUi) : View(ctx) {
         }
         SpotIcons.draw(canvas, icon, cx, cy, iconSize, iconPaint)
         // Next breath frame only while it can be seen (stops in the background and when hidden).
-        if (ring == Ring.BREATHING && isShown && windowVisibility == VISIBLE) postInvalidateDelayed(SpotTokens.FRAME_MS)
+        if (breathing && isShown && windowVisibility == VISIBLE) postInvalidateDelayed(SpotTokens.FRAME_MS)
     }
 
-    /** Opacity of the breathing ring: .55 -> 1 -> .55 (ease in-out) per [SpotTokens.BREATH_MS]. */
+    /**
+     * Opacity of the breathing ring: .55 -> 1 -> .55 (ease in-out) per [SpotTokens.BREATH_MS]; only
+     * called while animations are on (else the ring is drawn at a constant 1).
+     */
     private fun breath(): Float {
         val phase = (SystemClock.uptimeMillis() % SpotTokens.BREATH_MS).toFloat() / SpotTokens.BREATH_MS
         val wave = 0.5f - 0.5f * cos(2.0 * PI * phase).toFloat()

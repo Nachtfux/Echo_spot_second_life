@@ -16,8 +16,9 @@ import kotlin.math.abs
 @SuppressLint("ViewConstructor")
 class LevelRing(ctx: Context, private val ui: SpotUi) : View(ctx) {
     private val stroke = ui.f(6f)
-    private val radius = ui.f(88f)
-    private val size = ui.px(2 * (88f + 6f))
+    // 140 px: the mic test column (label, ring, two text lines, two pills) fits the circle without scrolling.
+    private val radius = ui.f(64f)
+    private val size = ui.px(2 * (64f + 6f))
     private val oval = RectF()
 
     private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -36,6 +37,11 @@ class LevelRing(ctx: Context, private val ui: SpotUi) : View(ctx) {
     private var level = 0f
     private var active = false
     private var detected = false
+
+    init {
+        // Decorative: the title below it (a live region) says the state in words.
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
 
     /** [active]: the test runs (Ivory mic, the arc shows the level); [detected]: the word was just heard. */
     fun setState(active: Boolean, detected: Boolean) {
@@ -68,10 +74,10 @@ class LevelRing(ctx: Context, private val ui: SpotUi) : View(ctx) {
         canvas.drawCircle(cx, cy, radius, track)
         if (detected) {
             canvas.drawCircle(cx, cy, radius, arc)
-            SpotIcons.draw(canvas, SpotIcon.CHECK, cx, cy, ui.f(56f), iconPaint)
+            SpotIcons.draw(canvas, SpotIcon.CHECK, cx, cy, ui.f(44f), iconPaint)
             return
         }
         if (active && level > 0f) canvas.drawArc(oval, -90f, 360f * level, false, arc)
-        SpotIcons.draw(canvas, SpotIcon.MIC, cx, cy, ui.f(48f), iconPaint)
+        SpotIcons.draw(canvas, SpotIcon.MIC, cx, cy, ui.f(40f), iconPaint)
     }
 }

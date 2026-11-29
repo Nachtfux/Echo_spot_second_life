@@ -155,7 +155,18 @@ class SetupActivity : SpotActivity() {
                 else -> StepMark.State.PENDING
             }
             marks[s]?.state = state
-            names[s]?.setTextColor(if (state == StepMark.State.PENDING) ui.gray else ui.ivory)
+            names[s]?.apply {
+                setTextColor(if (state == StepMark.State.PENDING) ui.gray else ui.ivory)
+                // The mark is visual only: screen readers hear the state with the step's name.
+                contentDescription = getString(
+                    when (state) {
+                        StepMark.State.DONE -> R.string.setup_step_done
+                        StepMark.State.CURRENT -> R.string.setup_step_current
+                        StepMark.State.PENDING -> R.string.setup_step_open
+                    },
+                    getString(stepName(s)),
+                )
+            }
         }
     }
 

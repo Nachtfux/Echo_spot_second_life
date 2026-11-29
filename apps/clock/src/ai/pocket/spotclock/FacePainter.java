@@ -31,7 +31,7 @@ final class FacePainter {
     private final TextPaint value = Theme.text(Theme.SANS_MEDIUM, Theme.VALUE, Theme.IVORY, Paint.Align.CENTER);
     private final TextPaint serifM = Theme.text(Theme.SERIF, Theme.DISPLAY_M, Theme.IVORY, Paint.Align.CENTER);
     private final TextPaint serifL = Theme.text(Theme.SERIF, Theme.DISPLAY_L, Theme.IVORY, Paint.Align.CENTER);
-    private final TextPaint small = Theme.text(Theme.SANS, Theme.LABEL, Theme.GRAY, Paint.Align.CENTER);
+    private final TextPaint small = Theme.text(Theme.SANS_MEDIUM, Theme.SECONDARY, Theme.GRAY, Paint.Align.CENTER);
     private final TextPaint label = Theme.label(Theme.GRAY, Paint.Align.CENTER);
     private final Paint hand = Theme.fill();
     private final Paint second = Theme.fill();
@@ -177,11 +177,16 @@ final class FacePainter {
         return i >= 0 ? i : 0;
     }
 
+    /** "-1°" with a real minus sign (U+2212): easier to tell from a dash at 1-2 m. */
+    private static String deg(double v) {
+        return (Math.round(v) + "°").replace('-', '\u2212');
+    }
+
     private void drawWeather(Canvas c, float cx, float cy, Weather.Data w) {
         c.drawText(w == null ? NONE : Math.round(w.temp) + "°", cx, cy - 5.9f, serifM);
         if (w != null && w.dayMax.length > 0) {
             int d = today(w);
-            c.drawText("↑" + Math.round(w.dayMax[d]) + "°  ↓" + Math.round(w.dayMin[d]) + "°", cx, cy + 13.0f, small);
+            c.drawText("↑" + deg(w.dayMax[d]) + "  ↓" + deg(w.dayMin[d]), cx, cy + 13.0f, small);
         }
         int cond = w != null ? Weather.label(w.code)
                 : Weather.hasLocation(ctx) ? R.string.weather_loading : R.string.weather_no_location;

@@ -37,11 +37,12 @@
     <string name="rain_percent">%1$d%%</string>
 
     <!-- Now-playing face: shown under the artist while playback is paused. -->
-    <string name="now_playing_paused">PAUSED</string>
+    <string name="now_playing_paused">Paused</string>
 
     <!-- Pill at the bottom of the day face. %1$s = time; pill_alarm_repeat %2$s = days
          (repeat_daily, or days_short joined to "Mon–Fri" / "Mon, Wed, Fri", in upper case).
          days_short: seven comma-separated short day names, Monday first. -->
+    <string name="pill_alarm_once">%1$s · ALARM</string>
     <string name="pill_alarm_repeat">%1$s · %2$s</string>
     <string name="pill_snooze">%1$s · SNOOZE</string>
     <string name="pill_missed">%1$s · MISSED</string>
@@ -59,6 +60,8 @@
          one ring_tap_stop (timer) or ring_button_stops (alarm) is shown. -->
     <string name="ring_timer">TIMER</string>
     <string name="ring_timer_len">TIMER · %1$s</string>
+    <string name="dur_sec">%1$d SEC</string>
+    <string name="dur_min_sec">%1$d MIN %2$d SEC</string>
     <string name="dur_min">%1$d MIN</string>
     <string name="dur_hours">%1$d H</string>
     <string name="dur_hours_min">%1$d H %2$d MIN</string>
@@ -90,4 +93,9 @@
 
     <!-- Apps screen: button at the bottom that returns to the clock. -->
     <string name="back_to_clock">Back to clock</string>
+    <!-- Error card when a music control tap reaches no player. -->
+    <string name="media_failed">Music isn\'t responding</string>
+    <!-- Screen reader: the clock view. %1$s = time. -->
+    <string name="a11y_time">It is %1$s</string>
+    <string name="a11y_ringing">Ringing – double-tap to stop</string>
 </resources>

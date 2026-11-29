@@ -15,7 +15,7 @@
     <string name="wx_partly_cloudy">WOLKIG</string>
     <string name="wx_overcast">BEDECKT</string>
     <string name="wx_fog">NEBEL</string>
-    <string name="wx_drizzle">NIESELN</string>
+    <string name="wx_drizzle">NIESELREGEN</string>
     <string name="wx_rain">REGEN</string>
     <string name="wx_snow">SCHNEE</string>
     <string name="wx_showers">SCHAUER</string>
@@ -26,8 +26,9 @@
     <string name="rain">REGEN</string>
     <string name="rain_percent">%1$d %%</string>
 
-    <string name="now_playing_paused">PAUSE</string>
+    <string name="now_playing_paused">Pausiert</string>
 
+    <string name="pill_alarm_once">%1$s · WECKER</string>
     <string name="pill_alarm_repeat">%1$s · %2$s</string>
     <string name="pill_snooze">%1$s · SCHLUMMERN</string>
     <string name="pill_missed">%1$s · VERPASST</string>
@@ -40,6 +41,8 @@
 
     <string name="ring_timer">TIMER</string>
     <string name="ring_timer_len">TIMER · %1$s</string>
+    <string name="dur_sec">%1$d SEK</string>
+    <string name="dur_min_sec">%1$d MIN %2$d SEK</string>
     <string name="dur_min">%1$d MIN</string>
     <string name="dur_hours">%1$d STD</string>
     <string name="dur_hours_min">%1$d STD %2$d MIN</string>
@@ -68,4 +71,7 @@
     <string name="volume_of">VON 10</string>
 
     <string name="back_to_clock">Zur Uhr</string>
+    <string name="media_failed">Musik reagiert nicht</string>
+    <string name="a11y_time">Es ist %1$s</string>
+    <string name="a11y_ringing">Es klingelt – doppeltippen zum Stoppen</string>
 </resources>

@@ -304,7 +304,10 @@ public class ClockView extends View {
             String op = TAP_PREVIOUS.equals(zone) ? NowPlayingService.PREVIOUS
                     : TAP_NEXT.equals(zone) ? NowPlayingService.NEXT : NowPlayingService.PLAY_PAUSE;
             music.pressed(zone, up);
-            if (!NowPlayingService.media(op, null, null, null, null)) ring.error(up);
+            if (!NowPlayingService.media(op, null, null, null, null)) {
+                // Not by colour alone: the error card names it (and pulses the ring red).
+                Overlay.show(":error: " + getContext().getString(R.string.media_failed), Overlay.ERROR, 2500);
+            }
         } else {
             return false;
         }
@@ -322,6 +325,7 @@ public class ClockView extends View {
         frame.begin(now, up);
         updateLightBucket(now);
         boolean ringing = RingService.ringing != null;
+        updateDescription(now, ringing);
         boolean dark = lightSensor != null && lightBucket >= 0 ? lightBucket == 0 : (frame.hour >= 22 || frame.hour < 7);
         night = dark && !ringing;
         int b = ringing ? 3 : (lightSensor != null && lightBucket >= 0 ? lightBucket : (night ? 0 : 3));
@@ -369,6 +373,18 @@ public class ClockView extends View {
         card.drawContent(c, frame, night);
         c.restore();
         schedule(now, up);
+    }
+
+    private long describedMinute = Long.MIN_VALUE;
+    private boolean describedRinging;
+
+    /** Screen reader: the time, or that something rings (double-tap lands on Stop). Once a minute. */
+    private void updateDescription(long now, boolean ringing) {
+        if (frame.minuteKey == describedMinute && ringing == describedRinging) return;
+        describedMinute = frame.minuteKey;
+        describedRinging = ringing;
+        setContentDescription(ringing ? getContext().getString(R.string.a11y_ringing)
+                : getContext().getString(R.string.a11y_time, frame.hhmm(now)));
     }
 
     /** Lux -> bucket 0 (dark) .. 3 (bright), with hysteresis and a settle time against flicker. */

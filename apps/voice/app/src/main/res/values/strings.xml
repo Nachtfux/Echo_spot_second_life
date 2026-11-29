@@ -91,20 +91,20 @@
     <string name="sensitivity_custom_hint">Own values – pick a level</string>
     <string name="row_spotify">Start Spotify automatically</string>
     <string name="row_earcons">Chimes</string>
-    <string name="row_volume0">Answer even at volume 0</string>
+    <string name="row_volume0">Answer at volume&#160;0</string>
     <string name="volume0_on">Answers stay audible when the volume is at 0</string>
     <string name="volume0_off">Answers follow the volume</string>
     <string name="row_mic_test">Test the microphone</string>
     <string name="row_mic_test_value">Start</string>
     <string name="row_diagnosis">Diagnostics</string>
     <string name="row_listening">Listening</string>
-    <string name="row_launch_test">Test: open %1$s</string>
+    <string name="row_launch_test">Open %1$s now</string>
 
     <!-- Microphone test -->
     <string name="mic_test_title">Microphone test</string>
     <string name="mic_test_busy">Spot Voice is listening</string>
-    <string name="mic_test_busy_hint">The test needs the microphone to itself. Pause listening for it – it carries on by itself afterwards.</string>
-    <string name="mic_test_pause_and_test">Pause listening and test</string>
+    <string name="mic_test_busy_hint">Listening pauses for the test and starts again by itself.</string>
+    <string name="mic_test_pause_and_test">Pause and test</string>
     <string name="mic_test_ready">Ready</string>
     <string name="mic_test_ready_hint">Tap Start and say “%1$s”.</string>
     <string name="mic_test_start">Start</string>
@@ -124,11 +124,11 @@
     <string name="diag_state_listening">Listening</string>
     <string name="diag_state_paused">Paused (%1$s active)</string>
     <string name="diag_state_error">Error</string>
-    <string name="diag_score">Score now · highest</string>
+    <string name="diag_score">Detection now · highest so far</string>
     <string name="diag_wake">Activation word</string>
     <string name="diag_model">Model</string>
     <string name="diag_model_on_start">loaded when listening starts</string>
-    <string name="diag_values">Threshold · frames</string>
+    <string name="diag_values">Trigger threshold · hits in a row</string>
     <string name="diag_mic">Microphone</string>
     <string name="diag_a11y">Accessibility service</string>
     <string name="diag_overlay">Display over other apps</string>
@@ -151,12 +151,16 @@
     <string name="setup_mic_title">Allow the microphone</string>
     <string name="setup_mic_body">So Spot Voice hears your activation word and your voice commands. Recognition runs on the Spot only.</string>
     <string name="setup_a11y_title">Turn on the accessibility service</string>
-    <string name="setup_a11y_body">This lets Spot Voice start %1$s in voice mode, receive the middle button and press play in Spotify. Name in the list: “Spot Voice Auto-Tap”.</string>
+    <string name="setup_a11y_body">This lets Spot Voice start the %1$s app in voice mode, receive the middle button and press play in Spotify. Name in the list: “Spot Voice Auto-Tap”.</string>
     <string name="setup_overlay_title">Display over other apps</string>
-    <string name="setup_overlay_body">So Spot Voice can bring %1$s to the front and start quietly after a restart.</string>
+    <string name="setup_overlay_body">So Spot Voice can bring the %1$s app to the front and start in the background after a restart.</string>
     <string name="setup_step_mic">Microphone</string>
     <string name="setup_step_a11y">Accessibility service</string>
     <string name="setup_step_overlay">Display over other apps</string>
+    <!-- Screen reader: a step and its state (the check mark / ring are visual only) -->
+    <string name="setup_step_done">%1$s, done</string>
+    <string name="setup_step_current">%1$s, current</string>
+    <string name="setup_step_open">%1$s, to do</string>
     <string name="setup_allow_mic">Allow microphone</string>
     <string name="setup_open_settings">Open settings</string>
     <string name="setup_later">Later</string>

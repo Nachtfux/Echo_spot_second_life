@@ -55,6 +55,7 @@ final class RingPainter {
     void draw(Canvas c, Frame f, Overlay.Item item, boolean active, boolean night) {
         float dim = night ? Theme.A70 : 1f;
         long up = f.up;
+        boolean motion = Theme.motion();
         if (errorAt >= 0) {
             long t = up - errorAt;
             if (t < ERROR_OUT) {
@@ -68,12 +69,19 @@ final class RingPainter {
             long t = Math.max(0L, up - item.since);
             String k = item.kind;
             if (Overlay.LISTENING.equals(k)) {
-                float b = 0.5f - 0.5f * (float) Math.cos(2 * Math.PI * (t % Theme.BREATHE_MS) / Theme.BREATHE_MS);
+                float b = !motion ? 1f
+                        : 0.5f - 0.5f * (float) Math.cos(2 * Math.PI * (t % Theme.BREATHE_MS) / Theme.BREATHE_MS);
                 glowBand(c, Theme.CLAY, (0.55f + 0.45f * b) * dim, 8f, 1f);
-                f.animate();
+                if (motion) f.animate();
             } else if (Overlay.HEARD.equals(k)) {
-                spin(c, t, dim);
-                f.animate();
+                if (motion) {
+                    spin(c, t, dim);
+                    f.animate();
+                } else {
+                    glowBand(c, Theme.CLAY, 0.8f * dim, 8f, 1f);
+                }
+            } else if (Overlay.VOLUME.equals(k)) {
+                // The dial and its level arc are the feedback (U11-Lautstaerke); no ring on the same band.
             } else if (Overlay.ERROR.equals(k)) {
                 if (t < ERROR_OUT) {
                     glowBand(c, Theme.RED, errorAlpha(t) * dim, 6f, 1f);
@@ -84,16 +92,17 @@ final class RingPainter {
                 if (t < run) {
                     float half = run / 2f;
                     float a = t < half ? 1f : 1f - (t - half) / half;
-                    spin(c, t, a * dim);
+                    if (motion) spin(c, t, a * dim);
+                    else glowBand(c, Theme.CLAY, 0.8f * a * dim, 8f, 1f);
                     f.animate();
                 }
             }
             return;
         }
         if (active) {
-            float b = 0.5f - 0.5f * (float) Math.cos(2 * Math.PI * (up % PULSE_MS) / PULSE_MS);
+            float b = !motion ? 0.6f : 0.5f - 0.5f * (float) Math.cos(2 * Math.PI * (up % PULSE_MS) / PULSE_MS);
             glowBand(c, Theme.CLAY, (0.2f + 0.45f * b) * dim, 4f, 0.6f);
-            f.wakeAt(up + Theme.SLOW_FRAME_MS);
+            f.wakeAt(up + (motion ? Theme.SLOW_FRAME_MS : 1000L));
         }
     }
 

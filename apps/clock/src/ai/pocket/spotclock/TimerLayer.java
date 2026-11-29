@@ -103,7 +103,8 @@ final class TimerLayer {
             String days = AlarmMath.repeatLabel(repeat, ctx.getString(R.string.repeat_daily),
                     ctx.getString(R.string.days_short).split(","));
             pillIcon = R.drawable.icon_alarm;
-            pillText = days.isEmpty() ? t : ctx.getString(R.string.pill_alarm_repeat, t, days.toUpperCase(f.locale));
+            pillText = days.isEmpty() ? ctx.getString(R.string.pill_alarm_once, t)
+                    : ctx.getString(R.string.pill_alarm_repeat, t, days.toUpperCase(f.locale));
             nightLine = ctx.getString(R.string.night_alarm, t);
         } else if (missed > 0) {
             String t = f.hhmm(missed);

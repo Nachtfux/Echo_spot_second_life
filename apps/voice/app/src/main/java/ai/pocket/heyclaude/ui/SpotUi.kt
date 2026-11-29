@@ -79,10 +79,11 @@ class SpotUi(val ctx: Context) {
         layoutParams = lp()
     }
 
-    /** Label: Roboto Medium 13, UPPERCASE, 1.5 px letter spacing. */
+    /** Label: Roboto Medium 13, UPPERCASE (also for text set later), 1.5 px letter spacing. */
     fun label(s: String, color: Int = gray): TextView =
         text(s.uppercase(Locale.getDefault()), SpotTokens.LABEL, color, medium).apply {
             letterSpacing = SpotTokens.LABEL_TRACKING / SpotTokens.LABEL
+            isAllCaps = true
         }
 
     /** The serif status line / screen title (26 px, as in the mockups). */

@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Spot Voice launcher icon: a Clay star on a Slate disc with an Ivory 40 % outline, so it stays
-  visible on the dark app grid and does not look like the Claude app's icon (Clay square).
+  Spot Voice launcher icon: the app's mic orb (StatusOrb on the start screen), an Ivory mic on a
+  Slate disc with a Clay ring, so it does not read as a second Claude icon (Clay disc, starburst).
   Everything lies inside the adaptive-icon safe zone (circle of radius 33 around 54,54): the disc
-  ends at radius 32 (31 + half the 2-unit outline), the star tips at 21.6. The background layer is
-  transparent, so every launcher mask shows the same disc.
+  ends at radius 32.5 (31 + half the 3-unit ring), the mic glyph (SpotIcons MIC, 24-unit grid
+  scaled x2 around the centre) at about 22. The background layer is transparent, so every
+  launcher mask shows the same disc.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
@@ -13,10 +14,20 @@
     android:viewportHeight="108">
     <path
         android:fillColor="#141413"
-        android:strokeColor="#66FAF9F5"
-        android:strokeWidth="2"
+        android:strokeColor="#D97757"
+        android:strokeWidth="3"
         android:pathData="M54,23 A31,31 0 1,1 54,85 A31,31 0 1,1 54,23 Z" />
-    <path
-        android:fillColor="#D97757"
-        android:pathData="M54.0,32.4 L56.4,49.2 L69.0,39.0 L58.8,51.6 L75.6,54.0 L58.8,56.4 L69.0,69.0 L56.4,58.8 L54.0,75.6 L51.6,58.8 L39.0,69.0 L49.2,56.4 L32.4,54.0 L49.2,51.6 L39.0,39.0 L51.6,49.2 Z" />
+    <group
+        android:translateX="30"
+        android:translateY="30"
+        android:scaleX="2"
+        android:scaleY="2">
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#FAF9F5"
+            android:strokeWidth="2"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:pathData="M12,3a3,3 0 0,1 3,3v5a3,3 0 0,1 -6,0v-5a3,3 0 0,1 3,-3z M5.5,11a6.5,6.5 0 0,0 13,0 M12,17.5V21" />
+    </group>
 </vector>

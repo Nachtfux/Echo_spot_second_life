@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
@@ -71,7 +72,10 @@ class MicTestActivity : SpotActivity() {
         super.onCreate(savedInstanceState)
         test = MicTest(applicationContext)
         autoStart = intent?.getBooleanExtra(EXTRA_START, false) == true
-        setScreen(top = 46f, centerVertically = true) {
+        // 480 px canvas: label, 140 px ring, title, a two-line hint and the two pills come to about
+        // 365 px; centred between 46 and 448 they end near y 430, so "Zurück" stays inside the
+        // circle's text zone and nothing scrolls (no fading edge over the buttons).
+        setScreen(top = 46f, bottom = 32f, centerVertically = true) {
             addView(ui.label(getString(R.string.mic_test_title)))
             ring = LevelRing(this@MicTestActivity, ui).apply {
                 layoutParams = LinearLayout.LayoutParams(
@@ -79,11 +83,16 @@ class MicTestActivity : SpotActivity() {
                 ).apply { topMargin = ui.px(12f) }
             }
             addView(ring)
-            title = ui.text("", SpotTokens.TEXT).apply { layoutParams = ui.lp(top = 12f) }
+            title = ui.text("", SpotTokens.TEXT).apply {
+                layoutParams = ui.lp(top = 12f)
+                // Screen readers announce "Bereit" / "Sag …" / "Erkannt" as they change.
+                accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            }
             addView(title)
             hint = ui.text("", SpotTokens.SECONDARY, ui.gray).apply { layoutParams = ui.lp(top = 6f) }
             addView(hint)
-            actionButton = ui.pill("") { onAction() }.apply {
+            // The step forward is the filled Clay pill (as on the setup screen); "Zurück" stays outlined.
+            actionButton = ui.pill("", primary = true) { onAction() }.apply {
                 (layoutParams as LinearLayout.LayoutParams).topMargin = ui.px(14f)
             }
             addView(actionButton)

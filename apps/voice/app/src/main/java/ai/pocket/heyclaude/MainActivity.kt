@@ -46,8 +46,8 @@ class MainActivity : SpotActivity() {
         /** Status refresh while the screen is visible (the breathing ring animates by itself). */
         private const val TICK_MS = 500L
         private const val RESTART_DELAY_MS = 600L
-        /** y of the first row on the 480 px canvas. */
-        private const val ROWS_TOP = 210f
+        /** y of the first row on the 480 px canvas (the status block above it needs about 164 px). */
+        private const val ROWS_TOP = 190f
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -127,8 +127,9 @@ class MainActivity : SpotActivity() {
 
     // ------------------------------------------------------------------
     // Layout on the 480 px canvas (mockup U11-VoiceStart): circle 40-124, status lines below it,
-    // rows 210-426 (48 px, 8 px apart; the last row's corners stay inside the circle), the
-    // "Erweitert" link 430-478. It fits without scrolling; a two-line error makes it scroll.
+    // rows 190-406 (48 px, 8 px apart; the last row's corners stay inside the circle), the
+    // "Erweitert" link 410-458 (its text at r ≈ 194, inside the text zone). It fits without
+    // scrolling; a two-line error makes it scroll.
     // ------------------------------------------------------------------
 
     private fun build() {
@@ -142,6 +143,8 @@ class MainActivity : SpotActivity() {
                 layoutParams = ui.lp()
                 setOnClickListener { onStatusTap() }
                 isClickable = false
+                // Screen readers announce a new status ("Zuhören ist aus") without moving focus.
+                accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             }
             orb = StatusOrb(this@MainActivity, ui).apply {
                 layoutParams = LinearLayout.LayoutParams(

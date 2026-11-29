@@ -4,9 +4,13 @@ import ai.pocket.heyclaude.Prefs
 import ai.pocket.heyclaude.R
 import ai.pocket.heyclaude.WakeWordService
 import ai.pocket.heyclaude.command.VoiceCommands
+import ai.pocket.heyclaude.launch.AssistantLauncher
+import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
 import java.io.File
@@ -14,11 +18,14 @@ import java.util.Locale
 
 /**
  * "Diagnose": the details for troubleshooting that used to fill the status screen (state with the
- * raw score, word, model, permissions, assistant app, Vosk model, last error, version).
+ * raw score, word, model, permissions, assistant app, Vosk model, last error, version), then the
+ * two tools for it: listening on / off and opening the assistant like a real trigger.
  */
 class DiagnosisActivity : SpotActivity() {
     companion object {
         private const val TICK_MS = 500L
+        /** After the user flips "Zuhören", the switch follows the service again after this long. */
+        private const val TOGGLE_SETTLE_MS = 1_500L
     }
 
     private enum class Item { STATE, SCORE, WAKE, MODEL, VALUES, MIC, A11Y, OVERLAY, ASSISTANT, COMMANDS, ERROR, VERSION }
@@ -26,10 +33,15 @@ class DiagnosisActivity : SpotActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private val labels = HashMap<Item, TextView>()
     private val values = HashMap<Item, TextView>()
+    private lateinit var listeningRow: SwitchRow
+    private lateinit var launchRow: ValueRow
+    private lateinit var launchError: TextView
+    private var toggledAt = 0L
 
     private val ticker = object : Runnable {
         override fun run() {
             refresh()
+            syncListening()
             handler.postDelayed(this, TICK_MS)
         }
     }
@@ -51,6 +63,19 @@ class DiagnosisActivity : SpotActivity() {
                 labels[item] = l
                 values[item] = v
             }
+            listeningRow = SwitchRow(
+                this@DiagnosisActivity, ui, getString(R.string.row_listening), SpotTokens.ROW_SMALL,
+                getString(R.string.opt_on), getString(R.string.opt_off),
+            ) { toggleListening(it) }.apply { layoutParams = ui.lp(top = 18f) }
+            addView(listeningRow)
+            launchRow = ValueRow(this@DiagnosisActivity, ui, "", SpotTokens.ROW_SMALL, ui.gray) { launchTest() }
+                .apply { setValue("") }
+            addView(launchRow)
+            launchError = ui.text("", SpotTokens.SECONDARY, ui.red).apply {
+                layoutParams = ui.lp(top = 6f)
+                visibility = View.GONE
+            }
+            addView(launchError)
             addView(ui.pill(getString(R.string.back)) { finish() }.apply {
                 (layoutParams as LinearLayout.LayoutParams).topMargin = ui.px(18f)
             })
@@ -59,6 +84,8 @@ class DiagnosisActivity : SpotActivity() {
 
     override fun onResume() {
         super.onResume()
+        launchRow.setTitle(getString(R.string.row_launch_test, Prefs.assistant(this).displayName))
+        toggledAt = 0L
         handler.post(ticker)
     }
 
@@ -126,5 +153,39 @@ class DiagnosisActivity : SpotActivity() {
         )
         set(Item.ERROR, getString(R.string.diag_last_error), WakeWordService.lastError ?: getString(R.string.diag_none))
         set(Item.VERSION, getString(R.string.diag_version), Checks.versionName(this))
+    }
+
+    private fun syncListening() {
+        if (SystemClock.elapsedRealtime() - toggledAt < TOGGLE_SETTLE_MS) return
+        listeningRow.checked = WakeWordService.running
+    }
+
+    /** "Zuhören" on / off; remembered across reboots (BootReceiver). */
+    private fun toggleListening(on: Boolean) {
+        toggledAt = SystemClock.elapsedRealtime()
+        if (on) {
+            if (!Checks.hasMic(this)) {
+                listeningRow.checked = false
+                SetupActivity.skipped = false
+                open(Intent(this, SetupActivity::class.java))
+                return
+            }
+            Prefs.setServiceEnabled(this, true)
+            WakeWordService.start(this)
+        } else {
+            Prefs.setServiceEnabled(this, false)
+            WakeWordService.stop(this)
+        }
+    }
+
+    /** Opens the assistant like a real trigger (the running service releases the mic and pauses first). */
+    private fun launchTest() {
+        launchError.visibility = View.GONE
+        if (WakeWordService.running) {
+            WakeWordService.triggerNow(this)
+        } else if (!AssistantLauncher.launch(this)) {
+            launchError.text = getString(R.string.app_missing, Prefs.assistant(this).displayName)
+            launchError.visibility = View.VISIBLE
+        }
     }
 }

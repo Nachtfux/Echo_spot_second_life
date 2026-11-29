@@ -296,30 +296,34 @@ internal object ClockMath {
     /** Rain icon for wet conditions, else the weather icon. */
     fun weatherIcon(c: WeatherCondition): Icon = if (c in RAINY) Icon.RAIN else Icon.WEATHER
 
-    /** Short word for the card ("Regen", "Leicht bewölkt"), null when unknown. */
+    /**
+     * Short word for the card ("Regen", "Wolkig"), null when unknown. Same words as the clock's
+     * weather complication (KLAR, HEITER, WOLKIG, BEDECKT, NEBEL …), so face and card agree;
+     * "Klar" / "Clear" instead of "Sonnig" also fits code 0 at night.
+     */
     fun conditionLabel(c: WeatherCondition, lang: String): String? {
         val d = de(lang)
         return when (c) {
-            WeatherCondition.CLEAR -> if (d) "Sonnig" else "Sunny"
-            WeatherCondition.MAINLY_CLEAR -> if (d) "Meist sonnig" else "Mostly sunny"
-            WeatherCondition.PARTLY_CLOUDY -> if (d) "Leicht bewölkt" else "Partly cloudy"
-            WeatherCondition.CLOUDY -> if (d) "Bewölkt" else "Cloudy"
-            WeatherCondition.FOG -> if (d) "Neblig" else "Foggy"
+            WeatherCondition.CLEAR -> if (d) "Klar" else "Clear"
+            WeatherCondition.MAINLY_CLEAR -> if (d) "Heiter" else "Mainly clear"
+            WeatherCondition.PARTLY_CLOUDY -> if (d) "Wolkig" else "Partly cloudy"
+            WeatherCondition.CLOUDY -> if (d) "Bedeckt" else "Overcast"
+            WeatherCondition.FOG -> if (d) "Nebel" else "Fog"
             WeatherCondition.DRIZZLE -> if (d) "Nieselregen" else "Drizzle"
             WeatherCondition.RAIN -> if (d) "Regen" else "Rain"
             WeatherCondition.HEAVY_RAIN -> if (d) "Starker Regen" else "Heavy rain"
             WeatherCondition.FREEZING_RAIN -> if (d) "Eisregen" else "Freezing rain"
-            WeatherCondition.RAIN_SHOWERS -> if (d) "Regenschauer" else "Rain showers"
+            WeatherCondition.RAIN_SHOWERS -> if (d) "Schauer" else "Showers"
             WeatherCondition.SNOW -> if (d) "Schnee" else "Snow"
             WeatherCondition.SNOW_SHOWERS -> if (d) "Schneeschauer" else "Snow showers"
-            WeatherCondition.THUNDERSTORM -> if (d) "Gewitter" else "Thunderstorms"
+            WeatherCondition.THUNDERSTORM -> if (d) "Gewitter" else "Thunderstorm"
             WeatherCondition.UNKNOWN -> null
         }
     }
 
     /**
      * ":rain: 12° · Regen" over "↑14° ↓4°" (today, with the current temperature), or
-     * ":weather: Leicht bewölkt" over "↑9° ↓-2°". [lang] defaults to the command language.
+     * ":weather: Wolkig" over "↑9° ↓-2°". [lang] defaults to the command language.
      */
     fun weatherOverlay(c: WeatherCondition, tempNow: Int?, max: Int, min: Int, lang: String = ClockEnv.lang()): String {
         val first = listOfNotNull(tempNow?.let { "$it°" }, conditionLabel(c, lang)).joinToString(SEP)

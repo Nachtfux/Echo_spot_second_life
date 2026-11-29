@@ -29,8 +29,8 @@ final class Theme {
     static final int BLACK = 0xFF000000;
     /** Night: hands, time and primary text (6.7:1 on black). */
     static final int NIGHT = CLAY;
-    /** Night: secondary text (3.4:1 on black). */
-    static final int CLAY_DARK = 0xFF9C5A44;
+    /** Night: secondary text (5.0:1 on black, clearly dimmer than Clay at 6.7:1). */
+    static final int CLAY_DARK = 0xFFB06A4E;
     /** Highlight of the rotating "working" segment of the light ring (U11-Antwort). */
     static final int CLAY_LIGHT = 0xFFF0A486;
 
@@ -61,7 +61,6 @@ final class Theme {
     /** Secondary lines in cards and pills (the boards' 14 px), and the apps' names. */
     static final float SECONDARY = 14f;
     /** "Zur Uhr" pill (U11-Apps). */
-    static final float BUTTON_SMALL = 16f;
 
     static final Typeface SERIF = Typeface.create(Typeface.SERIF, Typeface.NORMAL);
     static final Typeface SANS = Typeface.create("sans-serif", Typeface.NORMAL);
@@ -106,6 +105,11 @@ final class Theme {
         int g = Math.round(((b >> 8) & 0xFF) * (1 - t) + ((a >> 8) & 0xFF) * t);
         int bl = Math.round((b & 0xFF) * (1 - t) + (a & 0xFF) * t);
         return 0xFF000000 | (r << 16) | (g << 8) | bl;
+    }
+
+    /** False when "Remove animations" is on: breathing, spinning and pulses then stand still. */
+    static boolean motion() {
+        return android.animation.ValueAnimator.areAnimatorsEnabled();
     }
 
     static Paint fill() {
