@@ -117,5 +117,11 @@
             android:name=".command.RadioService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+        <!-- Grammar second pass of the voice commands in its own process: a native crash in
+             libvosk.so there only ends this helper (GrammarClient binds again). Bound only. -->
+        <service
+            android:name=".command.GrammarService"
+            android:exported="false"
+            android:process=":grammar" />
     </application>
 </manifest>

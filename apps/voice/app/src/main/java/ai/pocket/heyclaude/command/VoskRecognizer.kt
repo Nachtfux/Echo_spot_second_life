@@ -15,12 +15,13 @@ data class Heard(val text: String, val alternatives: List<String> = emptyList())
 /**
  * Offline speech-to-text for the command after the wake word. The Vosk model of the command
  * language ([Prefs.commandLang]) is pushed via adb to getExternalFilesDir(null)/[modelDir]
- * ("vosk-de" = vosk-model-small-de, "vosk-en" = vosk-model-small-en-us).
+ * ("vosk-de" = vosk-model-small-de, "vosk-en" = vosk-model-small-en-us). The grammar second
+ * pass runs in a helper process ([GrammarClient], [GrammarService]) with its own copy of the model.
  */
 object VoskRecognizer {
     private const val SAMPLE_RATE = 16000f
     private const val RATE = 16000
-    /** Samples per acceptWaveForm call in the grammar pass (0.25 s). */
+    /** Samples per copy when the utterance is handed to the grammar helper. */
     private const val CHUNK = 4000
 
     /** Guards [model] while [recognize] uses it, so a language switch never closes it mid-use. */
@@ -34,18 +35,28 @@ object VoskRecognizer {
 
     val ready: Boolean get() = model != null
 
-    /** Loads the Vosk model of [Prefs.commandLang] in the background (a few seconds on the Spot). */
+    /**
+     * Loads the Vosk model of [Prefs.commandLang] in the background (a few seconds on the Spot).
+     * Once it is loaded, the grammar helper is bound and loads its own copy ([GrammarClient.prewarm]),
+     * after the main model so that the two loads do not compete.
+     */
     fun preload(ctx: Context) {
         val app = ctx.applicationContext
         val lang = Prefs.commandLang(app)
-        if ((model != null && modelLang == lang) || loading) return
+        if (model != null && modelLang == lang) {
+            GrammarClient.prewarm(app, lang)
+            return
+        }
+        if (loading) return
         val dir = File(app.getExternalFilesDir(null), modelDir(lang))
         if (!File(dir, "am").isDirectory) {
             Log.i(Constants.TAG, "Voice commands off: no Vosk model in $dir")
+            GrammarClient.unbind()   // a helper of the previous language releases its model
             return
         }
         loading = true
         Thread({
+            var ok = false
             try {
                 val t0 = SystemClock.elapsedRealtime()
                 val loaded = Model(dir.absolutePath)
@@ -56,14 +67,19 @@ object VoskRecognizer {
                     }
                 }
                 old?.close()
+                ok = true
                 Log.i(Constants.TAG, "Vosk model ${modelDir(lang)} ready in ${SystemClock.elapsedRealtime() - t0} ms")
             } catch (e: Throwable) {
                 Log.e(Constants.TAG, "Vosk model ${modelDir(lang)} failed to load", e)
             } finally {
                 loading = false
             }
-            // The language changed while we were loading: load the right model now.
-            if (Prefs.commandLang(app) != lang) VoiceCommands.preload(app)
+            if (Prefs.commandLang(app) != lang) {
+                // The language changed while we were loading: load the right model now.
+                VoiceCommands.preload(app)
+            } else if (ok) {
+                GrammarClient.prewarm(app, lang)
+            }
         }, "vosk-load").start()
     }
 
@@ -96,7 +112,8 @@ object VoskRecognizer {
      *
      * When the text is no command ("palma fünf minuten") or only a one-word station ("radio shop"),
      * the same audio (kept in memory, at most 8 s, cleared afterwards) is decoded once more with
-     * the command words only ([grammarPass]): "timer fünf minuten", "radio stopp".
+     * the command words only ([grammarPass]): "timer fünf minuten", "radio stopp". That decode
+     * runs in the grammar helper process ([GrammarClient]).
      */
     fun recognize(frame: ShortArray, read: (ShortArray) -> Boolean, stop: () -> Boolean): Heard {
         synchronized(modelLock) {
@@ -105,7 +122,7 @@ object VoskRecognizer {
             val pcm = PcmBuffer((CaptureWindow.TOTAL_MS * RATE / 1000).toInt())
             try {
                 val first = listen(m, parser, pcm, frame, read, stop)
-                return if (stop()) first else grammarPass(m, parser, first, pcm)
+                return if (stop()) first else grammarPass(parser, first, pcm)
             } finally {
                 pcm.clear()
             }
@@ -149,10 +166,11 @@ object VoskRecognizer {
 
     /**
      * [first] parsed to no command ([GrammarPass.wanted]): decode [pcm] again with [CommandGrammar]
-     * (command words + "[unk]") and take that text when [GrammarPass.judge] accepts it. Free-form
-     * names (artists, stations) never come from here. Any failure keeps [first].
+     * (command words + "[unk]") in the grammar helper ([GrammarClient.decode]) and take that text
+     * when [GrammarPass.judge] accepts it. Free-form names (artists, stations) never come from
+     * here. Any failure (helper not ready, timed out or crashed) keeps [first].
      */
-    private fun grammarPass(m: Model, parser: CommandParser, first: Heard, pcm: PcmBuffer): Heard {
+    private fun grammarPass(parser: CommandParser, first: Heard, pcm: PcmBuffer): Heard {
         if (first.text.isEmpty()) return first
         return try {
             val parsed = parser.parseHeard(first)
@@ -163,7 +181,13 @@ object VoskRecognizer {
                 return first
             }
             val t0 = SystemClock.elapsedRealtime()
-            val second = decode(m, CommandGrammar.json(parser.lang), pcm)
+            val samples = samplesOf(pcm)
+            val second = try {
+                GrammarClient.decode(parser.lang, CommandGrammar.json(parser.lang), samples)
+            } finally {
+                samples.fill(0)
+            }
+            if (second == null) return first   // GrammarClient logged why
             val verdict = GrammarPass.judge(parser, first, second, parsed?.action)
             Log.i(
                 Constants.TAG,
@@ -177,18 +201,14 @@ object VoskRecognizer {
         }
     }
 
-    /** All of [pcm] through a recognizer limited to [grammar]; its results joined. */
-    private fun decode(m: Model, grammar: String, pcm: PcmBuffer): String {
-        val rec = Recognizer(m, SAMPLE_RATE, grammar)
-        try {
-            val parts = ArrayList<String>()
-            pcm.forEachChunk(ShortArray(CHUNK)) { chunk, n ->
-                if (rec.acceptWaveForm(chunk, n)) parts.add(VoskResults.heard(rec.result).text)
-            }
-            parts.add(VoskResults.heard(rec.finalResult).text)
-            return parts.filter { it.isNotEmpty() }.joinToString(" ")
-        } finally {
-            rec.close()
+    /** A copy of the samples in [pcm] (the caller zeroes it after use). */
+    private fun samplesOf(pcm: PcmBuffer): ShortArray {
+        val out = ShortArray(pcm.size)
+        var at = 0
+        pcm.forEachChunk(ShortArray(CHUNK)) { chunk, n ->
+            System.arraycopy(chunk, 0, out, at, n)
+            at += n
         }
+        return out
     }
 }

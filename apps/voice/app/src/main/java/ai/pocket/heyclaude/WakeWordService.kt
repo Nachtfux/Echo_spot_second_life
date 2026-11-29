@@ -329,6 +329,8 @@ class WakeWordService : Service() {
         micLevel = 0f
         state = State.STOPPED
         EchoGuard.stop()
+        // The grammar helper process (:grammar) releases its Vosk model and ends.
+        ai.pocket.heyclaude.command.GrammarClient.unbind()
         sendClockState(State.STOPPED)
         Log.i(Constants.TAG, "WakeWordService destroyed")
         super.onDestroy()
@@ -447,7 +449,7 @@ class WakeWordService : Service() {
             SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
         )
         if (minBuf <= 0) {
-            fail("AudioRecord.getMinBufferSize = $minBuf")
+            fail(getString(R.string.err_mic_open))   // AudioRecord.getMinBufferSize failed
             return null
         }
         val bufBytes = maxOf(minBuf, SAMPLE_RATE * 4) // >= 2 s of audio (room for the SilenceGate pre-roll burst)
