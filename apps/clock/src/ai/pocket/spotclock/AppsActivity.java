@@ -5,21 +5,21 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
-import android.graphics.Color;
-import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.util.Log;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.AdapterView;
-import android.widget.BaseAdapter;
+import android.view.WindowManager;
 import android.widget.FrameLayout;
-import android.widget.GridView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.util.ArrayList;
@@ -29,16 +29,42 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * App screen in the clock's look: dark, three large icons per row inside the round display,
- * favourites first. Opened by tapping the clock; the button at the bottom goes back.
- * Sizes are in the clock's 480-unit space so they don't depend on the display density.
+ * App screen in the clock's look (board U11-Apps): rows of two, then three apps fitted to the
+ * round display, favourites first, scrolling; rows shrink and fade towards the top and bottom
+ * edge so they stay inside the circle. Pressed apps shrink a little. The "Zur Uhr" pill goes
+ * back. Opened from the day face at the clock's brightness (never brighter). Sizes are in the
+ * clock's 480-unit space so they don't depend on the display density.
  */
 public class AppsActivity extends Activity {
+    /** Window brightness 0..1 of the clock, -1 = system setting. */
+    static final String EXTRA_BRIGHTNESS = "brightness";
+
     private static final List<String> FAVOURITES = Arrays.asList(
-            "com.anthropic.claude", "com.openai.chatgpt", "com.spotify.music", "ai.pocket.heyclaude",
+            "com.anthropic.claude", "com.spotify.music", "ai.pocket.heyclaude", "com.openai.chatgpt",
             "com.aurora.store", "com.android.settings");
 
-    private float unit;   // px per 1/480 of the screen width
+    /** Cell 84 wide, icon 68, gap 26 between cells and 14 between rows (U11-Apps). */
+    private static final float CELL_W = 84f;
+    private static final float ICON = 68f;
+    private static final float GAP = 26f;
+    private static final float ROW_GAP = 14f;
+
+    private float unit;   // px per 1/480 of the screen
+    private int screenH;
+    private LinearLayout list;
+    private RoundScroll scroll;
+
+    private static final class App {
+        final ResolveInfo info;
+        final String label;
+        final Drawable icon;
+
+        App(ResolveInfo info, String label, Drawable icon) {
+            this.info = info;
+            this.label = label;
+            this.icon = icon;
+        }
+    }
 
     private int s(float v) {
         return Math.round(v * unit);
@@ -47,62 +73,102 @@ public class AppsActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        int w = Math.min(getResources().getDisplayMetrics().widthPixels, getResources().getDisplayMetrics().heightPixels);
-        unit = w / 480f;
+        int w = getResources().getDisplayMetrics().widthPixels;
+        int h = getResources().getDisplayMetrics().heightPixels;
+        unit = Math.min(w, h) / 480f;
+        screenH = h;
+
+        float b = getIntent().getFloatExtra(EXTRA_BRIGHTNESS, -1f);
+        if (b >= 0f && b <= 1f) {
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.screenBrightness = b;
+            getWindow().setAttributes(lp);
+        }
 
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(ClockView.DARK);
+        root.setBackgroundColor(Theme.SLATE);
 
-        GridView grid = new GridView(this);
-        grid.setNumColumns(3);
-        grid.setStretchMode(GridView.STRETCH_COLUMN_WIDTH);
-        grid.setVerticalSpacing(s(8));
-        grid.setSelector(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
-        grid.setVerticalScrollBarEnabled(false);
-        grid.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        grid.setClipToPadding(false);
-        grid.setPadding(0, s(64), 0, s(104));
-        grid.setVerticalFadingEdgeEnabled(true);
-        grid.setFadingEdgeLength(s(56));
-        final List<ResolveInfo> apps = loadApps();
-        grid.setAdapter(new AppAdapter(this, apps));
-        grid.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+        scroll = new RoundScroll(this);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        scroll.setVerticalFadingEdgeEnabled(true);
+        scroll.setFadingEdgeLength(s(48));
+        scroll.setClipToPadding(false);
+        list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        list.setGravity(Gravity.CENTER_HORIZONTAL);
+        list.setPadding(0, s(40), 0, s(112));       // the last row scrolls above the pill
+        scroll.addView(list, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(scroll, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        root.addView(backPill(), backParams());
+        setContentView(root);
+
+        final Context app = getApplicationContext();
+        new Thread(new Runnable() {
             @Override
-            public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
-                launch(apps.get(position));
+            public void run() {
+                final List<App> apps = loadApps(app);
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!isFinishing() && !isDestroyed()) buildRows(apps);
+                    }
+                });
             }
-        });
-        // Inscribed in the round screen: ~340 units wide, centred.
-        root.addView(grid, new FrameLayout.LayoutParams(s(348), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER_HORIZONTAL));
+        }, "spotclock-apps").start();
+    }
 
+    /** "Zur Uhr": Surface pill, 2 px Ivory 40 % outline, 48 high, at board y 400-448. */
+    private View backPill() {
         TextView back = new TextView(this);
         back.setText(R.string.back_to_clock);
         back.setSingleLine(true);
-        back.setTextColor(ClockView.IVORY);
-        back.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        back.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, s(15));
-        back.setLetterSpacing(0.12f);
+        back.setTextColor(Theme.IVORY);
+        back.setTypeface(Theme.SANS_MEDIUM);
+        back.setTextSize(TypedValue.COMPLEX_UNIT_PX, s(Theme.BUTTON_SMALL));
         back.setGravity(Gravity.CENTER);
-        GradientDrawable pill = new GradientDrawable();
-        pill.setColor(0xFF242422);                       // opaque: icons scroll underneath
-        pill.setStroke(Math.max(1, s(1.5f)), 0x59FAF9F5);
-        pill.setCornerRadius(s(24));
-        back.setBackground(pill);
+        back.setBackground(pill(Theme.SURFACE));
+        back.setMinWidth(s(140));
+        back.setPadding(s(24), 0, s(24), 0);
         back.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                finish();
+                close();
             }
         });
-        // 140 units wide like before; longer translations ("Back to clock") widen the pill
-        // instead of wrapping (still well inside the round screen at this height).
-        back.setMinWidth(s(140));
-        back.setPadding(s(22), 0, s(22), 0);
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, s(48), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        lp.bottomMargin = s(34);
-        root.addView(back, lp);
+        return back;
+    }
 
-        setContentView(root);
+    private FrameLayout.LayoutParams backParams() {
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, s(Theme.TOUCH),
+                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        lp.bottomMargin = s(32);
+        return lp;
+    }
+
+    private Drawable pill(int color) {
+        StateListDrawable d = new StateListDrawable();
+        d.addState(new int[]{android.R.attr.state_pressed}, pillShape(Theme.blend(color, Theme.IVORY, Theme.A12)));
+        d.addState(new int[0], pillShape(color));
+        return d;
+    }
+
+    private GradientDrawable pillShape(int color) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(color);
+        g.setStroke(Math.max(1, s(2)), Theme.alpha(Theme.IVORY, Theme.A40));
+        g.setCornerRadius(s(Theme.TOUCH / 2f));
+        return g;
+    }
+
+    private void close() {
+        finish();
+        overridePendingTransition(R.anim.clock_fade_in, R.anim.clock_fade_out);
+    }
+
+    @Override
+    public void onBackPressed() {
+        close();
     }
 
     @Override
@@ -119,26 +185,90 @@ public class AppsActivity extends Activity {
         }
     }
 
-    private List<ResolveInfo> loadApps() {
-        final PackageManager pm = getPackageManager();
+    // ---------------------------------------------------------------- apps --
+
+    /** Off the UI thread: launchable apps (not this one), favourites first, then by name. */
+    private static List<App> loadApps(Context c) {
+        PackageManager pm = c.getPackageManager();
         Intent main = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-        List<ResolveInfo> all = pm.queryIntentActivities(main, 0);
-        List<ResolveInfo> apps = new ArrayList<>();
-        for (ResolveInfo ri : all) {
-            if (!getPackageName().equals(ri.activityInfo.packageName)) apps.add(ri);
+        List<App> apps = new ArrayList<>();
+        try {
+            for (ResolveInfo ri : pm.queryIntentActivities(main, 0)) {
+                if (c.getPackageName().equals(ri.activityInfo.packageName)) continue;
+                apps.add(new App(ri, ri.loadLabel(pm).toString(), ri.loadIcon(pm)));
+            }
+        } catch (Exception e) {
+            Log.w("SpotClock", "app list failed", e);
         }
-        Collections.sort(apps, new Comparator<ResolveInfo>() {
+        Collections.sort(apps, new Comparator<App>() {
             @Override
-            public int compare(ResolveInfo a, ResolveInfo b) {
-                int fa = FAVOURITES.indexOf(a.activityInfo.packageName);
-                int fb = FAVOURITES.indexOf(b.activityInfo.packageName);
+            public int compare(App a, App b) {
+                int fa = FAVOURITES.indexOf(a.info.activityInfo.packageName);
+                int fb = FAVOURITES.indexOf(b.info.activityInfo.packageName);
                 if (fa < 0) fa = Integer.MAX_VALUE;
                 if (fb < 0) fb = Integer.MAX_VALUE;
                 if (fa != fb) return fa < fb ? -1 : 1;
-                return a.loadLabel(pm).toString().compareToIgnoreCase(b.loadLabel(pm).toString());
+                return a.label.compareToIgnoreCase(b.label);
             }
         });
         return apps;
+    }
+
+    private void buildRows(List<App> apps) {
+        int[] rows = RoundLayout.rows(apps.size());
+        int i = 0;
+        for (int r = 0; r < rows.length; r++) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_HORIZONTAL);
+            for (int k = 0; k < rows[r]; k++) {
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(s(CELL_W), ViewGroup.LayoutParams.WRAP_CONTENT);
+                lp.leftMargin = s(GAP / 2f);
+                lp.rightMargin = s(GAP / 2f);
+                row.addView(cell(apps.get(i++)), lp);
+            }
+            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            rp.bottomMargin = s(ROW_GAP);
+            row.setTag(rows[r]);
+            list.addView(row, rp);
+        }
+        scroll.post(new Runnable() {
+            @Override
+            public void run() {
+                scroll.fitRows();
+            }
+        });
+    }
+
+    private View cell(final App a) {
+        AppCell cell = new AppCell(this);
+        cell.setOrientation(LinearLayout.VERTICAL);
+        cell.setGravity(Gravity.CENTER_HORIZONTAL);
+        ImageView icon = new ImageView(this);
+        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        icon.setImageDrawable(a.icon);
+        cell.addView(icon, new LinearLayout.LayoutParams(s(ICON), s(ICON)));
+        TextView label = new TextView(this);
+        label.setText(a.label);
+        label.setTextColor(Theme.IVORY);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_PX, s(Theme.SECONDARY));
+        label.setTypeface(Theme.SANS);
+        label.setGravity(Gravity.CENTER_HORIZONTAL);
+        label.setSingleLine(true);
+        label.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        llp.topMargin = s(6);
+        cell.addView(label, llp);
+        cell.icon = icon;
+        cell.setClickable(true);
+        cell.setContentDescription(a.label);
+        cell.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                launch(a.info);
+            }
+        });
+        return cell;
     }
 
     private void launch(ResolveInfo ri) {
@@ -154,66 +284,59 @@ public class AppsActivity extends Activity {
         }
     }
 
-    private final class AppAdapter extends BaseAdapter {
-        private final Context ctx;
-        private final List<ResolveInfo> apps;
-        private final PackageManager pm;
+    /** App cell: the icon shrinks and dims while pressed. */
+    private static final class AppCell extends LinearLayout {
+        ImageView icon;
+        private boolean down;
 
-        AppAdapter(Context ctx, List<ResolveInfo> apps) {
-            this.ctx = ctx;
-            this.apps = apps;
-            this.pm = ctx.getPackageManager();
+        AppCell(Context c) {
+            super(c);
         }
 
         @Override
-        public int getCount() {
-            return apps.size();
+        protected void drawableStateChanged() {
+            super.drawableStateChanged();
+            boolean p = isPressed();
+            if (p == down || icon == null) return;
+            down = p;
+            icon.animate().scaleX(p ? 0.9f : 1f).scaleY(p ? 0.9f : 1f).alpha(p ? Theme.A70 : 1f)
+                    .setDuration(p ? 90 : 160).start();
+        }
+    }
+
+    /** Scroll view that fits every row into the circle at its current height. */
+    private final class RoundScroll extends ScrollView {
+        RoundScroll(Context c) {
+            super(c);
         }
 
         @Override
-        public Object getItem(int position) {
-            return apps.get(position);
+        protected void onScrollChanged(int l, int t, int oldl, int oldt) {
+            super.onScrollChanged(l, t, oldl, oldt);
+            fitRows();
         }
 
         @Override
-        public long getItemId(int position) {
-            return position;
+        protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            super.onLayout(changed, l, t, r, b);
+            fitRows();
         }
 
-        @Override
-        public View getView(int position, View convertView, ViewGroup parent) {
-            LinearLayout cell;
-            ImageView icon;
-            TextView label;
-            if (convertView instanceof LinearLayout) {
-                cell = (LinearLayout) convertView;
-                icon = (ImageView) cell.getChildAt(0);
-                label = (TextView) cell.getChildAt(1);
-            } else {
-                cell = new LinearLayout(ctx);
-                cell.setOrientation(LinearLayout.VERTICAL);
-                cell.setGravity(Gravity.CENTER_HORIZONTAL);
-                cell.setPadding(0, s(6), 0, s(6));
-                icon = new ImageView(ctx);
-                icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                cell.addView(icon, new LinearLayout.LayoutParams(s(72), s(72)));
-                label = new TextView(ctx);
-                label.setTextColor(0xD9FAF9F5);
-                label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, s(14));
-                label.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
-                label.setGravity(Gravity.CENTER_HORIZONTAL);
-                label.setSingleLine(true);
-                label.setEllipsize(TextUtils.TruncateAt.END);
-                LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                llp.topMargin = s(8);
-                llp.leftMargin = s(4);
-                llp.rightMargin = s(4);
-                cell.addView(label, llp);
+        void fitRows() {
+            if (list == null) return;
+            int top = getTop() - getScrollY() + list.getTop();
+            for (int i = 0; i < list.getChildCount(); i++) {
+                View row = list.getChildAt(i);
+                Object tag = row.getTag();
+                int n = tag instanceof Integer ? (Integer) tag : 3;
+                float centerPx = top + row.getTop() + row.getHeight() / 2f;
+                float y = (centerPx - screenH / 2f) / unit;
+                float half = (n * CELL_W + (n - 1) * GAP) / 2f;
+                float k = RoundLayout.fit(y, half, Theme.RIM, 16f);
+                row.setScaleX(k);
+                row.setScaleY(k);
+                row.setAlpha(k >= 1f ? 1f : Math.max(0f, (k - RoundLayout.MIN_SCALE) / (1f - RoundLayout.MIN_SCALE)));
             }
-            ResolveInfo ri = apps.get(position);
-            icon.setImageDrawable(ri.loadIcon(pm));
-            label.setText(ri.loadLabel(pm));
-            return cell;
         }
     }
 }

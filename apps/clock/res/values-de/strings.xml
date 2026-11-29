@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- German strings (same keys as values/strings.xml). -->
+<!-- German strings (same keys as values/strings.xml; du-form, labels in GROSSBUCHSTABEN). -->
 <resources>
     <string name="app_name">Spot-Uhr</string>
 
@@ -28,26 +28,44 @@
 
     <string name="now_playing_paused">PAUSE</string>
 
-    <string name="alarm_at">WECKER %1$s</string>
-    <string name="alarm_at_repeat">WECKER %1$s %2$s</string>
+    <string name="pill_alarm_repeat">%1$s · %2$s</string>
+    <string name="pill_snooze">%1$s · SCHLUMMERN</string>
+    <string name="pill_missed">%1$s · VERPASST</string>
     <string name="repeat_daily">täglich</string>
     <string name="days_short">Mo,Di,Mi,Do,Fr,Sa,So</string>
-    <string name="snooze_until">SCHLUMMERN BIS %1$s</string>
-    <string name="alarm_missed">VERPASST %1$s</string>
+
+    <string name="night_alarm">Wecker %1$s</string>
+    <string name="night_snooze">Schlummern bis %1$s</string>
+    <string name="night_missed">Wecker %1$s verpasst</string>
 
     <string name="ring_timer">TIMER</string>
+    <string name="ring_timer_len">TIMER · %1$s</string>
+    <string name="dur_min">%1$d MIN</string>
+    <string name="dur_hours">%1$d STD</string>
+    <string name="dur_hours_min">%1$d STD %2$d MIN</string>
     <string name="ring_alarm">WECKER</string>
+    <string name="ring_alarm_days">WECKER · %1$s</string>
+    <string name="greeting_morning">Guten Morgen</string>
+    <string name="greeting_day">Guten Tag</string>
+    <string name="greeting_evening">Guten Abend</string>
+    <string name="ring_greeting_weather">%1$s · %2$d° %3$s</string>
     <string name="ring_stop">Stopp</string>
     <string name="ring_snooze">Schlummern</string>
-    <string name="ring_tap_to_stop">Tippen zum Stoppen</string>
-    <string name="ring_say_stop">Sag: „%1$s, stopp“</string>
+    <string name="ring_snooze_min">Schlummern · %1$d Min</string>
+    <string name="ring_say_stop">Sag „%1$s, stopp“</string>
+    <string name="ring_or_button">oder drück die mittlere Taste</string>
+    <string name="ring_tap_stop">Tipp auf Stopp</string>
+    <string name="ring_alarm_voice">„%1$s, stopp“ · „%1$s, schlummern“</string>
+    <string name="ring_button_stops">Die mittlere Taste stoppt auch</string>
 
     <string name="ring_channel">Timer &amp; Wecker</string>
     <string name="ring_timer_title">Timer abgelaufen</string>
     <string name="ring_alarm_title">Wecker</string>
-    <string name="ring_hint_wake">Tippe auf die Uhr oder sag „%1$s, stopp“</string>
+    <string name="ring_tap_to_stop">Tipp auf die Uhr zum Stoppen</string>
+    <string name="ring_hint_wake">Tipp auf die Uhr oder sag „%1$s, stopp“</string>
 
-    <string name="overlay_listening">Ich höre …</string>
+    <string name="overlay_listening">Ich höre zu</string>
+    <string name="volume_of">VON 10</string>
 
     <string name="back_to_clock">Zur Uhr</string>
 </resources>

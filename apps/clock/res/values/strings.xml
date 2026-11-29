@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   English (default) strings. Every key here must also exist in values-de/strings.xml;
-  build.sh warns when one is missing. Complication labels are upper case and must stay
-  short: about 13 characters fit inside a 136-unit complication.
+  build.sh warns when one is missing. Copy rules (Spot 1.1): labels UPPER CASE (they are drawn
+  with letter-spacing), everything else sentence case; address the user directly; no jargon.
+  Complication labels must stay short: about 12 characters fit a 116-unit complication.
 -->
 <resources>
     <string name="app_name">Spot Clock</string>
@@ -16,7 +17,8 @@
     <string name="weather_loading">LOADING …</string>
     <string name="weather_no_location">NO LOCATION</string>
 
-    <!-- Weather descriptions for the WMO codes Open-Meteo returns. -->
+    <!-- Weather descriptions for the WMO codes Open-Meteo returns (also shown in lower case
+         on the alarm's ringing face: "Good morning · 3° partly cloudy"). -->
     <string name="wx_clear">CLEAR</string>
     <string name="wx_mainly_clear">MAINLY CLEAR</string>
     <string name="wx_partly_cloudy">PARTLY CLOUDY</string>
@@ -34,36 +36,57 @@
     <string name="rain">RAIN</string>
     <string name="rain_percent">%1$d%%</string>
 
-    <!-- Now-playing face: shown under the title while playback is paused. -->
+    <!-- Now-playing face: shown under the artist while playback is paused. -->
     <string name="now_playing_paused">PAUSED</string>
 
-    <!-- Timer / alarm at the bottom of the face. alarm_at_repeat: %1$s = time, %2$s = days
-         (repeat_daily, or days_short joined to "Mon–Fri" / "Mon, Wed, Fri"). days_short: seven
-         comma-separated short day names, Monday first. -->
-    <string name="alarm_at">ALARM %1$s</string>
-    <string name="alarm_at_repeat">ALARM %1$s %2$s</string>
+    <!-- Pill at the bottom of the day face. %1$s = time; pill_alarm_repeat %2$s = days
+         (repeat_daily, or days_short joined to "Mon–Fri" / "Mon, Wed, Fri", in upper case).
+         days_short: seven comma-separated short day names, Monday first. -->
+    <string name="pill_alarm_repeat">%1$s · %2$s</string>
+    <string name="pill_snooze">%1$s · SNOOZE</string>
+    <string name="pill_missed">%1$s · MISSED</string>
     <string name="repeat_daily">daily</string>
     <string name="days_short">Mon,Tue,Wed,Thu,Fri,Sat,Sun</string>
-    <string name="snooze_until">SNOOZE UNTIL %1$s</string>
-    <string name="alarm_missed">MISSED %1$s</string>
 
-    <!-- Ringing face. ring_say_stop: %1$s = command word of Spot Voice (e.g. Alexa); without one
-         ring_tap_to_stop is shown. -->
+    <!-- Line under the hands on the night face. %1$s = time. -->
+    <string name="night_alarm">Alarm %1$s</string>
+    <string name="night_snooze">Snooze until %1$s</string>
+    <string name="night_missed">Missed alarm %1$s</string>
+
+    <!-- Ringing face. ring_timer_len: %1$s = dur_* ("10 MIN"). ring_alarm_days: %1$s = days.
+         ring_greeting_weather: %1$s = greeting_*, %2$d = temperature, %3$s = weather in lower case.
+         ring_say_stop / ring_alarm_voice: %1$s = command word of Spot Voice (e.g. Alexa); without
+         one ring_tap_stop (timer) or ring_button_stops (alarm) is shown. -->
     <string name="ring_timer">TIMER</string>
+    <string name="ring_timer_len">TIMER · %1$s</string>
+    <string name="dur_min">%1$d MIN</string>
+    <string name="dur_hours">%1$d H</string>
+    <string name="dur_hours_min">%1$d H %2$d MIN</string>
     <string name="ring_alarm">ALARM</string>
+    <string name="ring_alarm_days">ALARM · %1$s</string>
+    <string name="greeting_morning">Good morning</string>
+    <string name="greeting_day">Good afternoon</string>
+    <string name="greeting_evening">Good evening</string>
+    <string name="ring_greeting_weather">%1$s · %2$d° %3$s</string>
     <string name="ring_stop">Stop</string>
     <string name="ring_snooze">Snooze</string>
-    <string name="ring_tap_to_stop">Tap to stop</string>
+    <string name="ring_snooze_min">Snooze · %1$d min</string>
     <string name="ring_say_stop">Say “%1$s, stop”</string>
+    <string name="ring_or_button">or press the middle button</string>
+    <string name="ring_tap_stop">Tap Stop</string>
+    <string name="ring_alarm_voice">“%1$s, stop” · “%1$s, snooze”</string>
+    <string name="ring_button_stops">The middle button stops it too</string>
 
     <!-- Ringing notification. %1$s = command word of Spot Voice. -->
     <string name="ring_channel">Timers &amp; alarms</string>
     <string name="ring_timer_title">Timer finished</string>
     <string name="ring_alarm_title">Alarm</string>
+    <string name="ring_tap_to_stop">Tap the clock to stop</string>
     <string name="ring_hint_wake">Tap the clock or say “%1$s, stop”</string>
 
-    <!-- Overlay band while Spot Voice listens for a command. -->
-    <string name="overlay_listening">Listening …</string>
+    <!-- Card while Spot Voice listens for a command; label of the volume dial. -->
+    <string name="overlay_listening">Listening</string>
+    <string name="volume_of">OF 10</string>
 
     <!-- Apps screen: button at the bottom that returns to the clock. -->
     <string name="back_to_clock">Back to clock</string>

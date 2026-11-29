@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only what XML resources need; every other colour is a token in Theme.java. -->
+<resources>
+    <color name="launcher_background">#141413</color>
+</resources>

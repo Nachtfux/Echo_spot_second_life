@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Foreground of the adaptive icon (108 dp canvas). Everything stays inside r 31 around the
+     centre, within the 33 dp safe zone: hour marks, Ivory hands at 10:09:30, Clay second hand,
+     Ivory centre ring - the day face of Spot 1.1 in small. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#66FAF9F5" android:strokeWidth="2.4" android:strokeLineCap="round"
+        android:pathData="M68.5 28.89v0.01 M79.11 39.5v0.01 M79.11 68.5v0.01 M68.5 79.11v0.01 M39.5 79.11v0.01 M28.89 68.5v0.01 M28.89 39.5v0.01 M39.5 28.89v0.01" />
+    <path android:strokeColor="#FFFAF9F5" android:strokeWidth="3" android:strokeLineCap="round"
+        android:pathData="M54 23V30 M85 54H78 M54 85V78 M23 54H30" />
+    <path android:strokeColor="#EBFAF9F5" android:strokeWidth="4.5" android:strokeLineCap="round"
+        android:pathData="M54 54L42.46 46.07" />
+    <path android:strokeColor="#EBFAF9F5" android:strokeWidth="3.4" android:strokeLineCap="round"
+        android:pathData="M54 54L71.8 41.07" />
+    <path android:strokeColor="#FFD97757" android:strokeWidth="1.6" android:strokeLineCap="round"
+        android:pathData="M54 48V78" />
+    <path android:fillColor="#FF141413" android:strokeColor="#FFFAF9F5" android:strokeWidth="1.6"
+        android:pathData="M54 51a3 3 0 1 1 0 6a3 3 0 1 1 0 -6z" />
+</vector>

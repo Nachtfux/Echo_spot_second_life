@@ -9,25 +9,49 @@ User documentation: [docs/en/07-clock.md](../../docs/en/07-clock.md) ·
 
 ## What it shows
 
+The look follows the design "Spot 1.1 Oberfläche" (boards U11-*): Slate ground `#141413`, Ivory
+`#FAF9F5` text and hands, Gray `#B0AEA5` labels, Clay `#D97757` only where Spot is doing something
+(light ring, running timer, ringing, second hand), Red `#E5534B` only for errors; Noto Serif for big
+numbers, Roboto for the rest, never below 13 px; one line-icon set, no emoji. All tokens live in
+`Theme.java`. Text and cards stay inside r 196 of the round 480 × 480 display.
+
 | Face | When | Content |
 |---|---|---|
-| Day | default | analog hands, four complications: **sun** (next sunrise/sunset), **weather** (icon, temperature, high/low, description), **rain** (today's max. probability as a ring), **date** (weekday, day, month, moon phase) |
-| Night | dark room (light sensor), or 22:00–07:00 if the device has no light sensor | dimmed orange hands and hour dots, temperature, no second hand, low brightness |
-| Now playing | a media session is playing (and for 20 s after a pause) | cover art, title, artist, progress on the rim. Touch zones: left third = previous, right third = next, centre = play/pause, top band (the time) = apps screen. Needs notification access. |
-| Timer / alarm | a timer, alarm or snooze is set | countdown ring on the rim, remaining time at the top; at the bottom the snooze end, the alarm (`ALARM 06:30`, `ALARM 06:30 Mon–Fri`, `… daily`) and for 6 h an alarm missed while the Spot was off (`MISSED 06:30`) |
-| Ringing | a timer or alarm fires | pulsing rings, a big **Stop** button (any tap outside Snooze stops), for alarms **Snooze** (9 min), and "Say “Alexa, stop”" when Spot Voice has a command word (else "Tap to stop"). Rings at most 10 min (alarm, then shown as missed) or 3 min (timer). |
+| Day | default | slim 92 % Ivory hands, Clay second hand, Ivory centre ring; four complications (r 58, 100 from the middle): **sun** (next sunrise/sunset), **weather** (temperature, high/low, description), **rain** (today's max. probability as an Ivory ring), **date** (weekday, day, month) |
+| Night | dark room (light sensor), or 22:00–07:00 if the device has no light sensor | black, everything in full Clay (6.7:1 at 5 % backlight): hour dots, hands, temperature, the next alarm (`Wecker 06:30`) in dark Clay, no second hand. A tap shows the time in digits for 3 s; it does **not** open the bright apps screen |
+| Now playing | a media session is playing (and for 20 s after a pause) | the cover as a circle with a reading gradient, progress on the rim, the time at the top, title and `ARTIST · APP` at the bottom. A tap shows **previous / play-pause / next** for 4 s (then they fade); a tap on the time opens the apps screen; a swipe does nothing. A command without a player gives a short red ring. Needs notification access. |
+| Timer / alarm | a timer, alarm or snooze is set | below the hands: Clay countdown arc on r 222 and the remaining time in a pill at the top; at the bottom a pill with the snooze end, the alarm (`06:30`, `06:30 · MO–FR`) or for 6 h an alarm missed while the Spot was off (`06:30 · MISSED`) |
+| Ringing | a timer or alarm fires | Clay pulse rings, `TIMER · 10 MIN` / `ALARM · MON–FRI` and the time at the top, a big Clay **Stop** disc, for alarms "Good morning · 3° cloudy" and a **Snooze · 9 min** pill; below "Say “Alexa, stop”" (when Spot Voice has a command word, else "Tap Stop") and "or press the middle button". A tap elsewhere also stops, but not in the first second (no accidental stop). Rings at most 10 min (alarm, then shown as missed) or 3 min (timer). |
 
-On top of every face an **overlay band** across the middle shows what Spot Voice heard and did (ClockApi
-`overlay`): an icon per kind (listening, heard, OK, error, music, volume, info) or the text's leading symbol
-(`⏰ 06:30 Mo–Fr`), one or two lines, dimmed on the night face, hidden after its time (default 3.5 s).
-Its text is never logged.
+**Spot Voice on the face** (ClockApi `overlay`, text = line 1 + optional `\n` + line 2; line 1 may start
+with an icon token `:timer: `, `:alarm:`, `:snooze:`, `:sleep:`, `:time:`, `:date:`, `:weather:`, `:rain:`,
+`:music:`, `:radio:`, `:volume:`, `:mute:`, `:help:`, `:question:`, `:error:`, `:check:`, `:mic:`; without one
+the kind's icon is used, a leading emoji of older versions becomes the matching icon and other emoji are
+dropped):
 
-The **centre cap** shows the assistant state: gray = off, orange with halo = listening for the wake word,
-pulsing = conversation active.
-Screen brightness follows the room light in four steps. Tapping the clock opens the **apps screen**
-(`AppsActivity`, favourites first) when the clock is the home screen and closes the clock when it was opened
-as an app. The screensaver is interactive: Stop / Snooze and the now-playing zones work there too, any other
-tap ends it.
+| Kind | Card (over the dimmed face, fades in and out) | Light ring at the rim |
+|---|---|---|
+| `LISTENING` | pill "Listening" with three breathing dots | Clay, breathes (1.6 s) |
+| `HEARD` | info card at the bottom: icon, line 1 (Value 24, Text 18 when longer), line 2 (14 Gray) | rotating Clay segment |
+| `OK`, `MUSIC`, `INFO` | info card | short run of the segment, then it fades |
+| `VOLUME` | dial with the level of 10 when the text has one (`Lautstärke 6`, `:mute:`), else the card | short run of the segment |
+| `ERROR` | info card with a red outline and icon | one red pulse, then it fades |
+| none, voice state `active` (assistant conversation) | – | slow Clay pulse |
+
+A new overlay replaces the old one at once; it disappears after its time (default 3.5 s). The night face
+uses the night palette for cards and a dimmed ring. No card is ever drawn over the ringing face. The text is
+never logged.
+
+Screen brightness follows the room light in four steps. Tapping the day face opens the **apps screen**
+(`AppsActivity`) when the clock is the home screen and closes the clock when it was opened as an app. The
+apps screen opens at the clock's brightness (never brighter), shows two apps in the top row and three in the
+rows below (favourites first), fits the rows to the circle while scrolling, and has a **Back to clock** pill.
+The screensaver is interactive: Stop / Snooze, the now-playing controls and the night time work there too,
+any other tap on the day face ends it.
+
+The face redraws once a second (day), once a minute (night) and at 30 fps only while something visible
+moves (ring, card fade, ringing, controls); it stops while it is not on screen. Ticks and complications are
+cached in one layer per minute, the cover is composed off the UI thread, and a frame allocates nothing.
 
 **Ringing:** `RingService` takes transient audio focus (music pauses and resumes by itself afterwards),
 ramps the alarm sound from 25 % to 100 % over 30 s, ducks to 15 % while Spot Voice listens to a command
@@ -142,7 +166,7 @@ or a string) or the string `--arg`:
 | `alarm_cancel` | – | while an alarm is snoozed: ends the snooze only (a repeating alarm keeps its days); otherwise deletes the alarm |
 | `stop_ringing` | – | stops what rings; `was` = something rang |
 | `snooze` | `minutes` (default 9) | snoozes what rings; `ok` false when nothing rings |
-| `overlay` | `text`, `kind` (`LISTENING`, `HEARD`, `OK`, `ERROR`, `MUSIC`, `VOLUME`, `INFO`), `ms` (0.5–15 s, default 3500) | shows the overlay band |
+| `overlay` | `text` (line 1, optional `\n` + line 2, optional icon token, see above), `kind` (`LISTENING`, `HEARD`, `OK`, `ERROR`, `MUSIC`, `VOLUME`, `INFO`), `ms` (0.5–15 s, default 3500) | shows the card and the light ring |
 | `media` | `op` (`PLAY_SEARCH`, `PLAY_URI`, `PLAY`, `PAUSE`, `NEXT`, `PREVIOUS`), `query`, `focus` (`artist`, `album`, `song`, `playlist`, `genre` or a MediaStore content type), `uri`, `pkg` | media command on the session of `pkg` (or the active one) via `NowPlayingService`; `ok` false without such a session |
 | `weather_refresh` | `max_age_ms` (default 15 min) | fetches now if the data is older (blocks up to ~10 s) |
 
@@ -247,17 +271,22 @@ clock first runs as the home screen.
 |---|---|
 | `ClockActivity.java` | clock as app / home screen, location extras, brightness, taps |
 | `ClockDream.java` | the same face as screensaver (`DreamService`, interactive) |
-| `ClockView.java` | draws every face and the overlay band; light sensor, touch zones |
+| `ClockView.java` | picks the face and stacks the layers; ticking, light sensor, taps and touch zones |
+| `Theme.java` | design tokens: colours, opacity steps, type, round grid, motion |
+| `FacePainter.java`, `NightPainter.java`, `MusicPainter.java`, `RingingPainter.java` | the day, night, now-playing and ringing faces |
+| `TimerLayer.java`, `RingPainter.java`, `CardPainter.java` | timer arc and pills, light ring, info card / listening pill / volume dial |
+| `Frame.java`, `Icons.java` | time and formats of a frame, next frame due; the tinted line-icon set |
+| `OverlayText.java`, `UiText.java`, `RoundLayout.java` | overlay text parsing (tokens, lines, volume), computed texts, apps rows (pure Java) |
 | `ClockApi.java` | the content provider API for Spot Voice and adb |
 | `Overlay.java`, `Changes.java` | overlay state; change notifications to faces and ring service |
 | `VoiceLink.java` | STATE in, CLOCK_EVENT out |
 | `Weather.java` | Open-Meteo fetch, cache, WMO code → label/icon |
-| `Moon.java` | moon phase |
 | `NowPlayingService.java`, `NowPlaying.java` | media session reader, media commands, its state |
 | `Timers.java`, `TimersPeer.java`, `AlarmFire.java`, `BootReceiver.java` | timer/alarm/snooze state, broadcasts, `AlarmManager`, rescheduling |
 | `AlarmMath.java` | next occurrence, day offsets, repeat labels (pure Java, `test.sh`) |
 | `RingService.java` | ringing: sound, focus, ramp, ducking, notification |
 | `AppsActivity.java` | apps screen in the clock's look |
-| `res/drawable/` | vector icons (weather, sun, launcher) |
+| `res/drawable/icon_*.xml` | the line-icon set (24 grid, 2 px strokes, round caps) and the media glyphs |
+| `res/mipmap-anydpi-v26/`, `res/drawable/ic_launcher_foreground.xml` | adaptive launcher icon; `ic_notification.xml` for the ringing notification |
 
 Logs: `adb logcat -s SpotClock`.

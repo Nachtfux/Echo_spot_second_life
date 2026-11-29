@@ -8,11 +8,14 @@ import android.view.View;
 import android.view.WindowManager;
 
 /**
- * The clock as an app (tap to close) or home screen (tap for the apps screen); shown over the
- * lock screen while a timer or alarm rings. Also the place to set the weather location, e.g.:
+ * The clock as an app (tap to close) or home screen (tap on the day face for the apps screen);
+ * shown over the lock screen while a timer or alarm rings. Also the place to set the weather
+ * location, e.g.:
  *   adb shell am start -n ai.pocket.spotclock/.ClockActivity --es lat 52.52 --es lon 13.40 --es place Berlin
  */
 public class ClockActivity extends Activity {
+    private ClockView view;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -20,6 +23,7 @@ public class ClockActivity extends Activity {
         showIfRinging();
         if (isHome()) ensureWallpaper();
         final ClockView view = new ClockView(this);
+        this.view = view;
         view.setNightListener(new ClockView.NightListener() {
             @Override
             public void onNightChanged(boolean night, float brightness) {
@@ -31,7 +35,7 @@ public class ClockActivity extends Activity {
         view.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                // Ringing: Stop / Snooze; now playing: media zones; otherwise apps screen or close.
+                // Ringing: Stop / Snooze; now playing: controls; night: big time; day: apps screen or close.
                 if (view.handleTap()) return;
                 if (isHome()) openApps();
                 else finish();
@@ -66,10 +70,15 @@ public class ClockActivity extends Activity {
         return i != null && i.hasCategory(Intent.CATEGORY_HOME);
     }
 
-    /** Opens our own app screen (AppsActivity); its "Back to clock" button or Home brings the clock back. */
+    /**
+     * Opens our own app screen (AppsActivity) at the clock's current brightness, so it is never
+     * brighter than the clock; its "Back to clock" button or Home brings the clock back.
+     */
     private void openApps() {
-        startActivity(new Intent(this, AppsActivity.class));
-        overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
+        Intent i = new Intent(this, AppsActivity.class);
+        if (view != null) i.putExtra(AppsActivity.EXTRA_BRIGHTNESS, view.brightness());
+        startActivity(i);
+        overridePendingTransition(R.anim.clock_fade_in, R.anim.clock_fade_out);
     }
 
     /** One-time: plain dark wallpaper (seen behind the lock screen and in recents) to match the clock. */
@@ -78,7 +87,7 @@ public class ClockActivity extends Activity {
         if (p.getBoolean("wallpaper_v1", false)) return;
         try {
             android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(480, 480, android.graphics.Bitmap.Config.ARGB_8888);
-            bmp.eraseColor(ClockView.DARK);
+            bmp.eraseColor(Theme.SLATE);
             android.app.WallpaperManager wm = android.app.WallpaperManager.getInstance(this);
             wm.setBitmap(bmp, null, true, android.app.WallpaperManager.FLAG_SYSTEM | android.app.WallpaperManager.FLAG_LOCK);
             p.edit().putBoolean("wallpaper_v1", true).apply();
@@ -109,5 +118,6 @@ public class ClockActivity extends Activity {
         if (lat == null || lon == null) return;
         boolean ok = Weather.setLocation(this, lat, lon, intent.getStringExtra("place"));
         Log.i("SpotClock", ok ? "location set: " + lat + "," + lon : "invalid location: " + lat + "," + lon);
+        if (ok && view != null) view.locationChanged();
     }
 }

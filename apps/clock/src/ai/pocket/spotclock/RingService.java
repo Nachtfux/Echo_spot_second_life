@@ -256,7 +256,7 @@ public class RingService extends Service {
                 new Intent(this, AlarmFire.class).setAction(AlarmFire.ACTION_STOP), PendingIntent.FLAG_IMMUTABLE);
         String wake = VoiceLink.wakeWord(this);
         Notification.Builder b = new Notification.Builder(this, CHANNEL)
-                .setSmallIcon(R.drawable.ic_launcher)
+                .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(getString(Timers.TIMER.equals(k) ? R.string.ring_timer_title : R.string.ring_alarm_title))
                 .setContentText(wake.isEmpty() ? getString(R.string.ring_tap_to_stop) : getString(R.string.ring_hint_wake, wake))
                 .setCategory(Notification.CATEGORY_ALARM)

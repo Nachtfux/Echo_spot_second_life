@@ -32,6 +32,8 @@ public class Timers extends BroadcastReceiver {
     static final String TIMER = "timer";
     static final String ALARM = "alarm";
     static final int DEFAULT_SNOOZE_MIN = 9;
+    /** Length of the timer that fired last (ms, 0 = unknown, e.g. a snoozed timer): "TIMER · 10 MIN" while it rings. */
+    static volatile long lastTimerTotal;
     /** How long "MISSED 06:30" stays on the face. */
     private static final long MISSED_SHOW_MS = 6 * 3600_000L;
 
@@ -211,8 +213,10 @@ public class Timers extends BroadcastReceiver {
         if (snooze) {
             if (p.getLong("snooze_at", 0) != at) return false;
             p.edit().remove("snooze_at").remove("snooze_kind").apply();
+            if (TIMER.equals(kind)) lastTimerTotal = 0;
         } else if (TIMER.equals(kind)) {
             if (p.getLong("timer_end", 0) != at) return false;
+            lastTimerTotal = p.getLong("timer_total", 0);
             p.edit().remove("timer_end").remove("timer_total").apply();
         } else {
             if (p.getLong("alarm_at", 0) != at) return false;

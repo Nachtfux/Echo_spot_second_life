@@ -190,7 +190,8 @@ final class VoiceLink {
         }
     }
 
-    private static boolean isInstalled(Context c) {
+    /** Spot Voice is installed (it handles the middle button and the command word). */
+    static boolean isInstalled(Context c) {
         try {
             c.getPackageManager().getPackageInfo(VOICE_PKG, 0);
             return true;

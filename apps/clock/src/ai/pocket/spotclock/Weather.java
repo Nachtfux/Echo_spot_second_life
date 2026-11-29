@@ -229,16 +229,6 @@ final class Weather {
         return R.string.wx_unknown;
     }
 
-    static int icon(int code, boolean isDay) {
-        if (code <= 1) return isDay ? R.drawable.ic_sun : R.drawable.ic_moon_night;
-        if (code == 2) return isDay ? R.drawable.ic_partly : R.drawable.ic_cloud;
-        if (code == 45 || code == 48) return R.drawable.ic_fog;
-        if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return R.drawable.ic_rain;
-        if ((code >= 71 && code <= 77) || code == 85 || code == 86) return R.drawable.ic_snow;
-        if (code >= 95) return R.drawable.ic_storm;
-        return R.drawable.ic_cloud;
-    }
-
     private static String readAll(InputStream in) throws java.io.IOException {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         byte[] buf = new byte[8192];
