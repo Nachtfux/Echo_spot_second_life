@@ -99,9 +99,14 @@ public class AppsActivity extends Activity {
         list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         list.setGravity(Gravity.CENTER_HORIZONTAL);
-        list.setPadding(0, s(40), 0, s(112));       // the last row scrolls above the pill
+        list.setPadding(0, s(40), 0, s(24));
         scroll.addView(list, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        root.addView(scroll, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        // The list ends (and fades out) above "Zur Uhr", so no icon ever sits under the pill;
+        // a half-faded row at the bottom shows that there is more to scroll.
+        FrameLayout.LayoutParams scrollParams = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        scrollParams.bottomMargin = s(480 - 392);
+        root.addView(scroll, scrollParams);
         root.addView(backPill(), backParams());
         setContentView(root);
 
