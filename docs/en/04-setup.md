@@ -126,7 +126,7 @@ Recommended - otherwise the wake word cannot open the assistant while the Spot i
 
 ## What the installer does for you
 
-`./install.sh setup` (phase 5 of 9):
+`./install.sh setup` (phase 5 of 10):
 
 | What | How | Why |
 |---|---|---|

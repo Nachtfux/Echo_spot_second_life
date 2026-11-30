@@ -194,7 +194,7 @@ is kept in `scripts/reference/unlock-rook-tested.sh`.
 
 ## What the installer does for you
 
-`./install.sh unlock` (phase 2 of 9):
+`./install.sh unlock` (phase 2 of 10):
 
 - shows where to download amonet and finds the zip in `downloads/` or in your `Downloads` folder;
 - checks the zip's SHA-256 (`be856ba4…2418f`), unpacks it and checks the size of `fastbrick.img`;

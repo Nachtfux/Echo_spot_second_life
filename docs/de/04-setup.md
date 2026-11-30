@@ -135,7 +135,7 @@ Empfohlen - sonst kann das Wake-Word den Assistenten nicht öffnen, solange der 
 
 ## Was der Installer für dich erledigt
 
-`./install.sh setup` (Phase 5 von 9):
+`./install.sh setup` (Phase 5 von 10):
 
 | Was | Wie | Warum |
 |---|---|---|

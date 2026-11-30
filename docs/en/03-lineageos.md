@@ -207,7 +207,7 @@ Do not set anything up yet: the next chapter walks you through the wizard, and `
 
 ## What the installer does for you
 
-`./install.sh backup` (phase 3 of 9):
+`./install.sh backup` (phase 3 of 10):
 
 - checks that the Spot is running TWRP and is a `rook` (if TWRP is not running, it shows how to start it and waits);
 - reads the partition names and `/proc/partitions` from the Spot;
@@ -217,7 +217,7 @@ Do not set anything up yet: the next chapter walks you through the wizard, and `
 - compares size and SHA-256 of every image on the Spot and on your computer;
 - writes `MANIFEST.sha256` and `PARTITIONS.txt`, and stops with an error if any image does not match.
 
-`./install.sh flash` (phase 4 of 9):
+`./install.sh flash` (phase 4 of 10):
 
 - downloads LineageOS 18.1 rook v0.3 and checks its SHA-256 (or reuses a correct file in `downloads/`);
 - checks: adb state `recovery` (TWRP), `ro.product.device` is `rook`, a backup exists (without one it asks, default No);

@@ -207,7 +207,7 @@ Exploit läuft. Der genaue Ablauf, der am echten Spot getestet wurde, liegt in `
 
 ## Was der Installer für dich erledigt
 
-`./install.sh unlock` (Phase 2 von 9):
+`./install.sh unlock` (Phase 2 von 10):
 
 - zeigt, wo du amonet herunterlädst, und findet die ZIP-Datei in `downloads/` oder in deinem Ordner `Downloads`;
 - prüft die SHA-256-Prüfsumme der ZIP-Datei (`be856ba4…2418f`), entpackt sie und prüft die Größe von

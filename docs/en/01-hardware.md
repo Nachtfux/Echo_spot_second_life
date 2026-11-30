@@ -163,7 +163,7 @@ Press Enter to accept. Without Homebrew it prints `Install Homebrew first (https
 
 ## What the installer does for you
 
-`./install.sh doctor` (phase 1 of 9):
+`./install.sh doctor` (phase 1 of 10):
 
 - shows your system (macOS or Linux, processor, bash version) and warns that Linux is untested;
 - checks the required tools `adb`, `fastboot`, `curl`, `unzip`, `python3` and `shasum`/`sha256sum`;

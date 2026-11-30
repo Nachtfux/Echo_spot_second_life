@@ -211,7 +211,7 @@ dich.
 
 ## Was der Installer für dich erledigt
 
-`./install.sh backup` (Phase 3 von 9):
+`./install.sh backup` (Phase 3 von 10):
 
 - prüft, ob auf dem Spot TWRP läuft und ob es ein `rook` ist (läuft TWRP nicht, zeigt er, wie du es startest, und
   wartet);
@@ -222,7 +222,7 @@ dich.
 - vergleicht Größe und SHA-256-Prüfsumme jedes Images auf dem Spot und auf deinem Computer;
 - schreibt `MANIFEST.sha256` und `PARTITIONS.txt` und bricht mit einem Fehler ab, wenn ein Image nicht passt.
 
-`./install.sh flash` (Phase 4 von 9):
+`./install.sh flash` (Phase 4 von 10):
 
 - lädt LineageOS 18.1 rook v0.3 herunter und prüft die SHA-256-Prüfsumme (oder nimmt eine korrekte Datei aus
   `downloads/`);

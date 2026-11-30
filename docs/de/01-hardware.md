@@ -171,7 +171,7 @@ Drück Enter, um anzunehmen. Ohne Homebrew zeigt er stattdessen `Zuerst Homebrew
 
 ## Was der Installer für dich erledigt
 
-`./install.sh doctor` (Phase 1 von 9):
+`./install.sh doctor` (Phase 1 von 10):
 
 - zeigt dein System (macOS oder Linux, Prozessor, Bash-Version) und warnt, dass Linux ungetestet ist;
 - prüft die benötigten Werkzeuge `adb`, `fastboot`, `curl`, `unzip`, `python3` und `shasum`/`sha256sum`;
